@@ -345,7 +345,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    5. Update the counters and streaks in memory, and write the players once at the end.
 2. Use `db.add_all` and a single flush. No per-row queries inside the loop.
 
-### D5. Match service, preview and the CLI (sonnet + review)
+### D5. Match service, preview and the CLI (sonnet + review) — **done**
 
 - **Touches:** new `app/services/matches.py`, new `app/services/seed.py`, new `app/cli.py`,
   new `app/__main__.py`, new `tests/services/test_matches.py`, new `tests/test_cli.py`.

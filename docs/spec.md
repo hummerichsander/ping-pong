@@ -40,6 +40,13 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   for the record, never counts). Admins can set a disputed match back to active, void any match, or correct its
   scores and date.
 - A dispute emails every admin.
+- Who may do what: the opponent can dispute an `active` match; the reporter can withdraw an `active` or `disputed`
+  one (it becomes `void`); both only in the 48 hours, and nobody else can do either. The dispute reason is 1–500
+  characters. Admins set a `disputed` match back to `active`, void any match that isn't void yet, or correct the
+  format, scores and date of any match; a correction has no 7-day limit but can't move a match into the future.
+  A void match stays void.
+- The record form's live preview uses the players' current ratings and counters. A back-dated match can end up
+  with different numbers after the replay.
 
 ## Ratings
 
@@ -164,3 +171,13 @@ Environment variables, read by `app/config.py`:
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
 | `SESSION_DAYS` | `90` | |
 | `PRIVACY_CONTACT` | `the institute's table-tennis organisers` | shown on the privacy page |
+
+## Command line
+
+`python -m app.cli <command>` (also `python -m app`) uses the same environment variables.
+
+- `seed [--reset] [--players 14] [--matches 300] [--seed 7] [--force]`: fills the database with demo players and
+  matches over the last 120 days (30 % quick entries, 2 disputed, 1 void). It needs `DEBUG` or `--force`.
+  `--reset` drops and recreates all tables; without it, seeding a database that already has players is refused.
+  The same options give the same data.
+- `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
