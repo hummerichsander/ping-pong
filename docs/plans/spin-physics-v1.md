@@ -697,7 +697,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
   new `app/templates/errors/403.html`, new `app/templates/privacy.html`, `app/templates/base.html`,
   `app/web/pages.py`, new `app/static/manifest.webmanifest`, new `app/static/img/icon.svg`,
   new `app/static/img/icon-192.png`, new `app/static/img/icon-512.png`, new `scripts/make_icons.py`,
-  `app/web/templating.py`, `docs/design/README.md`, `tests/web/test_base.py`, new `tests/web/test_errors.py`.
+  `app/web/templating.py`, `docs/design/README.md`, `tests/web/test_base.py`, new `tests/web/test_errors.py`,
+  `app/templates/admin/merge.html`, `app/static/js/app.js`, `tests/web/test_admin.py`.
 - **Read:** the Privacy row of `docs/spec.md` § Pages (l. 115); `docs/design/README.md` § Rules (l. 7).
 - **Check:** `uv run pytest -q tests/web/test_errors.py`, then the full check.
 - **Done:**
@@ -710,6 +711,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     ≥ 95, if the DevTools MCP is available).
   - `nav_url` is gone: `base.html` builds its nav, tab bar, footer and profile links with `url_for`, so a missing or
     misspelled route name fails the tests (`test_styleguide_renders_base` renders every link, signed in and out).
+  - Admins see an "Admin" link to `/admin` in the nav; nobody else does (`test_admin_link_in_nav`).
+  - The merge confirm on `/admin` can't fail silently with an empty player select.
 - **Risks:**
   - A 404 under `ROOT_PATH` still loads its CSS (`test_404_root_path`).
   - A 500 page must not leak the traceback when `DEBUG` is off (`test_500_no_trace`).
@@ -726,6 +729,15 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    footer and profile links from `nav_url(...)` to `url_for(...)`, delete `nav_url` from `templating.py`, and
    drop its paragraph from `docs/design/README.md` § Components and templating. Render the base page once with
    a signed-in user too, so the profile link is resolved in a test.
+6. Admin link (W5 review follow-up): `base.html` shows an "Admin" link, built with `url_for('admin')`, in the
+   top nav and on the settings page (or the tab bar's profile area) only when `is_admin` is true.
+   `test_admin_link_in_nav` checks that a signed-in admin sees it and that a signed-out visitor and a signed-in
+   non-admin don't.
+7. Merge confirm (W5 review follow-up, part of the accessibility pass): today the required `keep` and `remove`
+   selects sit outside the modal `<dialog>`, so pressing Merge with an empty select can do nothing visible.
+   Either check the form (`reportValidity()`) before `showModal()` and keep the dialog closed when it fails, or
+   move the selects so the browser can show its message. Without JavaScript the `<noscript>` button still posts
+   and the server answers "Pick both players".
 
 ## X. Delivery
 

@@ -53,6 +53,10 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   changer) and every sign-in link it created moves to `keep`; `remove` is anonymised like a deleted account and
   the ledger is rebuilt. Refused when it is the same player, when either is deleted, or when the two have played
   each other (their matches would become matches against oneself).
+  Known v1 limitation: whether a status change was an admin's decision is inferred from who made it (nothing is
+  stored). If an admin account is merged into a player who was a party to a match that admin decided, that
+  decision can afterwards read as the player's own dispute or withdrawal (for example, letting the reporter
+  withdraw within 48 hours). Fixing it needs a stored admin flag, that is, a migration.
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
   origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
   403. Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
