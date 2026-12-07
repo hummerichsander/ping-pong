@@ -106,4 +106,28 @@ and `.field`. `/_styleguide` (only with `DEBUG`) shows them all on `base.html`.
   `privacy` and `archive`.
 - A child template can set `{% set active = 'home' %}` (or `leaderboard`, `stats`, `awards`, `record`) to mark the
   current nav item.
-- Until F3 the logo and the profile spot hold a plain orange circle (`.avatar-dot`).
+- The sprite in `base.html` holds the patterns `dots-5`, `dots-6`, `dots-7`, `dots-table` (blue, for sparklines) and
+  `av-dots`, and the clip path `av-clip` (a circle of radius 46 in the avatar's 100x100 box). Avatars and
+  sparklines refer to them and never define ids of their own.
+
+## Macros and `app/static/js/app.js`
+
+Import a macro file in the template that uses it (`{% from "macros/avatar.html" import avatar %}`); imports in
+`base.html` aren't visible to child templates.
+
+- `macros/avatar.html`: `avatar(color, face, size=36, delay="0s", label="")` is ported from `Avatar.dc.html` (same
+  geometry; an unknown colour or face falls back to orange and happy). Without a `label` it is decorative
+  (`aria-hidden`). `player_avatar(player, size)` uses the player's colour and face; a deleted player is cream and
+  sleepy, labelled "Former player".
+- `macros/ui.html`: `sparkline(values, w=56, h=26)` (polyline plus halftone area in a 112x34 box; no values draws
+  nothing, one value or all-equal values a flat line), `coin(award, size=44)` (paper, blue or gold coin with the
+  award's symbol in Fraunces and a halftone crescent; the mockups have no coin, so it follows the rarity rule
+  above), `tier_badge(tier)` (a `Tier` or a name), `delta(x)`, `callout(before, after)` (the new rating counts
+  up from the old one) and `section_heading(text, link=None)` (`link` is `(label, href)`).
+- The sparkline's draw-in uses `pathLength="1"` and a dash of 1, not the mockup's fixed 200, so it fits any length.
+- `app.js` has no dependencies and everything works without it. `button[data-pause]` swaps every `img[data-still]`
+  in its `[data-pause-scope]` (or the page) between the GIF (the img's `src`) and the still PNG (`data-still`); under
+  reduced motion the stills show from the start. `data-label-pause` / `data-label-play` on the button set its text.
+  `[data-countup="1262"]` (optional `data-from`, `data-duration`) counts up unless reduced motion is on.
+  `.eye` elements without a delay get a random blink delay. `button[data-confirm="id"]` opens `<dialog id="id">`.
+  After `htmx:afterSwap` the swapped fragment is initialised again.

@@ -1,0 +1,65 @@
+{#- The ball-buddy avatar, ported from docs/design/mockups/Avatar.dc.html.
+
+    It draws no ids of its own: the dot pattern (`av-dots`) and the circular clip (`av-clip`) live once in the
+    hidden sprite in base.html, so a hidden first avatar can't break the others. -#}
+{%- set AVATAR_FILLS = {
+  'orange': '#ff8a3d', 'cream': '#fff4df', 'mint': '#86dcb6', 'sky': '#93c5ff',
+  'lilac': '#c9b0ff', 'rose': '#ff9db4', 'lemon': '#ffd95a', 'ink': '#3a4a66'
+} -%}
+{%- set AVATAR_FACES = ['happy', 'grin', 'wink', 'cool', 'focused', 'sleepy', 'surprised', 'smug'] -%}
+
+{#- avatar(color, face, size=36, delay="0s", label="")
+    An unknown colour or face falls back to orange and happy. Without a label the avatar is decorative
+    (hidden from screen readers); with one it is an image. `delay` is the blink's animation-delay. -#}
+{% macro avatar(color, face, size=36, delay="0s", label="") -%}
+{%- set color = color if color in AVATAR_FILLS else 'orange' -%}
+{%- set face = face if face in AVATAR_FACES else 'happy' -%}
+{%- set ink = '#fff4df' if color == 'ink' else '#1b2433' -%}
+<svg class="avatar" viewBox="0 0 100 100" width="{{ size }}" height="{{ size }}" data-color="{{ color }}" data-face="{{ face }}"
+  {%- if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true" focusable="false"{% endif %}>
+<g clip-path="url(#av-clip)"><rect x="0" y="0" width="100" height="100" fill="url(#av-dots)"/><circle cx="41" cy="41" r="47" fill="{{ AVATAR_FILLS[color] }}"/></g>
+<circle cx="50" cy="50" r="46" fill="none" stroke="#1b2433" stroke-width="3.5"/>
+<ellipse cx="31" cy="25" rx="10" ry="5.5" fill="#ffffff" opacity="0.8" transform="rotate(-35 31 25)"/>
+<ellipse cx="25" cy="61" rx="7" ry="4.5" fill="#ff4f6d" opacity="0.3"/>
+<ellipse cx="75" cy="61" rx="7" ry="4.5" fill="#ff4f6d" opacity="0.3"/>
+{%- if face in ('happy', 'grin', 'focused') %}
+<g class="eye" style="animation-delay:{{ delay }}"><ellipse cx="37" cy="46" rx="4.6" ry="6.6" fill="{{ ink }}"/><ellipse cx="63" cy="46" rx="4.6" ry="6.6" fill="{{ ink }}"/></g>
+{%- elif face == 'wink' %}
+<path d="M31 47 Q37 41 43 47" fill="none" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/><g class="eye" style="animation-delay:{{ delay }}"><ellipse cx="63" cy="46" rx="4.6" ry="6.6" fill="{{ ink }}"/></g>
+{%- elif face == 'sleepy' %}
+<path d="M31 46 Q37 51 43 46 M57 46 Q63 51 69 46" fill="none" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/><text x="58" y="31" font-family="Instrument Sans, sans-serif" font-size="13" font-weight="800" fill="{{ ink }}">z</text><text x="67" y="23" font-family="Instrument Sans, sans-serif" font-size="9" font-weight="800" fill="{{ ink }}">z</text>
+{%- elif face == 'surprised' %}
+<g class="eye" style="animation-delay:{{ delay }}"><circle cx="37" cy="45" r="7" fill="{{ ink }}"/><circle cx="63" cy="45" r="7" fill="{{ ink }}"/><circle cx="39.5" cy="42.5" r="2.4" fill="#ffffff"/><circle cx="65.5" cy="42.5" r="2.4" fill="#ffffff"/></g>
+{%- elif face == 'smug' %}
+<path d="M31 44 L43 44 A6 6 0 0 1 31 44 Z M57 44 L69 44 A6 6 0 0 1 57 44 Z" fill="{{ ink }}" stroke="{{ ink }}" stroke-width="2.5" stroke-linejoin="round"/>
+{%- elif face == 'cool' %}
+<path d="M24 40 L76 40" stroke="#1b2433" stroke-width="3.5" stroke-linecap="round"/><path d="M27 40 H46 V45 Q46 53 37 53 Q27 53 27 45 Z M54 40 H73 V45 Q73 53 64 53 Q54 53 54 45 Z" fill="#1b2433"/><path d="M31 43 L36 43" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+{%- endif %}
+{%- if face == 'focused' %}
+<path d="M29 35 L43 39 M71 35 L57 39" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/>
+{%- endif %}
+{%- if face in ('happy', 'wink') %}
+<path d="M38 62 Q50 73 62 62" fill="none" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/>
+{%- elif face == 'grin' %}
+<path d="M35 59 Q50 80 65 59 Z" fill="{{ ink }}" stroke="{{ ink }}" stroke-width="3" stroke-linejoin="round"/><path d="M43 69 Q50 64 57 69 Q50 74 43 69 Z" fill="#ff6f86"/>
+{%- elif face in ('cool', 'smug') %}
+<path d="M41 65 Q53 69 62 59" fill="none" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/>
+{%- elif face == 'focused' %}
+<path d="M42 65 L58 65" stroke="{{ ink }}" stroke-width="3.6" stroke-linecap="round"/>
+{%- elif face == 'sleepy' %}
+<ellipse cx="50" cy="66" rx="3.5" ry="3" fill="{{ ink }}"/>
+{%- elif face == 'surprised' %}
+<ellipse cx="50" cy="66" rx="5.5" ry="7" fill="{{ ink }}"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{#- player_avatar(player, size=36, delay="0s", label="")
+    A player's own colour and face. A deleted player is cream and sleepy, labelled "Former player". -#}
+{% macro player_avatar(player, size=36, delay="0s", label="") -%}
+{%- if player.is_deleted -%}
+{{ avatar('cream', 'sleepy', size, delay, 'Former player') }}
+{%- else -%}
+{{ avatar(player.avatar_color, player.avatar_face, size, delay, label) }}
+{%- endif -%}
+{%- endmacro %}

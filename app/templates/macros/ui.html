@@ -1,0 +1,65 @@
+{#- Small shared pieces: sparkline, coin, tier badge, rating delta, callout and section heading.
+    They use the `rating` and `signed` filters from app/web/templating.py. -#}
+
+{#- sparkline(values, w=56, h=26)
+    A rating-form line with a halftone area under it, drawn in a 112x34 box (from MobileLeaderboard.dc.html).
+    Nothing to draw gives an empty box; a single value or all-equal values give a flat line. -#}
+{% macro sparkline(values, w=56, h=26) -%}
+{%- set vals = (values | list) -%}
+{%- if vals | length == 1 %}{% set vals = vals * 2 %}{% endif -%}
+<svg class="spark-svg" width="{{ w }}" height="{{ h }}" viewBox="0 0 112 34" aria-hidden="true" focusable="false">
+{%- if vals | length > 1 %}
+{%- set lo = vals | min -%}
+{%- set hi = vals | max -%}
+{%- set span = [hi - lo, 1] | max -%}
+{%- set steps = vals | length - 1 -%}
+{%- set ns = namespace(pts=[]) -%}
+{%- for v in vals -%}
+{%- set x = 4 + loop.index0 * 104 / steps -%}
+{%- set y = 17 if hi == lo else 30 - (v - lo) * 24 / span -%}
+{%- set ns.pts = ns.pts + ['%.1f,%.1f' | format(x, y)] -%}
+{%- endfor -%}
+{%- set line = ns.pts | join(' ') %}
+<polygon points="4,34 {{ line }} 108,34" fill="url(#dots-table)" opacity=".7"/>
+<polyline class="spark" pathLength="1" points="{{ line }}" fill="none" stroke="#1b2433" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{#- coin(award, size=44)
+    An award as a coin: paper (card fill), blue (table blue, card-coloured symbol) or gold. `award` has `symbol`,
+    `name` and `rarity`, like `app.domain.awards.Award`. -#}
+{% macro coin(award, size=44) -%}
+{%- set rarity = award.rarity if award.rarity in ('paper', 'blue', 'gold') else 'paper' -%}
+{%- set symbol_size = size * (0.34 if award.symbol | length > 1 else 0.46) -%}
+<span class="coin coin-{{ rarity }}" role="img" aria-label="{{ award.name }}" title="{{ award.name }}" style="width:{{ size }}px;height:{{ size }}px;font-size:{{ '%.1f' | format(symbol_size) }}px"><span class="shade"></span><span class="coin-symbol" aria-hidden="true">{{ award.symbol }}</span></span>
+{%- endmacro %}
+
+{#- tier_badge(tier)
+    `tier` is a `Tier` (it has a `name`) or just the tier's name. -#}
+{% macro tier_badge(tier) -%}
+<span class="tier-badge">{{ tier.name if tier.name is defined else tier }}</span>
+{%- endmacro %}
+
+{#- delta(x)
+    A rating change as signed mono text: green when up, red when down, muted when level or unknown. -#}
+{% macro delta(x) -%}
+{%- set n = x | round | int if x is number else 0 -%}
+<span class="delta mono {{ 'win' if n > 0 else 'loss' if n < 0 else 'muted' }}">{{ x | signed }}</span>
+{%- endmacro %}
+
+{#- callout(before, after)
+    "1244 ●─▶ 1262": a dot-line-arrow from one rating to the next. The new rating counts up from the old one. -#}
+{% macro callout(before, after) -%}
+<span class="callout"><span class="callout-from mono">{{ before | rating }}</span><svg class="callout-arrow" width="48" height="14" viewBox="0 0 48 14" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="4" fill="#1b2433"/><path d="M9 7 H36" stroke="#1b2433" stroke-width="2" stroke-linecap="round"/><path d="M34 1.5 L46 7 L34 12.5 Z" fill="#1b2433"/></svg><span class="sr-only"> to </span><span class="callout-to mono" data-countup="{{ after | rating }}" data-from="{{ before | rating }}">{{ after | rating }}</span></span>
+{%- endmacro %}
+
+{#- section_heading(text, link=None)
+    An h2 in the section style. `link` is an optional (label, href) pair shown at the right, e.g. ("All", url). -#}
+{% macro section_heading(text, link=None) -%}
+{%- if link -%}
+<div class="section-head"><h2 class="section-h">{{ text }}</h2><a href="{{ link[1] }}">{{ link[0] }}</a></div>
+{%- else -%}
+<h2 class="section-h">{{ text }}</h2>
+{%- endif -%}
+{%- endmacro %}

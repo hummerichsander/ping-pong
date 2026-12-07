@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% set active = 'home' %}
+{% from "macros/avatar.html" import avatar %}
+{% from "macros/ui.html" import sparkline, coin, tier_badge, delta, callout, section_heading %}
 {% block title %}Styleguide · Spin Physics{% endblock %}
 {% block content %}
 <h1>Styleguide</h1>
@@ -26,8 +28,8 @@
   <a class="btn btn-primary" href="#">Record match</a>
   <a class="btn" href="#">Cancel</a>
   <button class="btn btn-primary" type="button" disabled>Disabled</button>
-  <button class="chip" type="button" aria-pressed="true"><span class="avatar-dot" style="width:30px;height:30px"></span>Mateo R.</button>
-  <button class="chip" type="button" aria-pressed="false"><span class="avatar-dot" style="width:30px;height:30px"></span>Ada L.</button>
+  <button class="chip" type="button" aria-pressed="true">{{ avatar('sky', 'cool', 30) }}Mateo R.</button>
+  <button class="chip" type="button" aria-pressed="false">{{ avatar('rose', 'grin', 30) }}Ada L.</button>
   <span class="tag">Provisional</span>
   <span class="tag tag-accent">Upset</span>
 </div>
@@ -40,9 +42,9 @@
   </div>
 </div>
 <div class="panel sg-narrow sg-gap">
-  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span class="sg-name">Mateo R.</span><span class="mono">1262</span></a>
-  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span class="sg-name">Ada L.</span><span class="mono">1198</span></a>
-  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span class="sg-name">Sam K.</span><span class="mono">1004</span></a>
+  <a class="list-row" href="#">{{ avatar('sky', 'cool', 36) }}<span class="sg-name">Mateo R.</span><span class="mono">1262</span></a>
+  <a class="list-row" href="#">{{ avatar('rose', 'grin', 36) }}<span class="sg-name">Ada L.</span><span class="mono">1198</span></a>
+  <a class="list-row" href="#">{{ avatar('lemon', 'sleepy', 36) }}<span class="sg-name">Sam K.</span><span class="mono">1004</span></a>
 </div>
 
 <h2 class="section-h">Counters</h2>
@@ -98,6 +100,64 @@
   </div>
   {% endfor %}
 </div>
+
+<h2 class="section-h">Avatars</h2>
+<div class="row-wrap sg-sizes">
+  {% for size in (30, 48, 96) %}{{ avatar('orange', 'happy', size, label='Orange happy ball avatar') }}{% endfor %}
+</div>
+<div class="sg-avatars">
+  {% for color in ['orange', 'cream', 'mint', 'sky', 'lilac', 'rose', 'lemon', 'ink'] %}
+  {% for face in ['happy', 'grin', 'wink', 'cool', 'focused', 'sleepy', 'surprised', 'smug'] %}
+  {{ avatar(color, face, 48, delay=((loop.index0 + loop.revindex0) % 5 * 0.7) ~ 's') }}
+  {% endfor %}
+  {% endfor %}
+</div>
+
+<h2 class="section-h">Sparklines</h2>
+<div class="card sg-narrow sg-spark">
+  <div>{{ sparkline([1230, 1248, 1262, 1255, 1270, 1281, 1276, 1290, 1301, 1289, 1312]) }}<span class="mono">rising</span></div>
+  <div>{{ sparkline([1205, 1214, 1222, 1230, 1219, 1236, 1241, 1229, 1238, 1229, 1198]) }}<span class="mono">falling</span></div>
+  <div>{{ sparkline([1000, 1000, 1000]) }}<span class="mono">all equal</span></div>
+  <div>{{ sparkline([1004]) }}<span class="mono">one value</span></div>
+  <div>{{ sparkline([]) }}<span class="mono">none</span></div>
+</div>
+
+<h2 class="section-h">Award coins</h2>
+<div class="row-wrap">
+  {% for award in awards if award.code in ('first_contact', 'five_sigma', 'avogadro', 'perpetual_motion', 'quantum_tunneling', 'noether') %}
+  <div class="sg-coin">{{ coin(award, 56) }}<span class="tag">{{ award.rarity }}</span></div>
+  {% endfor %}
+</div>
+
+<h2 class="section-h">Tier badges, deltas, callout and count-up</h2>
+<div class="row-wrap">
+  {% for tier in tiers | reverse %}{{ tier_badge(tier) }}{% endfor %}
+</div>
+<p>Rating change {{ delta(17.6) }} {{ delta(-17.6) }} {{ delta(0) }}</p>
+<p>{{ callout(1244, 1262) }}</p>
+<p class="mono">Count-up: <span data-countup="1262">1262</span></p>
+
+<h2 class="section-h">Section heading with a link</h2>
+{{ section_heading('Latest matches', ('All', '#')) }}
+
+<h2 class="section-h">Parrots with pause, and a confirm dialog</h2>
+<div class="row-wrap" data-pause-scope>
+  <img src="{{ url_for('static', path='img/pingpong_parrot.gif') }}" data-still="{{ url_for('static', path='img/pingpong_parrot_still.png') }}" alt="A party parrot swinging a red paddle" width="90">
+  <img src="{{ url_for('static', path='img/pingpong_parrot_opponent.gif') }}" data-still="{{ url_for('static', path='img/pingpong_parrot_opponent_still.png') }}" alt="A party parrot returning with a blue paddle" width="90">
+  <button class="btn" type="button" data-pause aria-pressed="false" data-label-pause="Pause parrots" data-label-play="Play parrots">Pause parrots</button>
+</div>
+<div class="row-wrap sg-gap">
+  <button class="btn" type="button" data-confirm="sg-confirm">Withdraw match</button>
+</div>
+<dialog id="sg-confirm" class="sg-dialog" aria-labelledby="sg-confirm-title">
+  <form method="dialog">
+    <h2 id="sg-confirm-title" class="section-h">Withdraw this match?</h2>
+    <div class="row-wrap">
+      <button class="btn btn-primary" value="ok">Withdraw</button>
+      <button class="btn" value="cancel">Keep</button>
+    </div>
+  </form>
+</dialog>
 
 <h2 class="section-h">Halftone</h2>
 <div class="row-wrap">

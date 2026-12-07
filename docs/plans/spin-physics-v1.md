@@ -432,7 +432,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - A context hook supplies `current_user` and `is_admin` from `request.state` (A1 sets them; default `None`).
 5. `pages.py`: a router with `GET /_styleguide` (404 unless `DEBUG`), included by `create_app`.
 
-### F3. Avatar and UI macros, app.js (sonnet + review)
+### F3. Avatar and UI macros, app.js (sonnet + review) — **done**
 
 - **Touches:** new `app/templates/macros/avatar.html`, new `app/templates/macros/ui.html`,
   new `app/static/js/app.js`, `app/templates/base.html`, `app/templates/dev/styleguide.html`,
