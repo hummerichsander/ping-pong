@@ -45,7 +45,9 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the sign-in link form
   and the merge form. Void, reinstate and merge sit behind confirm dialogs. `GET/POST /admin/matches/{id}/edit`
   corrects format, scores and date (quick entry or per game; the date is only changed when the field differs);
-  invalid input answers 422 and changes nothing. Every action rebuilds the ratings.
+  invalid input answers 422 and changes nothing. Every action rebuilds the ratings. Admins see an "Admin" link
+  in the top nav and on the settings page; nobody else does. The merge button checks the two selects first, so
+  an empty choice shows the browser's message instead of opening the confirm dialog.
 - Admin sign-in link (`POST /admin/links`): valid 7 days, one use, any valid email address. A domain that is not
   allowed still works but the page shows a warning. The link is shown once, on that response (with a copy
   button), and is not stored in readable form.
@@ -194,9 +196,16 @@ settings need a sign-in; admin pages need an admin.
 | Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
 | Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
 | About | `/about` | how the Elo maths works, tiers, awards |
-| Privacy | `/privacy` | what is stored and why; the responsible person from `PRIVACY_CONTACT` |
+| Privacy | `/privacy` | what is stored (email, name, avatar, matches, sign-in times) and why; the cookie; the responsible person from `PRIVACY_CONTACT` |
 | Sign in | `/auth/login`, `/auth/confirm`, `/auth/welcome` | email form, check-your-inbox, confirm button, onboarding |
 | Admin | `/admin` | disputed matches, all matches with void/correct, sign-in link generator, merge two players |
+
+Errors: 403 ("Foul serve") and 404 ("Ball out of bounds", a ball rolling off the table edge) are styled pages for
+browsers; so is 500 ("Net cord"), which never shows a traceback unless `DEBUG` is on. htmx requests, `/static`
+and every other status keep the default answers, and `/healthz` stays JSON. A cross-site POST is still stopped by
+the Origin check with a plain-text 403. `/static/manifest.webmanifest` (name "Spin Physics", standalone, paper
+colours, relative URLs so it works under `ROOT_PATH`) is linked from every page, with the icons from
+`scripts/make_icons.py`.
 
 Home and Leaderboard details:
 

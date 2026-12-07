@@ -57,6 +57,14 @@
       var dialog = document.getElementById(confirm.dataset.confirm);
       if (dialog && typeof dialog.showModal === 'function') {
         event.preventDefault();
+        // `data-validate` first checks the form's own fields (the ones outside any dialog) and shows the
+        // browser's message on the first bad one, instead of opening the dialog over an invalid form.
+        if (confirm.hasAttribute('data-validate') && confirm.form) {
+          var fields = Array.prototype.slice.call(confirm.form.elements);
+          for (var i = 0; i < fields.length; i++) {
+            if (!fields[i].closest('dialog') && !fields[i].reportValidity()) return;
+          }
+        }
         dialog.showModal();
       }
     }

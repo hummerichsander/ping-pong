@@ -9,7 +9,7 @@
 <li class="rank-line">
   <span class="rl-rank mono">{{ entry.rank }}</span>
   {{ player_avatar(entry.player, 34) }}
-  <a class="rl-name" href="{{ nav_url('profile', player_id=entry.player.id) }}">{{ entry.player.display_name }}</a>
+  <a class="rl-name" href="{{ url_for('profile', player_id=entry.player.id) }}">{{ entry.player.display_name }}</a>
   <span class="rl-tier">{{ entry.tier.name }}</span>
   <span class="rl-rating mono">{{ entry.rating | rating }}</span>
 </li>
@@ -23,7 +23,7 @@
     <h1 class="hero-title">Who rules the table on <span class="hl">Philosophenweg</span>?</h1>
     <p class="hero-lede desk-only">An Elo ladder for the institute's new table tennis table. Record your matches, climb from PhD Student to Nobel Laureate, and pick up a few awards on the way.</p>
     <div class="hero-actions desk-only">
-      <a class="btn btn-primary" href="{{ nav_url('record') }}">Record a match</a>
+      <a class="btn btn-primary" href="{{ url_for('record') }}">Record a match</a>
       <a class="btn" href="{{ url_for('leaderboard') }}">See the leaderboard</a>
     </div>
   </div>
@@ -128,7 +128,7 @@
       {% set p = top[i] %}
       <div class="pod pod-{{ p.rank }}">
         {{ player_avatar(p.player, (72, 60, 56)[p.rank - 1], '%.1fs' | format(i * 1.1)) }}
-        <a class="pod-name" href="{{ nav_url('profile', player_id=p.player.id) }}">{{ p.player.display_name }}</a>
+        <a class="pod-name" href="{{ url_for('profile', player_id=p.player.id) }}">{{ p.player.display_name }}</a>
         <div class="pod-step"><div class="ht"></div><span>{{ p.rank }}</span></div>
       </div>
       {% endfor %}
@@ -144,7 +144,7 @@
   </section>
 
   <section class="home-matches" aria-labelledby="matches-h">
-    <div class="section-head"><h2 class="section-h" id="matches-h">Latest matches</h2><a href="{{ nav_url('matches') }}">All</a></div>
+    <div class="section-head"><h2 class="section-h" id="matches-h">Latest matches</h2><a href="{{ url_for('matches') }}">All</a></div>
     {% if matches %}
     <div class="ds"><ul class="panel match-list">
       {% for m in matches %}
@@ -173,7 +173,7 @@
       {% endfor %}
     </ul></div>
     {% else %}
-    <p class="empty">No matches yet. <a href="{{ nav_url('record') }}">Record the first one.</a></p>
+    <p class="empty">No matches yet. <a href="{{ url_for('record') }}">Record the first one.</a></p>
     {% endif %}
   </section>
 </div>

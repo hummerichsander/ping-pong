@@ -7,6 +7,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f4efe6">
+<link rel="manifest" href="{{ url_for('static', path='manifest.webmanifest') }}">
+<link rel="icon" href="{{ url_for('static', path='img/icon.svg') }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ url_for('static', path='img/icon-192.png') }}">
 <title>{% block title %}Spin Physics{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', path='css/fonts.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
@@ -29,31 +32,32 @@
 <a class="skip-link" href="#main">Skip to content</a>
 
 <header class="container site-header">
-  <a class="logo" href="{{ nav_url('home') }}">
+  <a class="logo" href="{{ url_for('home') }}">
     {{ avatar('orange', 'happy', 30) }}
     <span class="wordmark">Spin Physics</span>
   </a>
   <nav class="topnav" aria-label="Main">
-    <a href="{{ nav_url('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>Home</a>
-    <a href="{{ nav_url('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}>Leaderboard</a>
-    <a href="{{ nav_url('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</a>
-    <a href="{{ nav_url('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}>Awards</a>
+    <a href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>Home</a>
+    <a href="{{ url_for('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}>Leaderboard</a>
+    <a href="{{ url_for('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</a>
+    <a href="{{ url_for('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}>Awards</a>
+    {% if is_admin %}<a href="{{ url_for('admin') }}"{% if active == 'admin' %} aria-current="page"{% endif %}>Admin</a>{% endif %}
   </nav>
   <div class="header-actions">
     <span class="btn-record">
-      <a class="btn btn-primary" href="{{ nav_url('record') }}">Record match</a>
+      <a class="btn btn-primary" href="{{ url_for('record') }}">Record match</a>
     </span>
     {% if current_user %}
-    <a class="profile-link" href="{{ nav_url('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.display_name }}">
+    <a class="profile-link" href="{{ url_for('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.display_name }}">
       {{ player_avatar(current_user, 36) }}
     </a>
     {% else %}
-    <a class="btn" href="{{ nav_url('login') }}">Sign in</a>
+    <a class="btn" href="{{ url_for('login') }}">Sign in</a>
     {% endif %}
   </div>
 </header>
 
-<main id="main" class="container">
+<main id="main" class="container" tabindex="-1">
   {% with messages = flashes | default([]) %}
   {% for message in messages %}
   <p class="flash flash-{{ message.kind | default('info') }}" role="status">{{ message.text }}</p>
@@ -63,19 +67,21 @@
 </main>
 
 <footer class="container site-footer">
+  <nav aria-label="Footer">
   <ul>
-    <li><a href="{{ nav_url('about') }}">About</a></li>
-    <li><a href="{{ nav_url('privacy') }}">Privacy</a></li>
-    <li><a href="{{ nav_url('archive') }}">Archive</a></li>
+    <li><a href="{{ url_for('about') }}">About</a></li>
+    <li><a href="{{ url_for('privacy') }}">Privacy</a></li>
+    <li><a href="{{ url_for('archive') }}">Archive</a></li>
   </ul>
+  </nav>
 </footer>
 
-<nav class="tabbar" aria-label="Main">
-  <a class="tab" href="{{ nav_url('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</a>
-  <a class="tab" href="{{ nav_url('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"/></svg>Ranking</a>
-  <a class="tab-record" href="{{ nav_url('record') }}" aria-label="Record a match"><span class="shade"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/></svg></a>
-  <a class="tab" href="{{ nav_url('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/></svg>Stats</a>
-  <a class="tab" href="{{ nav_url('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M8 3l2 5M16 3l-2 5"/></svg>Awards</a>
+<nav class="tabbar" aria-label="Main, mobile">
+  <a class="tab" href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</a>
+  <a class="tab" href="{{ url_for('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"/></svg>Ranking</a>
+  <a class="tab-record" href="{{ url_for('record') }}" aria-label="Record a match"><span class="shade"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/></svg></a>
+  <a class="tab" href="{{ url_for('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/></svg>Stats</a>
+  <a class="tab" href="{{ url_for('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M8 3l2 5M16 3l-2 5"/></svg>Awards</a>
 </nav>
 </body>
 </html>

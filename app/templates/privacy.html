@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{#- Privacy: what is stored and why. The contact comes from PRIVACY_CONTACT. -#}
+{% block title %}Privacy · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Privacy</h1>
+<p class="page-lede">Spin Physics stores only what a table-tennis ladder needs, on the institute's own server. There is no tracking, no advertising and nothing is passed on.</p>
+
+<section class="prose" aria-labelledby="stored-h">
+  <h2 class="section-h" id="stored-h">What is stored</h2>
+  <ul class="bullets">
+    <li><b>Email address.</b> To send your sign-in link and to recognise you. It is never shown to other players.</li>
+    <li><b>Display name.</b> Shown next to your rating, on the leaderboard and in matches. Choose any name you like.</li>
+    <li><b>Avatar.</b> The ball colour and face you picked.</li>
+    <li><b>Matches.</b> Who played whom, when, the games and points, and a reason if a match was disputed. Ratings, tiers and awards are calculated from these and nothing else.</li>
+    <li><b>Sign-in times.</b> When you last signed in, and when sign-in links were created and used, so that links expire and can only be used once.</li>
+  </ul>
+  <p>Signing in sets one cookie, which holds your player number and nothing else. It is needed to keep you signed in and lasts {{ settings.session_days }} days. There are no other cookies.</p>
+</section>
+
+<section class="prose" aria-labelledby="public-h">
+  <h2 class="section-h" id="public-h">Who can see it</h2>
+  <p>The leaderboard, profiles, matches, statistics and awards are public: anyone who can reach this site can read them, including your display name and your match history. Your email address is visible only to you and to the admins.</p>
+</section>
+
+<section class="prose" aria-labelledby="delete-h">
+  <h2 class="section-h" id="delete-h">Deleting your data</h2>
+  <p>You can delete your account in your <a href="{{ url_for('settings') }}">settings</a>. This removes your email address and your name; your profile then shows "Former player". Your matches stay, so nobody else's rating changes.</p>
+</section>
+
+<section class="prose" aria-labelledby="contact-h">
+  <h2 class="section-h" id="contact-h">Who is responsible</h2>
+  <p>Questions, corrections or requests about your data go to {{ settings.privacy_contact }}.</p>
+</section>
+{% endblock %}

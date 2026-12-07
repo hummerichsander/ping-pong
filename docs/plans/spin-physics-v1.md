@@ -691,7 +691,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 2. The pages are plain: a disputed-matches list at the top with the reasons, all matches paginated with
    Void/Edit, a link generator form, and a merge form with two selects behind a `<dialog>` confirm.
 
-### W6. Error pages, privacy page, icons and manifest, accessibility pass (sonnet)
+### W6. Error pages, privacy page, icons and manifest, accessibility pass (sonnet) — **done**
 
 - **Touches:** `app/main.py`, new `app/templates/errors/404.html`, new `app/templates/errors/500.html`,
   new `app/templates/errors/403.html`, new `app/templates/privacy.html`, `app/templates/base.html`,

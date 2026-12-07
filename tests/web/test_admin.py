@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.routing import APIRoute
@@ -227,6 +228,29 @@ def test_admin_link_any_domain(admin, db):
     assert fresh.get(link).status_code == 200
     response = fresh.post("/auth/confirm", data={"token": token}, follow_redirects=False)
     assert response.status_code == 303  # on to onboarding
+
+
+def test_admin_link_in_nav(admin, client):
+    html = admin.get("/").text
+    assert re.search(r'<nav class="topnav".*?<a href="/admin">Admin</a>', html, re.S)
+    assert 'href="/admin"' in admin.get("/me").text  # the settings page, for the phone layout
+    visitor = anonymous_client(admin)
+    assert 'href="/admin"' not in visitor.get("/").text
+    login(visitor, "bob@uni-heidelberg.de", "Bob")
+    assert 'href="/admin"' not in visitor.get("/").text
+    assert 'href="/admin"' not in visitor.get("/me").text
+
+
+def test_merge_confirm_validates_before_the_dialog(admin):
+    html = admin.get("/admin").text
+    button = re.search(r'<button[^>]*data-confirm="merge-dialog"[^>]*>', html).group()
+    assert "data-validate" in button
+    assert html.count("required") >= 2  # both selects stay required
+    js = (Path(__file__).parents[2] / "app" / "static" / "js" / "app.js").read_text()
+    assert "reportValidity" in js and "data-validate" in js
+    assert (
+        admin.post("/admin/merge", data={"keep": "", "remove": ""}).status_code == 422
+    )  # no JS: server says so
 
 
 def test_admin_link_invalid_email(admin, db):

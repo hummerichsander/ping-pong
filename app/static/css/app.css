@@ -52,7 +52,7 @@ h1, h2, h3 {
 }
 h1 { font-size: 32px; font-weight: 700; font-variation-settings: 'SOFT' 100, 'opsz' 144; }
 
-:focus-visible { outline: 3px solid var(--table); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball); }
 
 .mono { font-family: var(--font-mono); }
 .muted { color: var(--muted); }
@@ -733,7 +733,7 @@ fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px
 .choice { position: relative; display: grid; place-items: center; padding: 4px; border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--ink); background: var(--card); box-shadow: 3px 3px 0 var(--ink); }
-.choice:has(input:focus-visible) { outline: 3px solid var(--table); outline-offset: 2px; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball); }
 
 /* The letter flies into the envelope; with reduced motion it simply sits there. */
 @media (prefers-reduced-motion: no-preference) {
@@ -767,7 +767,7 @@ fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px
 .opp input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .opp-ring { display: grid; place-items: center; width: 58px; height: 58px; border: 2.5px solid transparent; border-radius: 50%; }
 .opp:has(input:checked) .opp-ring { background: var(--ball); border-color: var(--ink); }
-.opp:has(input:focus-visible) .opp-ring { outline: 3px solid var(--table); outline-offset: 2px; }
+.opp:has(input:focus-visible) .opp-ring { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball); }
 .opp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opp-none { margin: 0; padding: 10px 0; color: var(--muted); }
 
@@ -776,7 +776,7 @@ fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px
 .seg-radio > label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 7px; font: 600 15px/1 var(--font-body); cursor: pointer; }
 .seg-radio input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .seg-radio > label:has(input:checked) { background: var(--ink); color: var(--card); }
-.seg-radio > label:has(input:focus-visible) { outline: 3px solid var(--table); outline-offset: 2px; }
+.seg-radio > label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball); }
 
 .rec-ds { border-radius: 12px; }
 .rec-card { background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px 14px; }
@@ -814,7 +814,7 @@ fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px
 
 .quick-toggle { display: inline-block; margin-top: 14px; padding: 8px 0; color: var(--table); font-weight: 600; cursor: pointer; text-decoration: underline; }
 .quick-toggle:hover { color: var(--table-dark); }
-.rec:has(#quick:focus-visible) .quick-toggle { outline: 3px solid var(--table); outline-offset: 2px; }
+.rec:has(#quick:focus-visible) .quick-toggle { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball); }
 .when-quick, .rec:has(#quick:checked) .when-detailed { display: none; }
 .rec:has(#quick:checked) .when-quick { display: inline; }
 
@@ -929,3 +929,38 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
   .award-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 }
 .about-tiers .tier-row > .tier-floor { align-self: center; }
+
+/* Error pages (templates/errors) and the privacy page */
+.oob { max-width: 560px; margin: 28px auto; text-align: center; }
+.oob .page-lede { margin-left: auto; margin-right: auto; }
+.oob .row-wrap { justify-content: center; padding-top: 18px; }
+.oob-code { margin: 14px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .12em; color: var(--accent); }
+.oob-avatar { display: flex; justify-content: center; padding-top: 12px; }
+.oob-trace { margin: 22px 0 0; padding: 12px; overflow-x: auto; text-align: left; font-size: 12px; background: var(--card); border: 2px solid var(--ink); border-radius: 8px; }
+
+/* 404: a table edge on the left, the ball already past it and falling. */
+.oob-scene { position: relative; height: 200px; overflow: hidden; }
+.oob-table {
+  position: absolute;
+  left: 0;
+  top: 78px;
+  width: 52%;
+  height: 22px;
+  background: var(--table);
+  border: 3px solid var(--ink);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.oob-table::after { content: ""; position: absolute; left: 12%; top: 100%; width: 10px; height: 80px; background: var(--ink); }
+.oob-ball { position: absolute; left: 52%; top: 40px; translate: 22px 60px; rotate: 200deg; line-height: 0; }
+.oob-ball .avatar { overflow: visible; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .oob-ball { animation: oob-roll 2.2s cubic-bezier(.45, 0, .8, .6) both; }
+  @keyframes oob-roll {
+    0% { translate: -240px 0; rotate: -360deg; }
+    45% { translate: -36px 0; rotate: -30deg; }
+    100% { translate: 22px 60px; rotate: 200deg; }
+  }
+}

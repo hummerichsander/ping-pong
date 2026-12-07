@@ -18,7 +18,7 @@
       {% for row in board.ladder %}
       <div class="tier-row{{ ' is-edge' if loop.first or loop.last }}">
         <span class="tier-name">{{ row.tier.name }}</span>
-        <span class="tier-people">{% for p in row.players %}<a href="{{ nav_url('profile', player_id=p.id) }}" aria-label="{{ p.display_name }}">{{ player_avatar(p, 24) }}</a>{% endfor %}</span>
+        <span class="tier-people">{% for p in row.players %}<a href="{{ url_for('profile', player_id=p.id) }}" aria-label="{{ p.display_name }}">{{ player_avatar(p, 24) }}</a>{% endfor %}</span>
         <span class="tier-floor">{{ row.label }}</span>
       </div>
       {% endfor %}

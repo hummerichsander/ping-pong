@@ -38,6 +38,7 @@
   <p class="muted">Signed in as <b>{{ current_user.email }}</b>.</p>
   <div class="row-wrap">
     <a class="btn" href="{{ url_for('profile', player_id=current_user.id) }}">View profile</a>
+    {% if is_admin %}<a class="btn" href="{{ url_for('admin') }}">Admin</a>{% endif %}
     <form method="post" action="{{ url_for('logout') }}"><button class="btn" type="submit">Sign out</button></form>
   </div>
 </section>

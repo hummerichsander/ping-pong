@@ -130,7 +130,7 @@
 </section>
 
 <section aria-labelledby="recent-h">
-  <div class="section-head"><h2 class="section-h" id="recent-h">Recent matches</h2>{% if profile.recent %}<a href="{{ nav_url('matches') }}">All</a>{% endif %}</div>
+  <div class="section-head"><h2 class="section-h" id="recent-h">Recent matches</h2>{% if profile.recent %}<a href="{{ url_for('matches') }}">All</a>{% endif %}</div>
   {% if profile.recent %}
   <div class="ds"><ul class="panel match-list">
     {% for m in profile.recent %}

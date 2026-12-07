@@ -28,7 +28,7 @@
       <ol class="lb-list phone-only">
         {% for r in board.ranked %}
         <li class="{{ 'row-in ' if slide }}lb-item{{ ' is-you' if current_user and current_user.id == r.player.id }}" style="{% if slide %}animation-delay:{{ '%.2f' | format([loop.index0 * 0.05, 0.6] | min) }}s{% endif %}">
-          <a href="{{ nav_url('profile', player_id=r.player.id) }}">
+          <a href="{{ url_for('profile', player_id=r.player.id) }}">
             <span class="lb-rank mono{{ ' is-first' if r.rank == 1 }}">{{ r.rank }}</span>
             {{ who(r) }}
             <span class="lb-name"><b>{{ r.player.display_name }}</b>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ r.tier.name }}</span></span>
@@ -49,7 +49,7 @@
           {% for r in board.ranked %}
           <tr class="{{ 'row-in' if slide }}{{ ' is-you' if current_user and current_user.id == r.player.id }}" style="{% if slide %}animation-delay:{{ '%.2f' | format([loop.index0 * 0.05, 0.6] | min) }}s{% endif %}">
             <td><span class="lb-rank mono{{ ' is-first' if r.rank == 1 }}">{{ r.rank }}</span></td>
-            <td><a class="lb-player" href="{{ nav_url('profile', player_id=r.player.id) }}">
+            <td><a class="lb-player" href="{{ url_for('profile', player_id=r.player.id) }}">
               {{ who(r) }}
               <span class="lb-name"><b>{{ r.player.display_name }}</b>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ r.tier.name }}</span></span>
             </a></td>
@@ -77,7 +77,7 @@
     <h2 id="visiting-h" class="visiting-h">Visiting researchers</h2>
     <ul>
       {% for r in board.visiting %}
-      <li>{{ player_avatar(r.player, 32) }}<span><a href="{{ nav_url('profile', player_id=r.player.id) }}">{{ r.player.display_name }}</a>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ 'no matches yet' if r.player.matches_played == 0 else (r.player.matches_played ~ (' match' if r.player.matches_played == 1 else ' matches')) }}</span></span></li>
+      <li>{{ player_avatar(r.player, 32) }}<span><a href="{{ url_for('profile', player_id=r.player.id) }}">{{ r.player.display_name }}</a>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ 'no matches yet' if r.player.matches_played == 0 else (r.player.matches_played ~ (' match' if r.player.matches_played == 1 else ' matches')) }}</span></span></li>
       {% endfor %}
     </ul>
   </section>

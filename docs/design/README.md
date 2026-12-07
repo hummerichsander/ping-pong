@@ -147,10 +147,8 @@ and `.field`. `/_styleguide` (only with `DEBUG`) shows them all on `base.html`.
 - Below 900 px the tab bar is shown and the top nav is hidden; from 900 px it is the other way round, inside a
   1180 px container.
 - Every `@keyframes`, `animation` and `@view-transition` sits inside `prefers-reduced-motion: no-preference`.
-- Templates build links with `url_for(...)`, which returns a path starting with `ROOT_PATH`. `base.html` uses
-  `nav_url(...)` for pages whose route may not exist yet; it gives `#` for an unknown route name. The names it
-  uses are `home`, `leaderboard`, `stats`, `awards`, `record`, `profile` (`player_id`), `login`, `about`,
-  `privacy` and `archive`.
+- Templates build every link with `url_for(...)`, which returns a path starting with `ROOT_PATH`; a missing or
+  misspelled route name raises, so the tests catch it.
 - A child template can set `{% set active = 'home' %}` (or `leaderboard`, `stats`, `awards`, `record`) to mark the
   current nav item.
 - The sprite in `base.html` holds the patterns `dots-5`, `dots-6`, `dots-7`, `dots-table` (blue, for sparklines) and
@@ -189,6 +187,20 @@ is invisible and stretched over its avatar; `:has(input:checked)` draws the outl
 radios re-render the preview and face grid through `hx-get` on `/auth/faces`; face radios refresh only the preview
 (`hx-select`), so focus stays on the grid. Without JavaScript the form still works; the preview then shows the
 colour and face as last rendered.
+
+## Errors, privacy and accessibility
+
+`errors/404.html`, `403.html` and `500.html` extend `base.html` and share `.oob`: a code in mono, the headline, a
+lede and buttons. The 404 scene is a blue table edge (`.oob-table`) and the surprised orange ball past it
+(`.oob-ball`); the roll-off animation only runs under `prefers-reduced-motion: no-preference`, otherwise the ball
+sits in its landing pose. `privacy.html` is `.prose` like About. Icons: `scripts/make_icons.py` (Pillow, run once,
+output committed) draws the orange ball buddy at 192 and 512 px inside the maskable safe zone; `icon.svg` is the
+same drawing by hand; `manifest.webmanifest` uses relative URLs.
+
+Focus: every `:focus-visible` ring is a 3 px ink outline on a 7 px ball-orange halo. `main` has `tabindex="-1"` as
+the skip link's target, the three navs have distinct `aria-label`s (Main, Main mobile, Footer), `aria-current`
+marks the active item, and form errors are linked with `aria-describedby`. `button[data-validate]` (with
+`data-confirm`) runs `reportValidity()` on the form's own fields before it opens a dialog.
 
 ## Home and leaderboard
 

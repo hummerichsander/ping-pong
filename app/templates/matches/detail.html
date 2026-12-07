@@ -23,11 +23,11 @@
 
 <div class="ds md-ds"><div class="card md-result">
   <div class="md-side is-winner">
-    <a href="{{ nav_url('profile', player_id=winner.id) }}">{{ player_avatar(winner, 64) }}<b>{{ winner.display_name }}</b></a>
+    <a href="{{ url_for('profile', player_id=winner.id) }}">{{ player_avatar(winner, 64) }}<b>{{ winner.display_name }}</b></a>
   </div>
   <div class="md-score mono" aria-label="{{ detail.match.games_for(winner.id)[0] }} to {{ detail.match.games_for(winner.id)[1] }}">{{ detail.match.games_for(winner.id)[0] }}–{{ detail.match.games_for(winner.id)[1] }}</div>
   <div class="md-side">
-    <a href="{{ nav_url('profile', player_id=loser.id) }}">{{ player_avatar(loser, 64) }}<b>{{ loser.display_name }}</b></a>
+    <a href="{{ url_for('profile', player_id=loser.id) }}">{{ player_avatar(loser, 64) }}<b>{{ loser.display_name }}</b></a>
   </div>
 </div></div>
 <p class="md-meta">Best of {{ match.best_of }} · played {{ match.played_at | local_dt }} · recorded {{ match.created_at | ago }}</p>

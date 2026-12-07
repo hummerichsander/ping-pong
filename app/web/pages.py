@@ -1,4 +1,4 @@
-"""Home, leaderboard and developer pages."""
+"""Home, leaderboard, privacy and developer pages."""
 
 from typing import Annotated
 
@@ -52,8 +52,14 @@ def leaderboard(
     return response
 
 
+@router.get("/privacy", response_class=HTMLResponse, include_in_schema=False, name="privacy")
+def privacy(request: Request, user: CurrentUser) -> HTMLResponse:
+    """What is stored and why, with the responsible person from `PRIVACY_CONTACT`."""
+    return request.app.state.templates.TemplateResponse(request, "privacy.html")
+
+
 @router.get("/_styleguide", response_class=HTMLResponse, include_in_schema=False, name="styleguide")
-def styleguide(request: Request) -> HTMLResponse:
+def styleguide(request: Request, user: CurrentUser) -> HTMLResponse:
     """The design-system page: tokens and components on `base.html`. Only available with `DEBUG`."""
     if not request.app.state.settings.debug:
         raise HTTPException(status_code=404)

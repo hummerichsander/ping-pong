@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Spin Physics</title>
+  <defs>
+    <pattern id="d" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="3.6" fill="#1b2433"/></pattern>
+    <clipPath id="c"><circle cx="256" cy="256" r="150"/></clipPath>
+    <mask id="m"><rect width="512" height="512" fill="#fff"/><circle cx="211" cy="206" r="172" fill="#000"/></mask>
+  </defs>
+  <rect width="512" height="512" fill="#f4efe6"/>
+  <circle cx="256" cy="256" r="150" fill="#ff8a3d"/>
+  <g clip-path="url(#c)"><rect width="512" height="512" fill="url(#d)" mask="url(#m)"/></g>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#1b2433" stroke-width="11"/>
+  <ellipse cx="212" cy="162" rx="23" ry="13" fill="#ffe3cc"/>
+  <ellipse cx="202" cy="281" rx="18" ry="11" fill="#ff6a5a"/>
+  <ellipse cx="309" cy="281" rx="18" ry="11" fill="#ff6a5a"/>
+  <ellipse cx="214" cy="239" rx="12" ry="17" fill="#1b2433"/>
+  <ellipse cx="298" cy="239" rx="12" ry="17" fill="#1b2433"/>
+  <path d="M229 290 Q256 318 283 290" fill="none" stroke="#1b2433" stroke-width="10" stroke-linecap="round"/>
+</svg>

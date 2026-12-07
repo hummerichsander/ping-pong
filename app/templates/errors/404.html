@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros/avatar.html" import avatar %}
+{#- 404: the ball rolls off the table edge. The animation is in app.css and only runs without reduced motion;
+    otherwise the ball is already past the edge. -#}
+{% block title %}Ball out of bounds · Spin Physics{% endblock %}
+
+{% block content %}
+<section class="oob" aria-labelledby="oob-h">
+  <div class="oob-scene" aria-hidden="true">
+    <div class="oob-table"></div>
+    <div class="oob-ball">{{ avatar('orange', 'surprised', 72) }}</div>
+  </div>
+  <p class="oob-code mono">404</p>
+  <h1 id="oob-h" class="page-h">Ball out of bounds</h1>
+  <p class="page-lede">There is no page at this address. It may have moved, or the link has a typo.</p>
+  <div class="row-wrap">
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to the table</a>
+    <a class="btn" href="{{ url_for('leaderboard') }}">Leaderboard</a>
+  </div>
+</section>
+{% endblock %}

@@ -5,7 +5,6 @@ from typing import Any
 
 from jinja2 import pass_context
 from starlette.requests import Request
-from starlette.routing import NoMatchFound
 from starlette.templating import Jinja2Templates
 
 from app.config import Settings
@@ -72,18 +71,10 @@ def setup_templates(templates: Jinja2Templates, settings: Settings) -> Jinja2Tem
         path = request.app.url_path_for(name, **path_params)
         return request.scope.get("root_path", "") + str(path)
 
-    @pass_context
-    def nav_url(context: dict[str, Any], name: str, /, **path_params: Any) -> str:
-        """Like `url_for`, but `#` while a page's route doesn't exist yet (home falls back to the root)."""
-        try:
-            return url_for(context, name, **path_params)
-        except NoMatchFound:
-            return context["request"].scope.get("root_path", "") + "/" if name == "home" else "#"
-
     env.filters.update(
         rating=rating, signed=signed, local_dt=local_dt, ago=ago, semester_label=semester_label
     )
-    env.globals.update(settings=settings, tiers=TIERS, awards=AWARDS, url_for=url_for, nav_url=nav_url)
+    env.globals.update(settings=settings, tiers=TIERS, awards=AWARDS, url_for=url_for)
     templates.context_processors.append(_user_context)
     return templates
 

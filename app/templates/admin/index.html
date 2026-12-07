@@ -3,6 +3,7 @@
     Plain on purpose; confirms are <dialog>s that stay hidden until app.js runs, with <noscript> forms instead. -#}
 {% from "macros/avatar.html" import player_avatar %}
 
+{% set active = 'admin' %}
 {% block title %}Admin · Spin Physics{% endblock %}
 
 {#- status_action(where, m, status, label, text): a button that opens a confirm dialog, which posts the status

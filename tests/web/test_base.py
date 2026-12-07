@@ -10,6 +10,7 @@ from app.config import Settings
 from app.db import Base
 from app.main import create_app
 from app.web.templating import ago, rating, signed
+from tests.conftest import login
 
 CSS = Path(__file__).parents[2] / "app" / "static" / "css" / "app.css"
 
@@ -37,6 +38,47 @@ def test_styleguide_renders_base(client):
     for needle in ("btn-primary", "ds", "panel", "seg", "stepper", "field"):
         assert re.search(rf'class="[^"]*\b{needle}\b', html), needle
     assert "Sign in" in html
+
+
+def chrome_links(html: str) -> list[str]:
+    """Every href in the header, footer and tab bar of a rendered page."""
+    parts = re.findall(r"<header.*?</header>|<footer.*?</footer>|<nav class=\"tabbar\".*?</nav>", html, re.S)
+    assert len(parts) == 3
+    return re.findall(r'href="([^"]+)"', "".join(parts))
+
+
+def test_styleguide_renders_every_link_signed_out_and_in(client):
+    """`url_for` raises for a missing or misspelled route name, so this renders every nav link."""
+    out = chrome_links(client.get("/_styleguide").text)
+    for path in ("/", "/leaderboard", "/stats", "/awards", "/auth/login", "/about", "/privacy", "/semesters"):
+        assert path in out, path
+    assert "/admin" not in out
+    player = login(client, "ada@uni-heidelberg.de", "Ada")
+    signed_in = chrome_links(client.get("/_styleguide").text)
+    assert f"/players/{player.id}" in signed_in
+    assert "/auth/login" not in signed_in
+    for href in set(out + signed_in):
+        if href.startswith("/") and not href.startswith("/static/"):
+            assert client.get(href).status_code == 200, href
+
+
+def test_landmarks_and_labels(client):
+    html = client.get("/_styleguide").text
+    assert '<main id="main" class="container" tabindex="-1">' in html
+    assert 'aria-label="Main"' in html and 'aria-label="Footer"' in html
+    assert html.count("<nav ") == 3
+    assert len(set(re.findall(r'<nav [^>]*aria-label="([^"]+)"', html))) == 3  # distinct labels
+    assert 'rel="manifest"' in html and 'rel="icon"' in html
+
+
+def test_focus_ring_is_ball_orange_with_ink():
+    css = CSS.read_text()
+    assert "outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ball);" in css
+    assert "outline: 3px solid var(--table)" not in css
+
+
+def test_nav_url_is_gone(app):
+    assert "nav_url" not in app.state.templates.env.globals
 
 
 def test_styleguide_404_without_debug(tmp_path):

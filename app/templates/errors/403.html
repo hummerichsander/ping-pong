@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros/avatar.html" import avatar %}
+{% block title %}Foul serve · Spin Physics{% endblock %}
+
+{% block content %}
+<section class="oob" aria-labelledby="oob-h">
+  <div class="oob-avatar">{{ avatar('ink', 'focused', 72) }}</div>
+  <p class="oob-code mono">403</p>
+  <h1 id="oob-h" class="page-h">Foul serve</h1>
+  <p class="page-lede">The request didn't come from this site, so it was stopped. Go back, reload the page and try again.</p>
+  <div class="row-wrap">
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to the table</a>
+  </div>
+</section>
+{% endblock %}

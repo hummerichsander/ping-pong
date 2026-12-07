@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros/avatar.html" import avatar %}
+{#- 500: no details for visitors. `detail` (a traceback) is only passed when DEBUG is on. -#}
+{% block title %}Net cord · Spin Physics{% endblock %}
+
+{% block content %}
+<section class="oob" aria-labelledby="oob-h">
+  <div class="oob-avatar">{{ avatar('orange', 'sleepy', 72) }}</div>
+  <p class="oob-code mono">500</p>
+  <h1 id="oob-h" class="page-h">Net cord</h1>
+  <p class="page-lede">Something broke on our side. Nothing you did, and your matches are safe. Try again in a minute.</p>
+  <div class="row-wrap">
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to the table</a>
+  </div>
+  {% if detail %}<pre class="oob-trace mono">{{ detail }}</pre>{% endif %}
+</section>
+{% endblock %}

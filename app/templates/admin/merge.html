@@ -19,7 +19,7 @@
         {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.email }})</option>{% endfor %}
       </select>
     </div>
-    <button type="button" class="btn btn-primary" data-confirm="merge-dialog" hidden>Merge…</button>
+    <button type="button" class="btn btn-primary" data-confirm="merge-dialog" data-validate hidden>Merge…</button>
     <dialog id="merge-dialog" class="confirm" aria-labelledby="merge-title">
       <h2 id="merge-title" class="section-h">Merge these players?</h2>
       <p>All matches move to the first player and the second account is anonymised. You can't undo this.</p>
