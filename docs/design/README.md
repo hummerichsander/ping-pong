@@ -131,3 +131,14 @@ Import a macro file in the template that uses it (`{% from "macros/avatar.html" 
   `[data-countup="1262"]` (optional `data-from`, `data-duration`) counts up unless reduced motion is on.
   `.eye` elements without a delay get a random blink delay. `button[data-confirm="id"]` opens `<dialog id="id">`.
   After `htmx:afterSwap` the swapped fragment is initialised again.
+
+## Sign-in pages
+
+`templates/auth/` (login, sent, confirm, welcome) use a centred `.auth` card (440 px, 560 px for onboarding) with
+`.field` inputs and `.btn-primary`, no mockup. `sent.html` draws an envelope in the sketch style (ink outline,
+halftone flap from the sprite's `dots-6`) whose letter flies in; the animation sits inside
+`prefers-reduced-motion: no-preference`. Onboarding picks the colour and face with `.choice` radio rows (the input
+is invisible and stretched over its avatar; `:has(input:checked)` draws the outlined, shadowed box). Colour
+radios re-render the preview and face grid through `hx-get` on `/auth/faces`; face radios refresh only the preview
+(`hx-select`), so focus stays on the grid. Without JavaScript the form still works; the preview then shows the
+colour and face as last rendered.

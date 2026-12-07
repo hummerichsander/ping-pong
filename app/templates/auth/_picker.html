@@ -1,0 +1,17 @@
+{#- The avatar preview and the face grid in the chosen colour. Served whole by /auth/faces; the face radios
+    only refresh #preview (hx-select), so keyboard focus stays on the grid. -#}
+{% from "macros/avatar.html" import avatar %}
+<div id="picker">
+  <div id="preview" class="avatar-preview" aria-live="polite">{{ avatar(color, face, 104, label="Your avatar") }}</div>
+  <fieldset class="choice-row" aria-label="Face">
+    <legend>Face</legend>
+    {% for f in faces %}
+    <label class="choice">
+      <input type="radio" name="face" value="{{ f }}"{% if f == face %} checked{% endif %}
+        hx-get="{{ url_for('faces') }}" hx-trigger="change" hx-include="closest form"
+        hx-target="#preview" hx-select="#preview" hx-swap="outerHTML">
+      {{ avatar(color, f, 48) }}<span class="sr-only">{{ f }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+</div>

@@ -11,7 +11,10 @@ from starlette.templating import Jinja2Templates
 
 from app.config import Settings, get_settings
 from app.db import make_engine
-from app.web import pages
+from app.services.auth import LINK_WINDOW_S, LINKS_PER_EMAIL, LINKS_PER_IP, RateLimiter
+from app.services.mail import make_mailer
+from app.web import auth, pages
+from app.web.deps import OriginCheckMiddleware
 from app.web.templating import setup_templates
 
 APP_DIR = Path(__file__).parent
@@ -28,6 +31,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = sessionmaker(engine, expire_on_commit=False)
     app.state.templates = setup_templates(Jinja2Templates(directory=APP_DIR / "templates"), settings)
 
+    app.state.mailer = make_mailer(settings)
+    app.state.email_limiter = RateLimiter(LINKS_PER_EMAIL, LINK_WINDOW_S)
+    app.state.ip_limiter = RateLimiter(LINKS_PER_IP, LINK_WINDOW_S)
+
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.add_middleware(
         SessionMiddleware,
@@ -38,7 +45,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         https_only=settings.secure_cookies,
     )
 
+    app.add_middleware(OriginCheckMiddleware, settings=settings)
+
     app.include_router(pages.router)
+    app.include_router(auth.router)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

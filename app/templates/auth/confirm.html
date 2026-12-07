@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Confirm sign-in · Spin Physics{% endblock %}
+{% block content %}
+<section class="auth card">
+  {% if valid %}
+  <h1>Ready to sign in</h1>
+  <p class="muted">One more click, so mail scanners can't use up your link.</p>
+  <form method="post" action="{{ url_for('confirm_submit') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <button class="btn btn-primary" type="submit">Sign in</button>
+  </form>
+  {% else %}
+  <h1>This link doesn't work</h1>
+  <p>It has expired or was already used. Links work for 30 minutes and only once.</p>
+  <a class="btn btn-primary" href="{{ url_for('login') }}">Get a new link</a>
+  {% endif %}
+</section>
+{% endblock %}

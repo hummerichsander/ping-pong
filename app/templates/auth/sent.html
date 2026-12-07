@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Check your inbox · Spin Physics{% endblock %}
+{% block content %}
+<section class="auth card">
+  <svg class="envelope" viewBox="0 0 160 110" width="160" height="110" role="img" aria-label="An envelope">
+    <path d="M14 36 80 6l66 30Z" fill="#fffdf8" stroke="#1b2433" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M26 35 80 11l54 24Z" fill="url(#dots-6)"/>
+    <g class="env-letter">
+      <rect x="34" y="16" width="92" height="62" rx="4" fill="#fffdf8" stroke="#1b2433" stroke-width="3"/>
+      <path d="M46 32h50M46 44h68M46 56h38" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="108" cy="60" r="8" fill="#ff7a1a" stroke="#1b2433" stroke-width="3"/>
+    </g>
+    <path d="M14 36 80 74l66-38v58a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z" fill="#fffdf8" stroke="#1b2433" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M18 98 62 62M142 98 98 62" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <h1>Check your inbox</h1>
+  <p>
+    {% if email %}If <strong>{{ email }}</strong> is allowed to sign in, a{% else %}If that address is allowed to sign in, a{% endif %}
+    link is on its way. It works for 30 minutes and only once.
+  </p>
+  <p class="muted">Nothing arrived? Look in the spam folder, or <a href="{{ url_for('login') }}">ask for a new link</a>.</p>
+</section>
+{% endblock %}

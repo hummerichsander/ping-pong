@@ -1,0 +1,90 @@
+"""Request dependencies and middleware: current user, access checks and the Origin check."""
+
+from typing import Annotated
+from urllib.parse import quote, urlsplit
+
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy.orm import Session
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.config import Settings
+from app.db import get_db
+from app.models import Player
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+
+
+def is_admin(player: Player | None, settings: Settings) -> bool:
+    """Whether the player's email is listed in `ADMIN_EMAILS`."""
+    return bool(player and player.email and player.email.lower() in settings.admin_emails)
+
+
+def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> Player | None:
+    """The signed-in player, or None. A deleted player's old cookie is ignored.
+
+    The result is also stored on `request.state` (`user`, `current_user`, `is_admin`) for templates.
+    """
+    player = None
+    pid = request.session.get("pid")
+    if isinstance(pid, int):
+        player = db.get(Player, pid)
+        if player is not None and player.deleted_at is not None:
+            player = None
+    request.state.user = request.state.current_user = player
+    request.state.is_admin = is_admin(player, request.app.state.settings)
+    return player
+
+
+CurrentUser = Annotated[Player | None, Depends(get_current_user)]
+
+
+def _path_without_root(request: Request) -> str:
+    """The request path and query without the `ROOT_PATH` prefix, for a `next` parameter."""
+    path = request.url.path
+    root = request.scope.get("root_path", "")
+    if root and path.startswith(root + "/"):
+        path = path[len(root) :]
+    return path + (f"?{request.url.query}" if request.url.query else "")
+
+
+def require_user(request: Request, user: CurrentUser) -> Player:
+    """The signed-in player; anyone else is redirected (303) to the sign-in page and back afterwards."""
+    if user is None:
+        root = request.scope.get("root_path", "")
+        target = quote(_path_without_root(request), safe="/")
+        raise HTTPException(status_code=303, headers={"Location": f"{root}/auth/login?next={target}"})
+    return user
+
+
+def require_admin(request: Request, user: CurrentUser) -> Player:
+    """The signed-in admin; anyone else gets 404, so the admin pages don't show up."""
+    if user is None or not is_admin(user, request.app.state.settings):
+        raise HTTPException(status_code=404)
+    return user
+
+
+def _origin(url: str) -> str | None:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else None
+
+
+class OriginCheckMiddleware:
+    """CSRF protection (Decision 10): unsafe methods need an Origin, or else Referer, from this site."""
+
+    def __init__(self, app: ASGIApp, settings: Settings) -> None:
+        self.app = app
+        self.allowed = {settings.base_origin}
+        if settings.debug:
+            self.allowed.add("http://testserver")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in SAFE_METHODS:
+            headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+            source = headers.get("origin")
+            origin = _origin(source) if source else _origin(headers.get("referer", ""))
+            if origin not in self.allowed:
+                response = PlainTextResponse("Forbidden: cross-site request", status_code=403)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

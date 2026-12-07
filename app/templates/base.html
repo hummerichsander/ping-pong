@@ -44,7 +44,7 @@
       <a class="btn btn-primary" href="{{ nav_url('record') }}">Record match</a>
     </span>
     {% if current_user %}
-    <a class="profile-link" href="{{ nav_url('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.name }}">
+    <a class="profile-link" href="{{ nav_url('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.display_name }}">
       {{ player_avatar(current_user, 36) }}
     </a>
     {% else %}

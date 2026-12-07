@@ -504,3 +504,26 @@ main { flex: 1; padding-bottom: 28px; }
 
   .btn, .btn::before { transition: translate .08s ease-out; }
 }
+
+/* Sign-in pages (templates/auth) */
+.auth { max-width: 440px; margin: 28px auto; }
+.auth-wide { max-width: 560px; }
+.auth h1 { margin-top: 0; }
+.auth .btn { margin-top: 4px; }
+.envelope { display: block; margin: 0 auto 8px; }
+
+.avatar-preview { display: flex; justify-content: center; margin: 4px 0 12px; }
+fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+.choice-row legend { padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 14px; }
+.choice { position: relative; display: grid; place-items: center; padding: 4px; border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--ink); background: var(--card); box-shadow: 3px 3px 0 var(--ink); }
+.choice:has(input:focus-visible) { outline: 3px solid var(--table); outline-offset: 2px; }
+
+/* The letter flies into the envelope; with reduced motion it simply sits there. */
+@media (prefers-reduced-motion: no-preference) {
+  .envelope .env-letter { animation: letter-in .9s .15s cubic-bezier(.2, .8, .3, 1) both; }
+  @keyframes letter-in {
+    from { translate: 0 -70px; opacity: 0; }
+  }
+}

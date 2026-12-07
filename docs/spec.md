@@ -24,6 +24,16 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
 - A player can edit name, colour and face, and delete their account. Deleting anonymises it: the email is removed,
   the name becomes "Former player", and the matches stay, so nobody else's rating changes.
 - Admins are the players whose email is in `ADMIN_EMAILS` (comma-separated). Nothing about admin status is stored.
+- Details of the flow: `POST /auth/login` redirects to `/auth/sent` (a link request that is over a rate limit
+  answers 429 on the form). `GET /auth/confirm` on an unknown, used or expired token answers 400 with a "get a new
+  link" page. A confirmed new email is kept in the session (one hour) until `POST /auth/welcome` creates the
+  player. `?next=` is carried through the link, confirm and onboarding and only accepts a path on this site
+  (one leading `/`, no `//`, no backslash); anything else means `/`.
+- Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
+  origin of `BASE_URL` (and `http://testserver` with `DEBUG`), otherwise it gets 403. Signed-out visits to a page
+  that needs a sign-in are redirected (303) to `/auth/login?next=…`; admin pages answer 404 to everyone else.
+- The link email is sent after the response, through the SMTP server (`SMTP_HOST`) or, without one, written to the
+  log at WARNING (logger `app.mail`) with the whole message.
 
 ## Matches
 
@@ -182,3 +192,5 @@ Environment variables, read by `app/config.py`:
   `--reset` drops and recreates all tables; without it, seeding a database that already has players is refused.
   The same options give the same players and scores; dates are counted back from today.
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
+- `login-link <email> [--days 7]`: prints a sign-in link for the address, skipping the domain check. The tables must
+  already exist.

@@ -461,7 +461,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## A. Sign-in
 
-### A1. Magic-link sign-in, onboarding, sessions, Origin check, mail (sonnet + review)
+### A1. Magic-link sign-in, onboarding, sessions, Origin check, mail (sonnet + review) — **done**
 
 - **Touches:**
   - Services: new `app/services/mail.py`, new `app/services/auth.py`.

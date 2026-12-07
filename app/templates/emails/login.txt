@@ -1,0 +1,7 @@
+Hello,
+
+here is your sign-in link for Spin Physics, the table-tennis ladder:
+
+{{ url }}
+
+It works for {{ minutes }} minutes and only once. If you didn't ask for it, you can ignore this email.

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros/avatar.html" import avatar %}
+{% block title %}Welcome · Spin Physics{% endblock %}
+{% block content %}
+<section class="auth auth-wide card">
+  <h1>Welcome to Spin Physics</h1>
+  <p class="muted">Pick a name, a ball colour and a face. Others see them on the leaderboard.</p>
+  <form method="post" action="{{ url_for('welcome_submit') }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="field">
+      <label for="name">Display name</label>
+      <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required autofocus
+        value="{{ name }}"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+      <p class="hint">2 to 24 characters, unique.</p>
+      {% if error %}<p class="error" id="name-error" role="alert">{{ error }}</p>{% endif %}
+    </div>
+    <fieldset class="choice-row" aria-label="Ball colour">
+      <legend>Ball colour</legend>
+      {% for c in colors %}
+      <label class="choice">
+        <input type="radio" name="color" value="{{ c }}"{% if c == color %} checked{% endif %}
+          hx-get="{{ url_for('faces') }}" hx-trigger="change" hx-include="closest form"
+          hx-target="#picker" hx-swap="outerHTML">
+        {{ avatar(c, 'happy', 40) }}<span class="sr-only">{{ c }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% include "auth/_picker.html" %}
+    <button class="btn btn-primary" type="submit">Join the ladder</button>
+  </form>
+</section>
+{% endblock %}
