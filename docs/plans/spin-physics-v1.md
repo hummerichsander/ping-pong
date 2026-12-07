@@ -108,12 +108,12 @@ the code does; its heading is marked done in the ticket's own commit.
 ## Order
 
 ```
-F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ Z1
+F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ Z1
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
 `app/cli.py`, `app/services/queries.py`, `app/static/js/app.js` or the templates, so it runs in sequence.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 Z1
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 Z1
 
 ## Decisions taken; say if you want otherwise
 
@@ -159,6 +159,10 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     self-matches.
 23. **Images are public on GHCR** (your decision), tagged `X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and
     linux/arm64.
+24. **The app is called "ITP Open"** (your decision): every user-facing "Spin Physics" goes, and the header shows
+    the institute's ITP logo with the O as the orange ball (R1). The Python package `spin-physics`, the image and
+    GHCR path, the repository, the database file `spin.db` and the compose service `spin` keep their names for
+    now (Questions for you, 3).
 
 ## F. Foundation
 
@@ -788,6 +792,88 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    file has one service, a named volume at `/data`, and port `127.0.0.1:8000:8000` for the user's proxy.
 6. CLI: `backup DEST` uses `sqlite3.connect(src).backup(dst)` and prints the size.
 
+## R. Rebrand
+
+### R1. Rebrand to ITP Open: name and header wordmark (sonnet + review)
+
+- **Touches:**
+  - Name: the 40 files `git grep -l "Spin Physics" -- app tests docs/spec.md docs/design/README.md Dockerfile
+    .env.example` lists at `cfca4a4`: 24 `{% block title %}` lines, page text, the three emails,
+    `app/web/auth.py` 88, `app/cli.py` 38, `app/config.py` 41, the manifest, `icon.svg`'s `<title>`, the comment
+    heads of `app.css` and `app.js`, `Dockerfile` 13 (the OCI `title` label only), `.env.example`, the docs, and
+    the asserts in `tests/web/test_base.py` 37 and `tests/web/test_errors.py` 146.
+  - Wordmark: `app/templates/base.html` (`.logo` 34–38), `app/templates/macros/ui.html` (new `wordmark()`),
+    `app/static/css/app.css` (`.logo`/`.wordmark` 129–137, `.wordmark` 649), new
+    `app/static/img/wordmark-streak.svg`, new `app/static/img/wordmark-ball.svg`, `docs/design/README.md`
+    (§ Type l. 43, new § Wordmark), new `tests/web/test_brand.py`, `tests/test_cli.py`.
+  - Not touched: `app/static/img/itp-logo.svg` (the official logo, cropped, already committed),
+    `docs/design/mockups/*.dc.html` (references; the one a test loads, `Avatar.dc.html`, lacks the
+    name), the package name, `uv.lock`, the compose file, the workflows, `spin.db`, the plan's file name.
+- **Read:** `docs/design/wordmark/header-wordmark.html` (the 24 px header wordmark to port) and
+  `canvas.dc.html` beside it (the whole design canvas; its `/_blob/…` URLs don't resolve here);
+  `docs/design/README.md` § Rules (l. 7) and § Patterns (l. 47–64, the sprite rule).
+- **Check:** `uv run pytest -q tests/web/test_brand.py tests/web/test_base.py tests/web/test_errors.py
+  tests/test_cli.py`, then the full check. Look at the header at 390 px and 1440 px (How to execute 4).
+- **Done:**
+  - `git grep -n "Spin Physics" -- app tests docs/spec.md docs/design/README.md Dockerfile .env.example` prints
+    nothing; every page title ends in "· ITP Open" (home: "ITP Open").
+  - The header shows the wordmark and no ball-buddy avatar; the link's accessible name is "ITP Open".
+  - At 390 px and 1440 px, `document.documentElement.scrollWidth <= innerWidth` on Home and Record match, signed
+    in and out (DevTools MCP if available; otherwise screenshots, and say so).
+  - Lighthouse accessibility on Home stays ≥ 95 (if the DevTools MCP is available).
+- **Risks:**
+  - A leftover old name in a page or an email (`test_no_old_name_in_pages`, `test_no_old_name_in_emails`).
+  - The wordmark has no accessible name, or a doubled one like "ITP Open pen"
+    (`test_wordmark_accessible_name`).
+  - Wordmark assets break under `ROOT_PATH` (`test_wordmark_root_path`).
+  - New page ids or an unguarded animation (`test_sprite_ids_unique`, `test_css_motion_guard`); the wordmark is
+    static, so reduced motion needs no variant. Overflow at 390 px is checked by hand (Done 3).
+- **Stop if:** the logo would need altering to fit, or the header can't fit 390 px without dropping Sign in.
+
+1. Name: "Spin Physics" becomes "ITP Open" everywhere in Touches, sentences otherwise kept (manifest `name` and
+   `short_name`, `ITP Open <noreply@localhost>`, "Your ITP Open sign-in link"). The app icon stays the ball buddy.
+2. Assets, from `docs/design/wordmark/header-wordmark.html` (logo coordinates: 1 em = 1/0.003465 pt; logo
+   baseline y = 293.7; logo box 2.8 em wide, .872 em above the baseline; then a .12 em gap and a .7 em ball):
+   - `wordmark-streak.svg`: the first `<svg viewBox="13 0 960 380">` of the fragment, with
+     `xmlns="http://www.w3.org/2000/svg"` added, `aria-hidden` and `style` dropped. It holds the tapering
+     streak (in-front segments carry a `#f4efe6` outline; behind segments are left out) and the maroon contact
+     mark `<ellipse cx="217" cy="298" rx="40" ry="12">`. Its `hdg`/`hdk` ids stay inside the file.
+   - `wordmark-ball.svg`: the fragment's ball (shadow `#b4c8c2` blurred 3.5, fill `#ff7a1a`, ink ring 6.5, no
+     shading at header size), with the viewBox widened to `-15 -15 115 115` so the blurred shadow isn't clipped.
+   - Fallback: in `docs/design/wordmark/`, `uv run --no-project --with pillow python -c "from styles import
+     streak; from paths import drive; print(streak(drive, 'wm', 2, 26, 10, '#f4efe6')[1])"` prints the same
+     streak (checked). `gen5.py` builds the canvas; its output path and `LOGO_URL` are the design session's.
+3. Macro `wordmark()` in `macros/ui.html`, for `base.html` and the styleguide (replacing its `.wordmark` line):
+   `<span class="wm" role="img" aria-label="ITP Open"><span class="wm-itp"><img src="…itp-logo.svg" alt="">
+   <img class="wm-streak" src="…wordmark-streak.svg" alt=""></span><img class="wm-ball" src="…" alt="">
+   <span class="wm-pen">pen</span></span>`, every `src` through `url_for('static', path=…)`, no inline
+   style. In `base.html` the `.logo` link holds only `{{ wordmark() }}`; the `avatar(...)` call goes (keep the
+   `player_avatar` import).
+4. CSS in `app.css`, replacing `.wordmark` (sizes in em of `.wm`'s font size: 21 px, 24 px from 900 px):
+   - `.wm`: `inline-flex`, `align-items: baseline`, `line-height: 1`, `#702729`, Fraunces, padding `.1em .1em
+     .15em .1em`. `.wm-itp`: relative, `2.8em` × `.872em`, `margin-right: .12em`; its logo `img` absolute at
+     0 0, `2.8em` × `1.116em`.
+   - `.wm-streak`: `position: absolute; left: 0; top: -.1455em; width: 3.3264em; height: 1.3167em`.
+   - `.wm-ball`: a .7em box, margin `0 .03em 0 .01em`; the widened viewBox makes the image 1.15em, offset
+     `-.15em` (negative margins or a wrapper). It must sit as in the canvas.
+   - `.wm-pen`: `display: inline-block; margin-left: -.16em; font-weight: 500; font-style: normal;
+     font-variation-settings: 'SOFT' 0, 'WONK' 0, 'opsz' 144; transform: skewX(-33deg); transform-origin: 0 .86em;
+     filter: drop-shadow(.2em .06em .03em #b4c8c2)`. The self-hosted Fraunces has all three axes.
+5. `docs/design/README.md`: a § Wordmark (pieces, numbers, the weave: in front of the I, behind the T, in front of
+   the P's stem, through the hole, behind the bowl; the logo file is official and never edited); § Type l. 43
+   names "the `pen` of the wordmark" instead of "the italic wordmark".
+6. `tests/web/test_brand.py` (write the old name as `"Spin " + "Physics"` so the grep in Done stays clean):
+   - `test_no_old_name_in_pages`: GET `/`, `/leaderboard`, `/stats`, `/awards`, `/about`, `/privacy`, the match
+     list, `/semesters`, `/auth/login`, a 404, a profile and a match page (`tests/factories.py`), signed out and
+     in; no old name, and `<title>` ends in "ITP Open".
+   - `test_no_old_name_in_emails`: sign in, record a match, dispute it (`mailer`); no subject or body has the old
+     name, and the sign-in subject has "ITP Open".
+   - `test_wordmark_accessible_name`: in the `.logo` link, one `role="img" aria-label="ITP Open"`, every `<img>`
+     has `alt=""`, and no `avatar` svg.
+   - `test_wordmark_root_path`: with `TestClient(app, root_path="/pp")` the three wordmark `src`s start with
+     `/pp/static/img/`, and each asset answers 200 with `image/svg+xml`.
+   - In `tests/test_cli.py`, `test_cli_help_names_itp_open` checks the `--help` text.
+
 ## Z. Close
 
 ### Z1. README, CLAUDE.md, final walkthrough (sonnet)
@@ -797,7 +883,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 - **Check:** the full check, plus the walkthrough from the Goal's "Confirmed by", run by hand against
   `DEBUG=1` with `LogMailer`.
 - **Done:**
-  - The README covers what the app is, local development (`uv sync`, seed, run), configuration (linking the spec
+  - The README covers what the app is (ITP Open, Decision 24), local development (`uv sync`, seed, run), configuration (linking the spec
     table), deployment (pull the image, compose, the reverse proxy needs `BASE_URL`/`ROOT_PATH` and forwarded
     headers, first admin via `docker exec … python -m app.cli login-link`), nightly backup by cron, and releasing
     (`git tag v0.1.0 && git push --tags`).
@@ -825,3 +911,9 @@ None; the repository has no released version.
 1. Who should be in `ADMIN_EMAILS` at launch? It only matters for deployment, not for the tickets.
 2. The GitHub repository name and owner, for the OCI source label and the GHCR image name. Until then X1 uses
    `ghcr.io/${{ github.repository }}`, which needs no decision.
+3. Rename beyond the user-facing name (R1)? The Python package `spin-physics` (`pyproject.toml`, `uv.lock`), the
+   image and GHCR path, the repository, `spin.db` and the compose service `spin` keep their names until you
+   decide. Renaming `spin.db` would also need a migration note for running deployments.
+4. The ITP logo is the institute's official logo, used unaltered in the header (`app/static/img/itp-logo.svg`).
+   Whether the institute's rules allow it in this app (and whether someone must approve) isn't settled; R1 ships
+   it, and the logo can be swapped out before launch if the answer is no.

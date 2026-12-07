@@ -32,6 +32,8 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 110
+# Design-time generator scripts, kept verbatim as a reference (plan ticket R1).
+extend-exclude = ["docs/design/wordmark"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

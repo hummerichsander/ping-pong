@@ -287,9 +287,11 @@ entrypoint, not in `app/config.py`. `.env.example` lists every setting with comm
 
 ## Container image
 
-`Dockerfile` builds in two stages (`uv sync --locked --no-dev`, then `python:3.14-slim-bookworm` with the venv,
-`app/`, `migrations/` and `alembic.ini`). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data`
-volume, port 8000 and a `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
+`Dockerfile` builds in two stages (`uv sync --locked --no-dev --no-install-project`, then `python:3.14-slim-bookworm`
+with the venv, `app/`, `migrations/` and `alembic.ini`). The project itself is not installed into the venv: the
+image installs only the locked dependencies and runs the app from `/app` (the working directory, so on the import
+path). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data` volume, port 8000 and a
+`/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
 writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
 `--root-path`; given a command instead (`docker compose run --rm spin python -m app.cli login-link …`), it runs that
 after migrating. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
