@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from itertools import pairwise
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,7 @@ def _alternating(results: list[bool], length: int) -> bool:
     if len(results) < length:
         return False
     tail = results[-length:]
-    return all(a != b for a, b in zip(tail, tail[1:], strict=False))
+    return all(a != b for a, b in pairwise(tail))
 
 
 def _won_games(f: MatchFacts) -> list[tuple[int, int]]:

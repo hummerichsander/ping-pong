@@ -4,7 +4,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.domain import awards
 from app.domain.awards import AWARDS, BY_CODE, RARITY_ORDER, RULES, AwardTracker, MatchFacts
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -43,6 +42,11 @@ def results(*won: bool, opponent_id: int = 2) -> list[MatchFacts]:
         facts(won=w, opponent_id=opponent_id, played_local=NOON + timedelta(days=i))
         for i, w in enumerate(won)
     ]
+
+
+def at(hour: int, minute: int) -> MatchFacts:
+    """A match on 10 March 2026 at the given local time."""
+    return facts(played_local=datetime(2026, 3, 10, hour, minute, tzinfo=BERLIN))
 
 
 def distinct_opponents(n: int) -> list[MatchFacts]:
@@ -219,14 +223,12 @@ def test_brownian_local_day():
 
 
 def test_dark_matter_boundary():
-    at = lambda h, m: facts(played_local=datetime(2026, 3, 10, h, m, tzinfo=BERLIN))  # noqa: E731
     assert "dark_matter" in last([at(20, 0)])
     assert "dark_matter" in last([at(23, 59)])
     assert "dark_matter" not in last([at(19, 59)])
 
 
 def test_cosmic_dawn_boundary():
-    at = lambda h, m: facts(played_local=datetime(2026, 3, 10, h, m, tzinfo=BERLIN))  # noqa: E731
     assert "cosmic_dawn" in last([at(8, 59)])
     assert "cosmic_dawn" in last([at(0, 0)])
     assert "cosmic_dawn" not in last([at(9, 0)])
@@ -293,7 +295,3 @@ def test_both_players_have_their_own_history():
     assert "first_contact" in a
     assert "first_contact" in b
     assert "first_contact" not in tracker.observe(facts(player_id=1, opponent_id=2))
-
-
-def test_module_exports():
-    assert awards.BY_CODE is BY_CODE
