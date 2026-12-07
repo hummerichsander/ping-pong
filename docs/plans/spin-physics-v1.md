@@ -219,7 +219,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## D. Domain and data
 
-### D2. Pure rating, tiers, scores and semesters (sonnet + review)
+### D2. Pure rating, tiers, scores and semesters (sonnet + review) — **done**
 
 - **Touches:** new `app/domain/__init__.py`, new `app/domain/elo.py`, new `app/domain/tiers.py`,
   new `app/domain/scores.py`, new `app/domain/semesters.py`, new `tests/domain/__init__.py`,

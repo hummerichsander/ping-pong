@@ -70,6 +70,10 @@ and counters, and awards.
 | Professor | 1250 |
 | Nobel Laureate | 1400 |
 
+A rating exactly on a floor belongs to that tier. The progress bar to the next tier fills from the tier's floor to
+the next floor. Bachelor Student has no floor, so its bar is measured over the 100 points below Master Student
+(750 to 850) and stays empty below that; Nobel Laureate has no next tier, so its bar is full.
+
 ## Semesters
 
 Heidelberg's official semesters. The summer semester runs from `SEMESTER_SUMMER_START` (`04-01`), and the winter
