@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{#- Home: MobileHome.dc.html on phones, Main.dc.html from 900 px. One markup; CSS (app.css, "Home") shows the
+    parts that belong to each width. Data comes from app/services/queries.py. -#}
+{% from "macros/ui.html" import coin %}
+{% from "macros/avatar.html" import player_avatar %}
+{% set active = 'home' %}
+
+{% macro rank_line(entry) -%}
+<li class="rank-line">
+  <span class="rl-rank mono">{{ entry.rank }}</span>
+  {{ player_avatar(entry.player, 34) }}
+  <a class="rl-name" href="{{ nav_url('profile', player_id=entry.player.id) }}">{{ entry.player.display_name }}</a>
+  <span class="rl-tier">{{ entry.tier.name }}</span>
+  <span class="rl-rating mono">{{ entry.rating | rating }}</span>
+</li>
+{%- endmacro %}
+
+{% block title %}Spin Physics{% endblock %}
+
+{% block content %}
+<section class="hero" data-pause-scope>
+  <div class="hero-copy">
+    <h1 class="hero-title">Who rules the table on <span class="hl">Philosophenweg</span>?</h1>
+    <p class="hero-lede desk-only">An Elo ladder for the institute's new table tennis table. Record your matches, climb from PhD Student to Nobel Laureate, and pick up a few awards on the way.</p>
+    <div class="hero-actions desk-only">
+      <a class="btn btn-primary" href="{{ nav_url('record') }}">Record a match</a>
+      <a class="btn" href="{{ url_for('leaderboard') }}">See the leaderboard</a>
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="hero-art">
+      <svg viewBox="0 0 500 440" aria-hidden="true" focusable="false">
+        <defs><pattern id="hero-dots-a" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.6" fill="#1b2433"/></pattern><clipPath id="hero-ball"><circle cx="340" cy="150" r="128"/></clipPath></defs>
+        <g stroke="#1f5aa6" stroke-opacity=".38" stroke-width="1.3" fill="none"><path d="M0 404 H500"/><path d="M340 0 V300" stroke-dasharray="7 6"/><path d="M180 150 H500" stroke-dasharray="7 6"/></g>
+        <ellipse cx="318" cy="404" rx="118" ry="11" fill="url(#hero-dots-a)"/>
+        <g clip-path="url(#hero-ball)"><rect x="200" y="10" width="280" height="280" fill="url(#hero-dots-a)"/><circle cx="318" cy="126" r="128" fill="#ff7a1a"/></g>
+        <circle cx="340" cy="150" r="128" fill="none" stroke="#1b2433" stroke-width="3.2"/>
+        <ellipse cx="282" cy="82" rx="24" ry="12" fill="#fffdf8" transform="rotate(-38 282 82)"/>
+        <g class="dims"><path d="M430 58 L470 26 H500" fill="none" stroke="#1b2433" stroke-width="1.2"/><circle cx="430" cy="58" r="2.5" fill="#1b2433"/><text x="472" y="20" font-family="JetBrains Mono, monospace" font-size="11" fill="#1b2433">Ø 40 mm</text></g>
+      </svg>
+      <img class="parrot parrot-left" src="{{ url_for('static', path='img/pingpong_parrot.gif') }}" data-still="{{ url_for('static', path='img/pingpong_parrot_still.png') }}" alt="A party parrot swinging a red paddle" width="150" height="150">
+      <img class="parrot parrot-right" src="{{ url_for('static', path='img/pingpong_parrot_opponent.gif') }}" data-still="{{ url_for('static', path='img/pingpong_parrot_opponent_still.png') }}" alt="A party parrot returning with a blue paddle" width="150" height="150">
+      <svg viewBox="0 0 500 440" aria-hidden="true" focusable="false">
+        <defs><pattern id="hero-dots-b" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.35" fill="#1b2433"/></pattern></defs>
+        <rect x="64" y="282" width="12" height="122" fill="#1b2433"/><rect x="380" y="282" width="12" height="122" fill="#1b2433"/>
+        <rect x="139" y="236" width="7" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="2"/><rect x="289" y="236" width="7" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="2"/>
+        <rect x="143" y="240" width="150" height="22" fill="url(#hero-dots-b)" opacity=".55"/>
+        <rect x="20" y="262" width="420" height="24" fill="#1f5aa6" stroke="#1b2433" stroke-width="3.2"/>
+        <rect x="22" y="276" width="416" height="8.5" fill="url(#hero-dots-b)"/>
+        <path d="M22 267 H438" stroke="#fffdf8" stroke-width="2.5"/>
+        <g class="dims" stroke="#1b2433" stroke-width="1.1" fill="none"><path d="M20 290 V432 M440 290 V432"/><path d="M20 424 H440"/><path d="M20 424 l8 -4 v8 z M440 424 l-8 -4 v8 z" fill="#1b2433"/><rect x="196" y="415" width="68" height="18" fill="#f4efe6" stroke="none"/><text x="230" y="428" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#1b2433" stroke="none">2 740 mm</text></g>
+      </svg>
+    </div>
+    <button type="button" class="pause" data-pause aria-pressed="false">
+      <svg class="ico-pause" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 H4.5 V11 H1 Z M7.5 1 H11 V11 H7.5 Z" fill="currentColor"/></svg>
+      <svg class="ico-play" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" fill="currentColor"/></svg>
+      <span class="when-playing">Pause rally</span><span class="when-paused">Resume rally</span>
+    </button>
+  </div>
+</section>
+
+{% if card %}
+{% set f = (card.progress.fraction * 100) | round(1) %}
+<div class="ds rank-ds">
+  <section class="card rank-card" aria-label="Your rank">
+    <div class="rc-top">
+      {{ player_avatar(card.player, 48) }}
+      <div class="rc-who">
+        <div class="rc-small">{{ "You're ranked" if card.rank else "Visiting researcher" }}</div>
+        <div class="rc-big">{% if card.rank %}#{{ card.rank }} · {% endif %}{{ card.tier.name }}</div>
+      </div>
+      <div class="rc-rating">
+        <div class="rc-num mono">{{ card.player.rating | rating }}</div>
+        <div class="rc-change mono {{ 'win' if card.change | round > 0 else 'loss' if card.change | round < 0 else 'muted' }}">{{ card.change | signed }} this week</div>
+      </div>
+    </div>
+    <div class="rc-tiers">
+      <span>{{ card.tier.name }}{% if card.tier.floor > 0 %} · <span class="mono">{{ card.tier.floor | rating }}</span>{% endif %}</span>
+      {% if card.progress.next %}<span>{{ card.progress.next.name }} · <span class="mono">{{ card.progress.next.floor | rating }}</span></span>{% endif %}
+    </div>
+    <div class="rc-bar" role="img" aria-label="{{ f | round | int }} percent of the way to {{ card.progress.next.name if card.progress.next else 'the top' }}"><div class="rc-fill" style="width:{{ f }}%"><div class="ht"></div></div></div>
+    {% if card.progress.next %}
+    <div class="rc-dim" aria-hidden="true">
+      <span class="rc-tick" style="left:{{ f }}%"></span><span class="rc-tick" style="right:0"></span>
+      <span class="rc-line" style="left:{{ f }}%;right:0"></span>
+      {% if f >= 70 %}<span class="rc-dim-text" style="right:calc({{ 100 - f }}% + 8px)">Δ {{ card.progress.points_to_next | round(0, 'ceil') | int }} pts to promotion</span>
+      {% else %}<span class="rc-dim-text is-over" style="left:{{ f + (100 - f) / 2 }}%">Δ {{ card.progress.points_to_next | round(0, 'ceil') | int }} pts to promotion</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if card.to_rank %}<p class="rc-note">{{ card.to_rank }} more {{ 'match' if card.to_rank == 1 else 'matches' }} and you get a rank.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+<section aria-labelledby="counters-h">
+  <h2 class="section-h" id="counters-h">This semester so far <span class="h-sub mono">{{ counters.semester.label }}</span></h2>
+  <div class="stat-grid">
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num">{{ "{:,}".format(counters.matches) }}</div>
+      <div class="stat-label"><span class="phone-only">matches</span><span class="desk-only">matches recorded</span></div>
+      <div class="stat-note">{{ counters.matches_this_week }} this week</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num">{{ "{:,}".format(counters.players) }}</div>
+      <div class="stat-label">players</div>
+      <div class="stat-note">{{ counters.waiting }} still waiting for a first match</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num">{{ "{:,}".format(counters.points) }}</div>
+      <div class="stat-label">points played</div>
+      <div class="stat-note">{% if counters.longest_game %}longest game {{ counters.longest_game }}{% else %}no game scores yet{% endif %}</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in is-ball">
+      <div class="stat-num">{{ "{:,}".format(counters.awards) }}</div>
+      <div class="stat-label">awards unlocked</div>
+      <div class="stat-note">of {{ counters.award_kinds }} kinds</div>
+    </div></div>
+  </div>
+</section>
+
+<div class="home-cols">
+  <section class="home-top" aria-labelledby="top-h">
+    <h2 class="section-h" id="top-h">Top of the table</h2>
+    {% if podium %}
+    {% set top = podium[:3] %}
+    <div class="podium desk-only">
+      {% for i in [1, 0, 2] if i < top | length %}
+      {% set p = top[i] %}
+      <div class="pod pod-{{ p.rank }}">
+        {{ player_avatar(p.player, (72, 60, 56)[p.rank - 1], '%.1fs' | format(i * 1.1)) }}
+        <a class="pod-name" href="{{ nav_url('profile', player_id=p.player.id) }}">{{ p.player.display_name }}</a>
+        <div class="pod-step"><div class="ht"></div><span>{{ p.rank }}</span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if podium | length > 3 %}
+    <ol class="rank-lines desk-only">{% for p in podium[3:] %}{{ rank_line(p) }}{% endfor %}</ol>
+    {% endif %}
+    <div class="ds phone-only"><ol class="panel rank-lines">{% for p in top %}{{ rank_line(p) }}{% endfor %}</ol></div>
+    <a class="more-link" href="{{ url_for('leaderboard') }}">Full leaderboard →</a>
+    {% else %}
+    <p class="empty">Nobody is ranked yet. A rank needs 5 matches.</p>
+    {% endif %}
+  </section>
+
+  <section class="home-matches" aria-labelledby="matches-h">
+    <div class="section-head"><h2 class="section-h" id="matches-h">Latest matches</h2><a href="{{ nav_url('matches') }}">All</a></div>
+    {% if matches %}
+    <div class="ds"><ul class="panel match-list">
+      {% for m in matches %}
+      <li class="match-row row-in" style="animation-delay:{{ '%.2f' | format(loop.index0 * 0.06) }}s">
+        <div class="m-phone phone-only">
+          <span class="m-avatars">{{ player_avatar(m.winner, 34) }}<span>{{ player_avatar(m.loser, 28) }}</span></span>
+          <span class="m-text"><span><b>{{ m.winner.display_name }}</b> <span class="muted-2">beat</span> {{ m.loser.display_name }}</span>
+            {% if m.games_text %}<span class="m-games mono">{{ m.games_text }}</span>{% endif %}</span>
+          <span class="m-end"><b class="m-score mono">{{ m.games_won }}–{{ m.games_lost }}</b><span class="m-ago">{{ m.played_at | ago }}</span></span>
+        </div>
+        <div class="m-desk desk-only">
+          <div class="m-players">
+            {{ player_avatar(m.winner, 36) }}
+            <span class="m-name"><b>{{ m.winner.display_name }}</b>{% if m.winner_change is not none %}<span class="mono win">{{ m.winner_change | signed }}</span>{% endif %}</span>
+            <span class="muted-2 m-beat">beat</span>
+            {{ player_avatar(m.loser, 36) }}
+            <span class="m-name is-loser">{{ m.loser.display_name }}{% if m.loser_change is not none %}<span class="mono loss">{{ m.loser_change | signed }}</span>{% endif %}</span>
+          </div>
+          <div class="m-result">
+            <span class="m-top">{% if m.upset %}<span class="tag tag-accent">upset</span>{% endif %}<b class="m-score mono">{{ m.games_won }}–{{ m.games_lost }}</b></span>
+            {% if m.games_text %}<span class="m-games mono">{{ m.games_text }}</span>{% endif %}
+          </div>
+          <span class="m-ago">{{ m.played_at | ago }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul></div>
+    {% else %}
+    <p class="empty">No matches yet. <a href="{{ nav_url('record') }}">Record the first one.</a></p>
+    {% endif %}
+  </section>
+</div>
+
+<section aria-labelledby="awards-h">
+  <h2 class="section-h" id="awards-h">Recently unlocked</h2>
+  {% if awards %}
+  <div class="award-grid">
+    {% for a in awards %}
+    <div class="ds"><div class="award-card">
+      {{ coin(a.award, 48) }}
+      <div><div class="award-title">{{ a.award.name }}</div><div class="award-what">{{ a.player.display_name }} · {{ (a.award.description[0] | lower ~ a.award.description[1:]).rstrip('.') }}</div></div>
+    </div></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No awards unlocked yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

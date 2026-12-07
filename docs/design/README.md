@@ -142,3 +142,16 @@ is invisible and stretched over its avatar; `:has(input:checked)` draws the outl
 radios re-render the preview and face grid through `hx-get` on `/auth/faces`; face radios refresh only the preview
 (`hx-select`), so focus stays on the grid. Without JavaScript the form still works; the preview then shows the
 colour and face as last rendered.
+
+## Home and leaderboard
+
+`home.html` and `leaderboard.html` (with `partials/leaderboard_table.html`) follow `MobileHome` and `Main`, and
+`MobileLeaderboard` and `Leaderboard`. One markup serves both widths: `.phone-only` and `.desk-only` (in `app.css`)
+hide the parts that belong to the other width (the hero text, podium and two-line match rows are desktop; the
+top-3 panel, stacked match rows and the list-style leaderboard are phone). The hero has the ball, table and
+dimension lines (`.dims`, desktop only) as SVG layers with the parrots between them (the same percentages work at
+every width); the pause button is `button[data-pause]` and its label and icon switch on `aria-pressed`, in CSS.
+The leaderboard's segmented control is two links (`.seg`) that htmx turns into swaps of `#board` with a pushed
+URL; each avatar sits in a span with `view-transition-name: player-{id}`. The tier ladder has the players'
+avatars in each tier. Screens differ from the mockups in two places: "This month" became "This semester"
+(Decision 17), and the rank card shows "Visiting researcher" while a player is provisional.

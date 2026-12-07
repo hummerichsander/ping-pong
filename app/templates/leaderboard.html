@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{#- Leaderboard: MobileLeaderboard.dc.html on phones, Leaderboard.dc.html from 900 px. The board (partial) is
+    what htmx swaps; the tier ladder sits beside it on desktop and below it on phones. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% set active = 'leaderboard' %}
+
+{% block title %}Leaderboard · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Leaderboard</h1>
+<p class="page-lede desk-only">Elo ratings, updated after every match. Players with fewer than 5 matches are provisional and don't get a rank yet.</p>
+
+<div class="lb-layout">
+  <div class="lb-main">{% include "partials/leaderboard_table.html" %}</div>
+  <aside class="lb-aside" aria-labelledby="tiers-h">
+    <div class="ds"><div class="panel tier-ladder">
+      <h2 class="section-h" id="tiers-h">Tiers</h2>
+      {% for row in board.ladder %}
+      <div class="tier-row{{ ' is-edge' if loop.first or loop.last }}">
+        <span class="tier-name">{{ row.tier.name }}</span>
+        <span class="tier-people">{% for p in row.players %}<a href="{{ nav_url('profile', player_id=p.id) }}" aria-label="{{ p.display_name }}">{{ player_avatar(p, 24) }}</a>{% endfor %}</span>
+        <span class="tier-floor">{{ row.label }}</span>
+      </div>
+      {% endfor %}
+      <p class="lb-note">Everyone starts as a PhD Student at 1000.</p>
+    </div></div>
+  </aside>
+</div>
+{% endblock %}

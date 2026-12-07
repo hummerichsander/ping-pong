@@ -159,6 +159,22 @@ settings need a sign-in; admin pages need an admin.
 | Sign in | `/auth/login`, `/auth/confirm`, `/auth/welcome` | email form, check-your-inbox, confirm button, onboarding |
 | Admin | `/admin` | disputed matches, all matches with void/correct, sign-in link generator, merge two players |
 
+Home and Leaderboard details:
+
+- Home shows the rank card only when signed in. A signed-in player who is still provisional sees "Visiting
+  researcher" and how many matches are missing instead of a rank. The "7 days" change is the sum of the rating
+  changes of matches played in the last 7 days (0 without any). Counters are for the current semester and count
+  active matches only: matches (and how many in the last 7 days), players with a counted match, points (detailed
+  matches only, with the longest game), and awards unlocked (of 18 kinds). Latest matches and recent awards are
+  the 4 and 3 newest counted ones; a match gets an "upset" tag by the rule below.
+- `/leaderboard?view=all` ranks players with at least 5 counted matches by rating; the others are listed as
+  "Visiting researchers" without rank, most matches first. `view=semester` ranks every player with a counted match
+  in the current semester by the rating gained in it (ties by rating); the 7-day column becomes the semester gain
+  and W-L the semester's record. Visiting researchers there are players with fewer than 5 matches overall who
+  haven't played in the semester. Deleted players never appear. An unknown `view` means `all`.
+- An htmx request to `/leaderboard` gets only the board (segmented control, table, visiting researchers); the
+  board polls itself every 30 s with `refresh=1`, which keeps the rows from sliding in again.
+
 Nemesis: the opponent with the most wins against the player (at least 3 matches played together). Favourite
 opponent: most matches played together. Upset: a win over an opponent rated at least 100 higher before the match.
 

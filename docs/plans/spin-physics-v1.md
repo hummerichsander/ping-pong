@@ -516,7 +516,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## W. Pages
 
-### W1. Home and leaderboard (sonnet)
+### W1. Home and leaderboard (sonnet) — **done**
 
 - **Touches:** new `app/services/queries.py`, `app/web/pages.py`, new `app/templates/home.html`,
   new `app/templates/leaderboard.html`, new `app/templates/partials/leaderboard_table.html`,

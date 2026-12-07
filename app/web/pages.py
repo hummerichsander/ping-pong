@@ -1,9 +1,55 @@
-"""Static and developer pages."""
+"""Home, leaderboard and developer pages."""
 
-from fastapi import APIRouter, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.services import queries
+from app.web.deps import CurrentUser
 
 router = APIRouter()
+
+Db = Annotated[Session, Depends(get_db)]
+
+
+@router.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
+def home(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
+    """The landing page: hero, your rank card (signed in), semester counters, top players, latest matches."""
+    settings = request.app.state.settings
+    context = {
+        "counters": queries.semester_counters(db, settings),
+        "podium": queries.podium(db, 6),
+        "matches": queries.latest_matches(db, 4),
+        "awards": queries.recent_awards(db, 3),
+        "card": queries.rank_card(db, settings, user) if user else None,
+    }
+    return request.app.state.templates.TemplateResponse(request, "home.html", context)
+
+
+@router.get("/leaderboard", response_class=HTMLResponse, include_in_schema=False, name="leaderboard")
+def leaderboard(
+    request: Request, db: Db, user: CurrentUser, view: str = "all", refresh: int = 0
+) -> HTMLResponse:
+    """The leaderboard; `view=semester` ranks by the rating gained this semester.
+
+    An htmx request gets only the table partial. `refresh=1` marks the 30-second poll, whose rows don't
+    slide in again.
+    """
+    view = view if view in queries.VIEWS else "all"
+    board = queries.leaderboard(db, request.app.state.settings, view)
+    template = (
+        "partials/leaderboard_table.html"
+        if request.headers.get("hx-request") == "true"
+        else "leaderboard.html"
+    )
+    response = request.app.state.templates.TemplateResponse(
+        request, template, {"board": board, "animate": not refresh}
+    )
+    response.headers["Vary"] = "HX-Request"
+    return response
 
 
 @router.get("/_styleguide", response_class=HTMLResponse, include_in_schema=False, name="styleguide")

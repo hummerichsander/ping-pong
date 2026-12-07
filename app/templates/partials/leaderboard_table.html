@@ -1,0 +1,85 @@
+{#- The leaderboard board: segmented control, ranked table and visiting researchers. `board` is a queries.Board.
+    htmx swaps this whole element (the control, so the current view stays marked); it polls every 30 s with
+    `refresh=1`, which keeps the rows from sliding in again. A page without JavaScript just follows the links. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/ui.html" import sparkline %}
+{% set semester_view = board.view == 'semester' %}
+{% set board_url = url_for('leaderboard') ~ ('?view=semester' if semester_view else '?view=all') %}
+{% set slide = animate | default(true) %}
+
+{% macro who(row) -%}
+<span class="lb-vt" style="view-transition-name:player-{{ row.player.id }}">{{ player_avatar(row.player, 38) }}</span>
+{%- endmacro %}
+
+{% macro streak_text(n) -%}{% if n > 0 %}W{{ n }}{% elif n < 0 %}L{{ -n }}{% else %}–{% endif %}{%- endmacro %}
+
+<div id="board" class="board" hx-get="{{ board_url }}&amp;refresh=1" hx-trigger="every 30s" hx-target="this" hx-swap="outerHTML">
+  <div class="seg lb-seg" role="group" aria-label="Period">
+    <a href="{{ url_for('leaderboard') }}?view=all" {% if not semester_view %}aria-current="page"{% endif %}
+       hx-get="{{ url_for('leaderboard') }}?view=all" hx-target="#board" hx-swap="outerHTML" hx-push-url="true">All time</a>
+    <a href="{{ url_for('leaderboard') }}?view=semester" {% if semester_view %}aria-current="page"{% endif %}
+       hx-get="{{ url_for('leaderboard') }}?view=semester" hx-target="#board" hx-swap="outerHTML" hx-push-url="true">This semester</a>
+  </div>
+  {% if semester_view %}<p class="lb-note">{{ board.semester.label }}: ranked by rating gained since {{ board.semester.start.strftime('%-d %b') }}.</p>{% endif %}
+
+  {% if board.ranked %}
+  <div class="ds board-card">
+    <div class="panel lb-panel">
+      <ol class="lb-list phone-only">
+        {% for r in board.ranked %}
+        <li class="{{ 'row-in ' if slide }}lb-item{{ ' is-you' if current_user and current_user.id == r.player.id }}" style="{% if slide %}animation-delay:{{ '%.2f' | format([loop.index0 * 0.05, 0.6] | min) }}s{% endif %}">
+          <a href="{{ nav_url('profile', player_id=r.player.id) }}">
+            <span class="lb-rank mono{{ ' is-first' if r.rank == 1 }}">{{ r.rank }}</span>
+            {{ who(r) }}
+            <span class="lb-name"><b>{{ r.player.display_name }}</b>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ r.tier.name }}</span></span>
+            {{ sparkline(r.form, 56, 26) }}
+            <span class="lb-rate"><b class="mono">{{ r.rating | rating }}</b><span class="mono {{ 'win' if r.change | round > 0 else 'loss' if r.change | round < 0 else 'muted' }}">{{ r.change | signed }}</span></span>
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="lb-scroll desk-only">
+      <table class="lb">
+        <thead><tr>
+          <th class="c-rank" scope="col">#</th><th scope="col">Player</th><th class="num" scope="col">Rating</th>
+          <th class="num" scope="col">{{ 'Semester' if semester_view else '7 days' }}</th><th scope="col">Form</th>
+          <th class="num" scope="col">W–L</th><th class="num" scope="col">Streak</th>
+        </tr></thead>
+        <tbody>
+          {% for r in board.ranked %}
+          <tr class="{{ 'row-in' if slide }}{{ ' is-you' if current_user and current_user.id == r.player.id }}" style="{% if slide %}animation-delay:{{ '%.2f' | format([loop.index0 * 0.05, 0.6] | min) }}s{% endif %}">
+            <td><span class="lb-rank mono{{ ' is-first' if r.rank == 1 }}">{{ r.rank }}</span></td>
+            <td><a class="lb-player" href="{{ nav_url('profile', player_id=r.player.id) }}">
+              {{ who(r) }}
+              <span class="lb-name"><b>{{ r.player.display_name }}</b>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ r.tier.name }}</span></span>
+            </a></td>
+            <td class="num rating mono">{{ r.rating | rating }}</td>
+            <td class="num mono {{ 'win' if r.change | round > 0 else 'loss' if r.change | round < 0 else 'muted' }}">{{ r.change | signed }}</td>
+            <td>{{ sparkline(r.form, 100, 30) }}</td>
+            <td class="num mono">{{ r.wins }}–{{ r.losses }}</td>
+            <td class="num mono {{ 'win' if r.streak > 0 else 'loss' if r.streak < 0 }}">{{ streak_text(r.streak) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <p class="lb-note">Fewer than 5 matches: provisional, no rank yet.</p>
+  {% elif semester_view %}
+  <p class="empty">No matches yet this semester ({{ board.semester.label }}).</p>
+  {% else %}
+  <p class="empty">No matches yet. Once five are recorded, the ranking starts here.</p>
+  {% endif %}
+
+  {% if board.visiting %}
+  <section class="visiting" aria-labelledby="visiting-h">
+    <h2 id="visiting-h" class="visiting-h">Visiting researchers</h2>
+    <ul>
+      {% for r in board.visiting %}
+      <li>{{ player_avatar(r.player, 32) }}<span><a href="{{ nav_url('profile', player_id=r.player.id) }}">{{ r.player.display_name }}</a>{% if current_user and current_user.id == r.player.id %}<span class="you-tag">you</span>{% endif %}<span class="lb-sub">{{ 'no matches yet' if r.player.matches_played == 0 else (r.player.matches_played ~ (' match' if r.player.matches_played == 1 else ' matches')) }}</span></span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
