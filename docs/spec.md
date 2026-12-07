@@ -179,5 +179,5 @@ Environment variables, read by `app/config.py`:
 - `seed [--reset] [--players 14] [--matches 300] [--seed 7] [--force]`: fills the database with demo players and
   matches over the last 120 days (30 % quick entries, 2 disputed, 1 void). It needs `DEBUG` or `--force`.
   `--reset` drops and recreates all tables; without it, seeding a database that already has players is refused.
-  The same options give the same data.
+  The same options give the same players and scores; dates are counted back from today.
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
