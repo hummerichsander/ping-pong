@@ -30,8 +30,8 @@ class MatchScore:
 def validate_game(g: GameScore) -> None:
     """Raise `ScoreError` unless `g` is a finished game.
 
-    The winner has at least 11 points and leads by at least 2; once the loser has 10 or more, the lead is
-    exactly 2. Points are 0 to 99.
+    When the loser has 9 points or fewer, the winner has exactly 11; otherwise the winner has exactly the
+    loser's points plus 2. Points are 0 to 99.
     """
     hi, lo = max(g.a, g.b), min(g.a, g.b)
     if lo < 0 or hi > MAX_POINTS:
@@ -42,6 +42,8 @@ def validate_game(g: GameScore) -> None:
         raise ScoreError(f"{g.a}–{g.b} isn't finished: a game goes to {MIN_POINTS}")
     if hi - lo < 2:
         raise ScoreError(f"{g.a}–{g.b} isn't finished: win by 2")
+    if lo < MIN_POINTS - 1 and hi != MIN_POINTS:
+        raise ScoreError(f"{g.a}–{g.b} can't happen: a game ends as soon as one side reaches {MIN_POINTS}")
     if lo >= MIN_POINTS - 1 and hi - lo != 2:
         raise ScoreError(f"{g.a}–{g.b} can't happen: from 10–10 a game ends with a lead of exactly 2")
 

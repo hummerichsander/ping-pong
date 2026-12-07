@@ -43,6 +43,16 @@ def test_validate_game_deuce():
             scores.validate_game(GameScore(a, b))
 
 
+def test_validate_game_ends_at_11_when_the_loser_has_9_or_fewer():
+    for a, b in [(11, 9), (9, 11), (12, 10), (14, 12)]:
+        scores.validate_game(GameScore(a, b))
+    for a, b in [(15, 3), (3, 15), (13, 2), (12, 9), (21, 0)]:
+        with pytest.raises(ScoreError, match="reaches 11"):
+            scores.validate_game(GameScore(a, b))
+    with pytest.raises(ScoreError, match="exactly 2"):
+        scores.validate_game(GameScore(13, 10))
+
+
 def test_score_error_is_a_value_error():
     assert issubclass(ScoreError, ValueError)
 

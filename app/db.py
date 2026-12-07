@@ -1,7 +1,8 @@
-"""Database engine, declarative base, write lock and session dependency."""
+"""Database engine, declarative base, write lock, write transactions and session dependency."""
 
 import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import Request
@@ -38,6 +39,20 @@ def make_engine(url: str) -> Engine:
             cursor.close()
 
     return engine
+
+
+@contextmanager
+def write(db: Session) -> Iterator[None]:
+    """Hold `WRITE_LOCK` and run one transaction on `db`; every service write goes through this.
+
+    A transaction the caller already began (a read, say) is committed first, so the write starts on a fresh
+    snapshot; with `expire_on_commit=False` the caller's objects stay usable. An exception rolls back.
+    """
+    with WRITE_LOCK:
+        if db.in_transaction():
+            db.commit()
+        with db.begin():
+            yield
 
 
 def get_db(request: Request) -> Iterator[Session]:

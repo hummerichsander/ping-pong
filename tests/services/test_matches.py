@@ -366,3 +366,46 @@ def test_preview_refuses_bad_input(db, settings, people):
         svc.preview(db, ann, bob, 3, 1, 1)
     with pytest.raises(MatchError, match="yourself"):
         svc.preview(db, ann, ann, 3, 2, 0)
+
+
+def test_admin_decision_is_final(db, settings, people):
+    ann, bob, cy, root = people
+    match = _record(db, settings, ann, bob)
+    svc.dispute(db, settings, match, bob, "no")
+    assert not svc.decided_by_admin(match) and svc.can_withdraw(match, ann, utcnow())
+    svc.admin_set_status(db, settings, match, root, "active")
+    assert svc.decided_by_admin(match)
+    assert not svc.can_dispute(match, bob, utcnow()) and not svc.can_withdraw(match, ann, utcnow())
+    with pytest.raises(MatchError, match="admin has decided"):
+        svc.dispute(db, settings, match, bob, "still no")
+    with pytest.raises(MatchError, match="admin has decided"):
+        svc.withdraw(db, settings, match, ann)
+    assert match.status == "active"
+
+
+def test_admin_correction_is_final(db, settings, people):
+    ann, bob, cy, root = people
+    active = _record(db, settings, ann, bob)
+    svc.admin_correct(db, settings, active, root, 3, quick=(2, 1))
+    assert (active.status, active.status_changed_by_id) == ("active", root.id)
+    with pytest.raises(MatchError, match="admin has decided"):
+        svc.dispute(db, settings, active, bob, "no")
+    with pytest.raises(MatchError, match="admin has decided"):
+        svc.withdraw(db, settings, active, ann)
+
+    disputed = _record(db, settings, ann, bob)
+    svc.dispute(db, settings, disputed, bob, "no")
+    svc.admin_correct(db, settings, disputed, root, 3, quick=(1, 2))
+    assert disputed.status == "disputed" and svc.decided_by_admin(disputed)
+    with pytest.raises(MatchError, match="admin has decided"):
+        svc.withdraw(db, settings, disputed, ann)
+
+
+def test_player_changes_are_not_admin_decisions(db, settings, people):
+    ann, bob, *_ = people
+    withdrawn = _record(db, settings, ann, bob)
+    svc.withdraw(db, settings, withdrawn, ann)
+    disputed = _record(db, settings, ann, bob)
+    svc.dispute(db, settings, disputed, bob, "no")
+    assert not svc.decided_by_admin(withdrawn) and not svc.decided_by_admin(disputed)
+    assert not svc.decided_by_admin(_record(db, settings, ann, bob))

@@ -1,14 +1,13 @@
 """Match writes, the permission checks around them, and the live rating preview. See docs/spec.md, Matches."""
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.db import WRITE_LOCK
+from app.db import write
 from app.domain import elo, tiers
 from app.domain.scores import GameScore, ScoreError, validate_detailed, validate_quick
 from app.models import Game, Match, Player
@@ -54,20 +53,41 @@ class _Score:
     games: list[GameScore] | None  # None for a quick entry
 
 
+def decided_by_admin(match: Match) -> bool:
+    """Whether an admin has set the status of `match` or corrected it, which ends dispute and withdrawal.
+
+    Players only ever change a status by disputing (the opponent, to `disputed`) or withdrawing (the reporter,
+    to `void`), so any other recorded status change is an admin's. `admin_correct` records one too.
+    """
+    if match.status_changed_at is None:
+        return False
+    return not (match.status == "disputed" and match.status_changed_by_id == match.opponent_id) and not (
+        match.status == "void" and match.status_changed_by_id == match.reporter_id
+    )
+
+
 def can_withdraw(match: Match, player: Player, now: datetime) -> bool:
-    """Whether `player` may withdraw `match` at `now`: the reporter, within 48 h of saving, if not void."""
+    """Whether `player` may withdraw `match` at `now`.
+
+    The reporter, within 48 h of saving, if the match isn't void and no admin has decided it.
+    """
     return (
         player.id == match.reporter_id
         and match.status in ("active", "disputed")
+        and not decided_by_admin(match)
         and now - match.created_at <= DISPUTE_WINDOW
     )
 
 
 def can_dispute(match: Match, player: Player, now: datetime) -> bool:
-    """Whether `player` may dispute `match` at `now`: the opponent, within 48 h of saving, if active."""
+    """Whether `player` may dispute `match` at `now`.
+
+    The opponent, within 48 h of saving, if the match is active and no admin has decided it.
+    """
     return (
         player.id == match.opponent_id
         and match.status == "active"
+        and not decided_by_admin(match)
         and now - match.created_at <= DISPUTE_WINDOW
     )
 
@@ -122,7 +142,7 @@ def record_match(
     score = _score(best_of, games, quick)
     now = utcnow()
     played_at = _played_at(settings, played_local, now, limited=True)
-    with _write(db):
+    with write(db):
         if reporter.is_deleted:
             raise MatchError("This account was deleted")
         if opponent_id == reporter.id:
@@ -146,14 +166,19 @@ def record_match(
 
 
 def withdraw(db: Session, settings: Settings, match: Match, actor: Player) -> None:
-    """Void `match`. Only the reporter, within 48 h of saving it, from `active` or `disputed`."""
-    with _write(db):
+    """Void `match`.
+
+    Only the reporter, within 48 h of saving it, from `active` or `disputed`, while no admin has decided it.
+    """
+    with write(db):
         db.refresh(match)
         now = utcnow()
         if actor.id != match.reporter_id:
             raise MatchError("Only the player who entered a match can withdraw it")
         if match.status not in ("active", "disputed"):
             raise MatchError("This match was already withdrawn")
+        if decided_by_admin(match):
+            raise MatchError("An admin has decided this match; it can't be withdrawn any more")
         if not can_withdraw(match, actor, now):
             raise MatchError("A match can only be withdrawn within 48 hours of saving it")
         _set_status(match, "void", actor, now)
@@ -163,20 +188,23 @@ def withdraw(db: Session, settings: Settings, match: Match, actor: Player) -> No
 def dispute(db: Session, settings: Settings, match: Match, actor: Player, reason: str) -> None:
     """Mark `match` as `disputed`, so it stops counting until an admin decides.
 
-    Only the opponent, within 48 h of saving, from `active`. The reason has 1 to 500 characters (trimmed).
+    Only the opponent, within 48 h of saving, from `active`, and only while no admin has decided it. The
+    reason has 1 to 500 characters (trimmed).
     """
     reason = reason.strip()
     if not reason:
         raise MatchError("Say why you dispute this match")
     if len(reason) > MAX_REASON:
         raise MatchError(f"Keep the reason under {MAX_REASON} characters")
-    with _write(db):
+    with write(db):
         db.refresh(match)
         now = utcnow()
         if actor.id != match.opponent_id:
             raise MatchError("Only the opponent can dispute a match")
         if match.status != "active":
             raise MatchError("Only a match that counts can be disputed")
+        if decided_by_admin(match):
+            raise MatchError("An admin has decided this match; it can't be disputed again")
         if not can_dispute(match, actor, now):
             raise MatchError("A match can only be disputed within 48 hours of saving it")
         match.dispute_reason = reason
@@ -188,7 +216,7 @@ def admin_set_status(db: Session, settings: Settings, match: Match, admin: Playe
     """Admin decision: set a disputed match back to `active`, or `void` any match that isn't void yet."""
     if status not in ("active", "void"):
         raise MatchError("An admin can set a match to active or void")
-    with _write(db):
+    with write(db):
         _require_admin(settings, admin)
         db.refresh(match)
         if status == "active" and match.status != "disputed":
@@ -213,10 +241,12 @@ def admin_correct(
     """Admin correction of the format, scores and date of any match, whatever its status.
 
     Arguments as for `record_match`, except that there is no 7-day limit; the date still can't be in the
-    future. Without `played_local` the date stays. Reporter, opponent and status are not changed.
+    future. Without `played_local` the date stays. Reporter, opponent and status are not changed, but the
+    correction is recorded as the admin's decision (`status_changed_at`, `status_changed_by_id`), so neither
+    player can dispute or withdraw the match afterwards.
     """
     score = _score(best_of, games, quick)
-    with _write(db):
+    with write(db):
         _require_admin(settings, admin)
         db.refresh(match)
         now = utcnow()
@@ -226,21 +256,9 @@ def admin_correct(
         match.games.clear()
         db.flush()  # the old rows must go before rows with the same numbers are inserted
         _apply_score(match, score)
+        match.status_changed_at = now
+        match.status_changed_by_id = admin.id
         ledger.rebuild(db, settings)
-
-
-@contextmanager
-def _write(db: Session) -> Iterator[None]:
-    """Hold the write lock and run one transaction.
-
-    A transaction the caller already began (a read, say) is committed first, so the write starts on a fresh
-    snapshot; with `expire_on_commit=False` the caller's objects stay usable.
-    """
-    with WRITE_LOCK:
-        if db.in_transaction():
-            db.commit()
-        with db.begin():
-            yield
 
 
 def _score(best_of: int, games: Sequence[tuple[int, int]] | None, quick: tuple[int, int] | None) -> _Score:

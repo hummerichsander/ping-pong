@@ -29,8 +29,8 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
 
 - Singles only. A match is entered by one of the two players (the reporter) against an opponent.
 - Formats: best of 1, 3 or 5. Scores are entered per game (detailed), or as games won only (quick).
-- A valid game: the winner has at least 11 points and leads by at least 2. When the loser has 10 or more points,
-  the lead is exactly 2. Points are 0–99.
+- A valid game: when the loser has 9 points or fewer, the winner has exactly 11; otherwise the winner has exactly
+  the loser's points plus 2 (12–10, 14–12). Points are 0–99.
 - A valid match: the winner has exactly `(format + 1) / 2` games, and no game is played after the match was decided.
 - `played_at` defaults to now. It can be set up to 7 days back and never in the future. It is stored in UTC and
   shown in `TIMEZONE` (Europe/Berlin).
@@ -44,7 +44,8 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   one (it becomes `void`); both only in the 48 hours, and nobody else can do either. The dispute reason is 1–500
   characters. Admins set a `disputed` match back to `active`, void any match that isn't void yet, or correct the
   format, scores and date of any match; a correction has no 7-day limit but can't move a match into the future.
-  A void match stays void.
+  A void match stays void. An admin's decision is final: once an admin has set a match's status or corrected it,
+  neither player can dispute or withdraw it.
 - The record form's live preview uses the players' current ratings and counters. A back-dated match can end up
   with different numbers after the replay.
 
