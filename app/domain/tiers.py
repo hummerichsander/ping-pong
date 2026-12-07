@@ -16,7 +16,7 @@ class Progress:
     """Where a rating sits in its tier.
 
     `fraction` runs from 0 to 1 across the tier. The lowest tier has no floor, so it is measured over the
-    width of the tier above it, ending at that tier's floor. The top tier has no next tier: `next` is
+    100 points below the next tier's floor and is 0 below that. The top tier has no next tier: `next` is
     `None`, `points_to_next` is 0 and `fraction` is 1.
     """
 

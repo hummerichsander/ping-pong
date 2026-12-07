@@ -46,6 +46,10 @@ def validate_game(g: GameScore) -> None:
         raise ScoreError(f"{g.a}–{g.b} can't happen: from 10–10 a game ends with a lead of exactly 2")
 
 
+def _games(n: int) -> str:
+    return f"{n} game" if n == 1 else f"{n} games"
+
+
 def _games_to_win(best_of: int) -> int:
     if best_of not in FORMATS:
         raise ScoreError(f"Best of {best_of} isn't a format: choose best of 1, 3 or 5")
@@ -72,7 +76,7 @@ def validate_detailed(best_of: int, games: list[GameScore]) -> MatchScore:
         else:
             won_b += 1
     if need not in (won_a, won_b):
-        raise ScoreError(f"The match isn't finished: the winner needs {need} games in a best of {best_of}")
+        raise ScoreError(f"The match isn't finished: the winner needs {_games(need)} in a best of {best_of}")
     return MatchScore(won_a, won_b)
 
 
@@ -82,7 +86,7 @@ def validate_quick(best_of: int, games_a: int, games_b: int) -> MatchScore:
     if min(games_a, games_b) < 0:
         raise ScoreError("Games can't be negative")
     if max(games_a, games_b) != need:
-        raise ScoreError(f"In a best of {best_of} the winner has exactly {need} games")
+        raise ScoreError(f"In a best of {best_of} the winner has exactly {_games(need)}")
     if min(games_a, games_b) >= need:
-        raise ScoreError(f"{games_a}–{games_b} isn't possible: only one side can win {need} games")
+        raise ScoreError(f"{games_a}–{games_b} isn't possible: only one side can win {_games(need)}")
     return MatchScore(games_a, games_b)

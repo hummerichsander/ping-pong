@@ -59,7 +59,9 @@ def test_from_key():
     assert semesters.from_key("2026W", SUMMER, WINTER) == sem(date(2027, 1, 15))
 
 
-@pytest.mark.parametrize("key", ["", "2027", "2027X", "27S", "20277S", "abcdS", "2027s", "2027SS"])
+@pytest.mark.parametrize(
+    "key", ["", "2027", "2027X", "27S", "20277S", "abcdS", "2027s", "2027SS", "\uff12\uff10\uff12\uff17S"]
+)
 def test_from_key_invalid(key):
     with pytest.raises(ValueError):
         semesters.from_key(key, SUMMER, WINTER)

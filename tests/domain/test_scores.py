@@ -1,3 +1,4 @@
+import ast
 import re
 from pathlib import Path
 
@@ -125,10 +126,57 @@ def test_game_score_is_frozen():
         GameScore(11, 5).a = 3  # type: ignore[misc]
 
 
+def test_messages_say_one_game():
+    with pytest.raises(ScoreError, match=re.escape("In a best of 1 the winner has exactly 1 game")) as err:
+        scores.validate_quick(1, 0, 0)
+    assert "1 games" not in str(err.value)
+    with pytest.raises(ScoreError, match=re.escape("only one side can win 1 game")):
+        scores.validate_quick(1, 1, 1)
+    with pytest.raises(ScoreError, match=re.escape("the winner needs 1 game in a best of 1")):
+        scores.validate_detailed(1, [])
+    with pytest.raises(ScoreError, match=re.escape("the winner needs 2 games in a best of 3")):
+        scores.validate_detailed(3, [])
+
+
+def _imported_modules(source: str) -> set[str]:
+    """Every module a source imports, with `from app import db` counted as `app.db`."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found.add(node.module)
+            found.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return found
+
+
+def _is_banned(module: str) -> bool:
+    root = module.split(".")[0]
+    if root in {"sqlalchemy", "fastapi", "starlette"}:
+        return True
+    return module.startswith("app.") and not module.startswith("app.domain")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import sqlalchemy",
+        "import os, sqlalchemy.orm",
+        "from fastapi import Request",
+        "from app import db",
+        "from app.db import Base",
+        "import app.models",
+        "from app.services import ledger",
+    ],
+)
+def test_purity_check_catches(source):
+    assert any(_is_banned(m) for m in _imported_modules(source))
+
+
 def test_domain_is_pure():
     root = Path(__file__).resolve().parents[2] / "app" / "domain"
     sources = sorted(root.glob("*.py"))
     assert len(sources) >= 5
-    banned = re.compile(r"^\s*(?:from|import)\s+(?:sqlalchemy|fastapi|starlette|app\.db)\b", re.MULTILINE)
     for path in sources:
-        assert not banned.search(path.read_text()), f"{path.name} imports a layer the domain must not know"
+        banned = sorted(m for m in _imported_modules(path.read_text()) if _is_banned(m))
+        assert not banned, f"{path.name} imports {banned}, which the domain must not know"

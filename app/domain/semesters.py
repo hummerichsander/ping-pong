@@ -41,7 +41,7 @@ def semester_for(d: date, summer_start: MonthDay, winter_start: MonthDay) -> Sem
 
 def from_key(key: str, summer_start: MonthDay, winter_start: MonthDay) -> Semester:
     """The semester for a key such as `2027S` or `2026W`; raises `ValueError` for anything else."""
-    if len(key) != 5 or not key[:4].isdigit() or key[4] not in "SW":
+    if len(key) != 5 or not (key[:4].isascii() and key[:4].isdigit()) or key[4] not in "SW":
         raise ValueError(f"Not a semester key: {key!r}")
     return _build(int(key[:4]), key[4] == "W", summer_start, winter_start)
 
