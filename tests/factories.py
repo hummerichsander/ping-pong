@@ -11,7 +11,7 @@ from app.timeutil import utcnow
 def make_player(
     db: Session, name: str, email: str | None = None, color: str = "orange", face: str = "happy"
 ) -> Player:
-    """Create a player; the email defaults to `<name>@uni-heidelberg.de` lower-cased with spaces removed."""
+    """Create a player; the email defaults to `<name>@uni-heidelberg.de` lower-cased, spaces as dots."""
     if email is None:
         email = f"{name.lower().replace(' ', '.')}@uni-heidelberg.de"
     player = Player(
