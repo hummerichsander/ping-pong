@@ -12,8 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import write
 from app.models import LoginToken, Match, Player, PlayerAward, RatingChange
-from app.services import auth, ledger
-from app.services.players import FORMER_NAME
+from app.services import auth, ledger, players
 from app.timeutil import utcnow
 
 LINK_DAYS = 7
@@ -91,12 +90,6 @@ def merge_players(db: Session, settings: Settings, keep: Player, remove: Player)
         )
         db.execute(delete(RatingChange).where(RatingChange.player_id == remove_row.id))
         db.execute(delete(PlayerAward).where(PlayerAward.player_id == remove_row.id))
-        if remove_row.email:
-            db.execute(delete(LoginToken).where(LoginToken.email == remove_row.email))
-        remove_row.deleted_at = utcnow()
-        remove_row.email = None
-        remove_row.last_login_at = None
-        remove_row.display_name = FORMER_NAME
-        remove_row.name_key = f"former-{remove_row.id}"
+        players.anonymise(db, remove_row)
         db.flush()
         ledger.rebuild(db, settings)

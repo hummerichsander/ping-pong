@@ -74,6 +74,16 @@ def test_admin_page_lists_disputes_with_reasons(admin, db):
     assert f"/admin/matches/{match.id}/edit" in page.text
 
 
+def test_admin_page_ids_are_unique(admin, db):
+    """A disputed match is listed twice (disputes and all matches); its confirm dialogs must not share ids."""
+    ada, bob = make_player(db, "Ada"), make_player(db, "Bob")
+    match = make_match(db, ada, bob, games=[(11, 5), (11, 7)])
+    db.commit()
+    matches_service.dispute(db, admin.app.state.settings, match, bob, "Score was 11-9")
+    ids = re.findall(r'\bid="([^"]+)"', admin.get("/admin").text)
+    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+
+
 def test_reinstate_disputed_and_void(admin, db, settings):
     ada, bob = make_player(db, "Ada"), make_player(db, "Bob")
     match = make_match(db, ada, bob, games=[(11, 5), (11, 7)])

@@ -53,10 +53,16 @@ def delete_account(db: Session, settings: Settings, player: Player) -> None:
         row = db.get(Player, player.id)
         if row.deleted_at is not None:
             return
-        if row.email:
-            db.execute(delete(LoginToken).where(LoginToken.email == row.email))
-        row.deleted_at = utcnow()
-        row.email = None
-        row.last_login_at = None
-        row.display_name = FORMER_NAME
-        row.name_key = f"former-{row.id}"
+        anonymise(db, row)
+
+
+def anonymise(db: Session, row: Player) -> None:
+    """Turn `row` into a deleted "Former player", as `delete_account` describes. The caller holds `write(db)`;
+    `merge_players` uses it too."""
+    if row.email:
+        db.execute(delete(LoginToken).where(LoginToken.email == row.email))
+    row.deleted_at = utcnow()
+    row.email = None
+    row.last_login_at = None
+    row.display_name = FORMER_NAME
+    row.name_key = f"former-{row.id}"

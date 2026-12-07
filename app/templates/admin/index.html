@@ -5,13 +5,15 @@
 
 {% block title %}Admin · Spin Physics{% endblock %}
 
-{#- status_action(m, status, label): a button that opens a confirm dialog, which posts the status change. -#}
-{% macro status_action(m, status, label, text) -%}
-<button type="button" class="btn" data-confirm="{{ status }}-{{ m.id }}" hidden>{{ label }}</button>
-<dialog id="{{ status }}-{{ m.id }}" class="confirm" aria-labelledby="{{ status }}-{{ m.id }}-t">
+{#- status_action(where, m, status, label, text): a button that opens a confirm dialog, which posts the status
+    change. `where` prefixes the ids, since a disputed match is listed in two sections. -#}
+{% macro status_action(where, m, status, label, text) -%}
+{%- set dialog_id = '%s-%s-%d' % (where, status, m.id) -%}
+<button type="button" class="btn" data-confirm="{{ dialog_id }}" hidden>{{ label }}</button>
+<dialog id="{{ dialog_id }}" class="confirm" aria-labelledby="{{ dialog_id }}-t">
   <form method="post" action="{{ url_for('admin_match_status', match_id=m.id) }}">
     <input type="hidden" name="status" value="{{ status }}">
-    <h2 id="{{ status }}-{{ m.id }}-t" class="section-h">{{ label }} match #{{ m.id }}?</h2>
+    <h2 id="{{ dialog_id }}-t" class="section-h">{{ label }} match #{{ m.id }}?</h2>
     <p>{{ text }}</p>
     <div class="row-wrap">
       <button class="btn btn-primary" type="submit">{{ label }}</button>
@@ -46,8 +48,8 @@
         <span class="muted-2">disputed {{ m.status_changed_at | ago }}</span></div>
       <p class="admin-reason">{{ m.dispute_reason or 'No reason given.' }}</p>
       <div class="row-wrap">
-        {{ status_action(m, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}
-        {{ status_action(m, 'void', 'Void', "The match is rejected and never counts. This can't be undone.") }}
+        {{ status_action('disputed', m, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}
+        {{ status_action('disputed', m, 'void', 'Void', "The match is rejected and never counts. This can't be undone.") }}
         <a class="btn" href="{{ url_for('admin_match_edit', match_id=m.id) }}">Edit</a>
       </div>
     </li>
@@ -68,8 +70,8 @@
         {% if m.match.status != 'active' %}<span class="tag tag-accent">{{ m.match.status }}</span>{% endif %}
         <span class="muted-2">{{ m.match.played_at | local_dt }}</span></div>
       <div class="row-wrap">
-        {% if m.match.status == 'disputed' %}{{ status_action(m.match, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}{% endif %}
-        {% if m.match.status != 'void' %}{{ status_action(m.match, 'void', 'Void', "The match stops counting and the ratings go back. This can't be undone.") }}{% endif %}
+        {% if m.match.status == 'disputed' %}{{ status_action('all', m.match, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}{% endif %}
+        {% if m.match.status != 'void' %}{{ status_action('all', m.match, 'void', 'Void', "The match stops counting and the ratings go back. This can't be undone.") }}{% endif %}
         <a class="btn" href="{{ url_for('admin_match_edit', match_id=m.match.id) }}">Edit</a>
       </div>
     </li>
