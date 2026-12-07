@@ -697,7 +697,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
   new `app/templates/errors/403.html`, new `app/templates/privacy.html`, `app/templates/base.html`,
   `app/web/pages.py`, new `app/static/manifest.webmanifest`, new `app/static/img/icon.svg`,
   new `app/static/img/icon-192.png`, new `app/static/img/icon-512.png`, new `scripts/make_icons.py`,
-  new `tests/web/test_errors.py`.
+  `app/web/templating.py`, `docs/design/README.md`, `tests/web/test_base.py`, new `tests/web/test_errors.py`.
 - **Read:** the Privacy row of `docs/spec.md` § Pages (l. 115); `docs/design/README.md` § Rules (l. 7).
 - **Check:** `uv run pytest -q tests/web/test_errors.py`, then the full check.
 - **Done:**
@@ -708,6 +708,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
   - The manifest is valid and linked, so the app can be added to a phone's home screen.
   - Home, Leaderboard and Record match have no missing labels or contrast failures (Lighthouse accessibility
     ≥ 95, if the DevTools MCP is available).
+  - `nav_url` is gone: `base.html` builds its nav, tab bar, footer and profile links with `url_for`, so a missing or
+    misspelled route name fails the tests (`test_styleguide_renders_base` renders every link, signed in and out).
 - **Risks:**
   - A 404 under `ROOT_PATH` still loads its CSS (`test_404_root_path`).
   - A 500 page must not leak the traceback when `DEBUG` is off (`test_500_no_trace`).
@@ -720,6 +722,10 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    `start_url` and `scope` through `url_for`. Since the manifest is static, write it with relative URLs.
 4. Accessibility pass: landmarks, the skip link target, visible `:focus-visible` rings in ball orange with ink,
    `aria-current` on nav and tabs, and form errors linked with `aria-describedby`.
+5. With `/privacy` in place, every nav target exists (F2 review follow-up): switch `base.html`'s nav, tab bar,
+   footer and profile links from `nav_url(...)` to `url_for(...)`, delete `nav_url` from `templating.py`, and
+   drop its paragraph from `docs/design/README.md` § Components and templating. Render the base page once with
+   a signed-in user too, so the profile link is resolved in a test.
 
 ## X. Delivery
 
@@ -727,7 +733,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 - **Touches:** new `Dockerfile`, new `.dockerignore`, new `docker/entrypoint.sh`,
   new `docker-compose.example.yml`, new `.env.example`, new `.github/workflows/ci.yml`,
-  new `.github/workflows/release.yml`, `app/cli.py`, new `tests/test_backup.py`.
+  new `.github/workflows/release.yml`, `app/cli.py`, `app/main.py`, `app/config.py`, `docs/spec.md`,
+  `tests/web/test_base.py`, `tests/web/test_errors.py`, new `tests/test_backup.py`.
 - **Read:** `docs/spec.md` § Configuration (l. 141); Decisions 18, 20 and 23.
 - **Check:** `uv run pytest -q tests/test_backup.py`, then the full check; `docker build -t spin-physics:dev .`
   (start the Docker daemon first, or say that it couldn't run).
@@ -750,7 +757,13 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - A `HEALTHCHECK` with Python `urllib` against `/healthz`.
    - The OCI label `org.opencontainers.image.source`.
 2. `entrypoint.sh` runs `alembic upgrade head`, then `exec uvicorn app.main:create_app --factory --host 0.0.0.0
-   --port 8000 --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}"`.
+   --port 8000 --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" --root-path "${ROOT_PATH:-}"`.
+   - `ROOT_PATH` goes to uvicorn, not to `FastAPI(root_path=...)` (F2 review follow-up): drop the argument from
+     `create_app`, which removes the `FastAPIDeprecationWarning`, and drop `Settings.root_path` if nothing else
+     reads it. `templating.url_for` already reads `scope["root_path"]`.
+   - The ROOT_PATH tests (`test_root_path_links`, W6's `test_404_root_path`) set the prefix with
+     `TestClient(app, root_path="/pp")` and stay green.
+   - Update the `ROOT_PATH` row of `docs/spec.md` § Configuration: uvicorn receives it through `--root-path`.
 3. `ci.yml` runs on pushes to any branch and on pull requests: `astral-sh/setup-uv`, then `uv sync --locked`,
    ruff and pytest.
 4. `release.yml` runs on tags `v*.*.*`:
