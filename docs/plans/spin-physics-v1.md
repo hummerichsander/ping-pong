@@ -108,12 +108,12 @@ the code does; its heading is marked done in the ticket's own commit.
 ## Order
 
 ```
-F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ Z
+F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ Z1
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
 `app/cli.py`, `app/services/queries.py`, `app/static/js/app.js` or the templates, so it runs in sequence.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 Z
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 Z1
 
 ## Decisions taken; say if you want otherwise
 
@@ -754,7 +754,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## Z. Close
 
-### Z. README, CLAUDE.md, final walkthrough (sonnet)
+### Z1. README, CLAUDE.md, final walkthrough (sonnet)
 
 - **Touches:** new `README.md`, new `CLAUDE.md`, `docs/spec.md`, `docs/design/README.md`.
 - **Read:** this plan's Goal and "Not verified".
