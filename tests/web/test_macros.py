@@ -134,6 +134,14 @@ def test_coin_rarities(render):
         assert "width:56px;height:56px" in html
 
 
+@pytest.mark.parametrize("code", ["first_contact", "five_sigma", "avogadro"])
+def test_coin_symbol_size_matches_mockup(render, code):
+    # Main.dc.html: a 52 px coin has a 22 px symbol, whether it is one character (ψ) or two (5σ).
+    award = next(a for a in AWARDS if a.code == code)
+    html = render("{{ coin(a, 52) }}", a=award)
+    assert "font-size:21.8px" in html
+
+
 def test_tier_badge_delta_callout(render, app):
     tier = app.state.templates.env.globals["tiers"][1]
     assert ">Master Student<" in render("{{ tier_badge(t) }}", t=tier)

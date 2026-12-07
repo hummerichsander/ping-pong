@@ -5,10 +5,17 @@
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // Elements under `root` matching `selector`, `root` included: an htmx outerHTML swap fires on the new element.
+  function select(root, selector) {
+    var found = Array.prototype.slice.call(root.querySelectorAll(selector));
+    if (root.matches && root.matches(selector)) found.unshift(root);
+    return found;
+  }
+
   // Parrot pause: `button[data-pause]` swaps every `img[data-still]` in its `[data-pause-scope]` (or the page)
   // between the animated GIF (the img's own src) and the still PNG (its data-still).
   function parrots(scope) {
-    return Array.prototype.slice.call(scope.querySelectorAll('img[data-still]'));
+    return select(scope, 'img[data-still]');
   }
 
   function setPaused(scope, paused) {
@@ -75,7 +82,7 @@
 
   function initCountUps(root) {
     if (reduceMotion.matches) return;
-    root.querySelectorAll('[data-countup]:not([data-counted])').forEach(function (el) {
+    select(root, '[data-countup]:not([data-counted])').forEach(function (el) {
       el.dataset.counted = '1';
       countUp(el);
     });
@@ -84,7 +91,7 @@
   // Blink delays: an avatar without an explicit delay starts blinking at a random moment, so a list
   // of avatars doesn't blink in unison.
   function initBlinks(root) {
-    root.querySelectorAll('.eye:not([data-blink])').forEach(function (eye) {
+    select(root, '.eye:not([data-blink])').forEach(function (eye) {
       eye.dataset.blink = '1';
       var delay = eye.style.animationDelay;
       if (!delay || parseFloat(delay) === 0) {

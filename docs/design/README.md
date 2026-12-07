@@ -121,8 +121,8 @@ Import a macro file in the template that uses it (`{% from "macros/avatar.html" 
   sleepy, labelled "Former player".
 - `macros/ui.html`: `sparkline(values, w=56, h=26)` (polyline plus halftone area in a 112x34 box; no values draws
   nothing, one value or all-equal values a flat line), `coin(award, size=44)` (paper, blue or gold coin with the
-  award's symbol in Fraunces and a halftone crescent; the mockups have no coin, so it follows the rarity rule
-  above), `tier_badge(tier)` (a `Tier` or a name), `delta(x)`, `callout(before, after)` (the new rating counts
+  award's symbol in italic Fraunces at 0.42 of its size, a 2px outline and a halftone crescent, as in the award
+  cards of `Main.dc.html` and `MobileHome.dc.html`; colours follow the rarity rule above), `tier_badge(tier)` (a `Tier` or a name), `delta(x)`, `callout(before, after)` (the new rating counts
   up from the old one) and `section_heading(text, link=None)` (`link` is `(label, href)`).
 - The sparkline's draw-in uses `pathLength="1"` and a dash of 1, not the mockup's fixed 200, so it fits any length.
 - `app.js` has no dependencies and everything works without it. `button[data-pause]` swaps every `img[data-still]`

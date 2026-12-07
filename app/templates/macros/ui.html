@@ -27,11 +27,12 @@
 {%- endmacro %}
 
 {#- coin(award, size=44)
-    An award as a coin: paper (card fill), blue (table blue, card-coloured symbol) or gold. `award` has `symbol`,
-    `name` and `rarity`, like `app.domain.awards.Award`. -#}
+    An award as a coin, as in the award cards of Main.dc.html and MobileHome.dc.html: paper (card fill), blue
+    (table blue, card-coloured symbol) or gold, with the symbol in italic Fraunces at 0.42 of the coin's size.
+    `award` has `symbol`, `name` and `rarity`, like `app.domain.awards.Award`. -#}
 {% macro coin(award, size=44) -%}
 {%- set rarity = award.rarity if award.rarity in ('paper', 'blue', 'gold') else 'paper' -%}
-{%- set symbol_size = size * (0.34 if award.symbol | length > 1 else 0.46) -%}
+{%- set symbol_size = size * 0.42 -%}
 <span class="coin coin-{{ rarity }}" role="img" aria-label="{{ award.name }}" title="{{ award.name }}" style="width:{{ size }}px;height:{{ size }}px;font-size:{{ '%.1f' | format(symbol_size) }}px"><span class="shade"></span><span class="coin-symbol" aria-hidden="true">{{ award.symbol }}</span></span>
 {%- endmacro %}
 

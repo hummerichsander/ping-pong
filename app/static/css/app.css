@@ -237,12 +237,12 @@ main { flex: 1; padding-bottom: 28px; }
   display: inline-grid;
   place-items: center;
   flex: none;
-  border: 2.5px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--card);
   color: var(--ink);
 }
-.coin-symbol { position: relative; font-family: var(--font-head); font-weight: 700; line-height: 1; white-space: nowrap; font-variation-settings: 'SOFT' 100; }
+.coin-symbol { position: relative; font-family: var(--font-head); font-style: italic; font-weight: 700; line-height: 1; white-space: nowrap; font-variation-settings: 'SOFT' 100; }
 .coin-blue { background: var(--table); color: var(--card); }
 .coin-gold { background: var(--gold); }
 
