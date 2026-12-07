@@ -741,7 +741,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## X. Delivery
 
-### X1. Docker image, compose example, backup, CI and release workflows (sonnet + review)
+### X1. Docker image, compose example, backup, CI and release workflows (sonnet + review) — **done**
 
 - **Touches:** new `Dockerfile`, new `.dockerignore`, new `docker/entrypoint.sh`,
   new `docker-compose.example.yml`, new `.env.example`, new `.github/workflows/ci.yml`,

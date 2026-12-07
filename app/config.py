@@ -27,7 +27,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
     base_url: str = "http://localhost:8000"
-    root_path: str = ""
     secret_key: str = ""
     database_url: str = "sqlite:///./data/spin.db"
     debug: bool = False

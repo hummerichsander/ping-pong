@@ -424,7 +424,7 @@ def test_links_use_root_path(settings, tmp_path):
     from app.main import create_app
 
     rooted = Settings(
-        _env_file=None, debug=True, base_url="http://testserver/spin", root_path="/spin",
+        _env_file=None, debug=True, base_url="http://testserver/spin",
         database_url=f"sqlite:///{tmp_path / 'root.db'}",
     )  # fmt: skip
     app = create_app(rooted)
@@ -434,7 +434,7 @@ def test_links_use_root_path(settings, tmp_path):
         match = make_match(db, ada, bob, quick=(2, 0))
         db.commit()
         match_id = match.id
-    with TestClient(app) as c:
+    with TestClient(app, root_path="/spin") as c:
         listing = c.get("/spin/matches").text
         assert f'href="/spin/matches/{match_id}"' in listing and 'href="/matches' not in listing
         detail = c.get(f"/spin/matches/{match_id}").text

@@ -1,11 +1,14 @@
-"""Command line: `seed`, `rebuild` and `login-link`; see `python -m app.cli --help`."""
+"""Command line: `seed`, `rebuild`, `login-link` and `backup`; see `python -m app.cli --help`."""
 
 import argparse
+import sqlite3
 import sys
 from collections.abc import Sequence
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import func, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.config import Settings, get_settings
@@ -51,6 +54,12 @@ def _parser() -> argparse.ArgumentParser:
     p_link.add_argument("email")
     p_link.add_argument("--days", type=int, default=7, help="how long the link works")
     p_link.set_defaults(run=_login_link)
+
+    p_backup = sub.add_parser(
+        "backup", help="write a consistent copy of the SQLite database, even while the app runs"
+    )
+    p_backup.add_argument("dest", type=Path, help="the file to write; it must not exist yet")
+    p_backup.set_defaults(run=_backup)
     return parser
 
 
@@ -99,6 +108,39 @@ def _login_link(args: argparse.Namespace, settings: Settings) -> int:
     finally:
         engine.dispose()
     print(auth.login_url(settings, raw))
+    return 0
+
+
+def _backup(args: argparse.Namespace, settings: Settings) -> int:
+    """Copy the database with SQLite's online backup API, so a write in progress can't tear the copy."""
+    url = make_url(settings.database_url)
+    if url.get_backend_name() != "sqlite" or not url.database or url.database == ":memory:":
+        print("error: backup works on a SQLite file database only", file=sys.stderr)
+        return 1
+    source, dest = Path(url.database), args.dest
+    if not source.is_file():
+        print(f"error: no database at {source}", file=sys.stderr)
+        return 1
+    if dest.exists():
+        print(f"error: {dest} already exists; choose a new name", file=sys.stderr)
+        return 1
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = dest.with_name(dest.name + ".partial")
+    src = sqlite3.connect(source, timeout=30)
+    dst = sqlite3.connect(partial)
+    try:
+        src.backup(dst)
+        dst.execute("PRAGMA journal_mode=DELETE")
+    except sqlite3.Error as err:
+        dst.close()
+        partial.unlink(missing_ok=True)
+        print(f"error: backup failed: {err}", file=sys.stderr)
+        return 1
+    finally:
+        src.close()
+        dst.close()
+    partial.replace(dest)
+    print(f"Wrote {dest} ({dest.stat().st_size / 1024:.0f} KiB)")
     return 0
 
 

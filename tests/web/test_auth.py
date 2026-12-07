@@ -342,13 +342,12 @@ def test_pages_use_root_path(tmp_path):
         Settings(
             _env_file=None,
             debug=True,
-            root_path="/pp",
             base_url="http://testserver/pp",
             database_url=f"sqlite:///{tmp_path / 'r.db'}",
         )
     )
     Base.metadata.create_all(app.state.engine)
-    c = TestClient(app, headers={"Origin": "http://testserver"})
+    c = TestClient(app, root_path="/pp", headers={"Origin": "http://testserver"})
     html = c.get("/auth/login").text
     assert 'action="/pp/auth/login"' in html
     response = c.post("/auth/login", data={"email": EMAIL}, follow_redirects=False)
@@ -386,7 +385,6 @@ def test_require_user_htmx_redirect_uses_root_path(tmp_path):
         _env_file=None,
         debug=True,
         base_url="http://testserver/pp",
-        root_path="/pp",
         secret_key="k",
         database_url=f"sqlite:///{tmp_path / 'r.db'}",
     )
@@ -397,7 +395,7 @@ def test_require_user_htmx_redirect_uses_root_path(tmp_path):
     def frag(user: Annotated[Player, Depends(require_user)]):
         return {}
 
-    c = TestClient(app)
+    c = TestClient(app, root_path="/pp")
     headers = {"HX-Request": "true", "HX-Current-URL": "http://testserver/pp/record"}
     response = c.get("/frag", headers=headers, follow_redirects=False)
     assert response.headers["hx-redirect"] == "/pp/auth/login?next=/record"

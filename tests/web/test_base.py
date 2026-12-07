@@ -15,7 +15,7 @@ from tests.conftest import login
 CSS = Path(__file__).parents[2] / "app" / "static" / "css" / "app.css"
 
 
-def make_client(tmp_path, **overrides) -> TestClient:
+def make_client(tmp_path, root_path: str = "", **overrides) -> TestClient:
     values = dict(
         _env_file=None,
         debug=True,
@@ -24,7 +24,7 @@ def make_client(tmp_path, **overrides) -> TestClient:
     )
     app = create_app(Settings(**{**values, **overrides}))
     Base.metadata.create_all(app.state.engine)
-    return TestClient(app)
+    return TestClient(app, root_path=root_path)
 
 
 def test_styleguide_renders_base(client):

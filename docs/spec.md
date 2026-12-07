@@ -251,7 +251,7 @@ Environment variables, read by `app/config.py`:
 | Name | Default | Meaning |
 |---|---|---|
 | `BASE_URL` | `http://localhost:8000` | full public URL including any sub-path, e.g. `https://example.de/pingpong`; used in emailed links and for the Origin check |
-| `ROOT_PATH` | empty | the sub-path the proxy strips, e.g. `/pingpong`; FastAPI uses it to build links |
+| `ROOT_PATH` | empty | the sub-path the proxy strips, e.g. `/pingpong`; the container's entrypoint passes it to uvicorn through `--root-path`, and links are built from the request's `root_path` (the app itself doesn't read it) |
 | `SECRET_KEY` | none; required unless `DEBUG` | signs session cookies |
 | `DATABASE_URL` | `sqlite:///./data/spin.db` | `sqlite:////data/spin.db` in the container |
 | `DEBUG` | `false` | dev mode: a fixed secret key, the style-guide page |
@@ -267,6 +267,9 @@ Environment variables, read by `app/config.py`:
 | `SESSION_DAYS` | `90` | |
 | `PRIVACY_CONTACT` | `the institute's table-tennis organisers` | shown on the privacy page |
 
+The container also reads `FORWARDED_ALLOW_IPS` (default `*`; the proxies uvicorn trusts for `X-Forwarded-*`) in its
+entrypoint, not in `app/config.py`. `.env.example` lists every setting with comments.
+
 ## Command line
 
 `python -m app.cli <command>` (also `python -m app`) uses the same environment variables.
@@ -278,3 +281,19 @@ Environment variables, read by `app/config.py`:
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
 - `login-link <email> [--days 7]`: prints a sign-in link for the address, skipping the domain check. The tables must
   already exist.
+- `backup DEST`: copies the SQLite database to `DEST` with SQLite's online backup API, so it is a valid database
+  even while the app is writing, and prints the size. It refuses an existing `DEST` and non-SQLite URLs, and creates
+  missing parent folders.
+
+## Container image
+
+`Dockerfile` builds in two stages (`uv sync --locked --no-dev`, then `python:3.14-slim-bookworm` with the venv,
+`app/`, `migrations/` and `alembic.ini`). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data`
+volume, port 8000 and a `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
+writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
+`--root-path`. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
+user's proxy; backups run with `docker compose exec spin python -m app.cli backup /data/backups/x.db`.
+
+`.github/workflows/ci.yml` runs ruff and pytest on every push and pull request. `release.yml` runs them again on tags
+`v*.*.*`, then builds `linux/amd64` and `linux/arm64` and pushes to `ghcr.io/<owner>/<repo>` tagged `X.Y.Z`, `X.Y` and
+`latest` (the last two only for a release, not a pre-release). A tag that isn't `vX.Y.Z` fails before building.

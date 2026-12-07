@@ -66,12 +66,11 @@ def test_links_use_url_for_with_root_path(settings, tmp_path):
             _env_file=None,
             debug=True,
             base_url="http://testserver/pp",
-            root_path="/pp",
             database_url=f"sqlite:///{tmp_path / 'rp.db'}",
         )
     )
     Base.metadata.create_all(app.state.engine)
-    with TestClient(app) as c:
+    with TestClient(app, root_path="/pp") as c:
         html = c.get("/").text
     assert 'href="/pp/leaderboard"' in html and "/pp/static/img/pingpong_parrot.gif" in html
     assert 'src="/static' not in html and 'href="/leaderboard' not in html

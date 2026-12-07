@@ -44,8 +44,12 @@ def _error_page(request: Request, status: int, **context: object) -> Response | 
 
 
 def _app_path(request: Request) -> str:
-    """The request path without `ROOT_PATH` (a mounted app's own `root_path` would also include its mount)."""
-    return request.url.path.removeprefix(request.app.state.settings.root_path)
+    """The request path without `ROOT_PATH`, which uvicorn passes in as `scope["root_path"]`.
+
+    Inside a mount (`/static`) Starlette extends `root_path` and keeps the original in `app_root_path`.
+    """
+    scope = request.scope
+    return request.url.path.removeprefix(scope.get("app_root_path", scope.get("root_path", "")))
 
 
 async def _http_error(request: Request, exc: StarletteHTTPException) -> Response:
@@ -74,7 +78,7 @@ async def _server_error(request: Request, exc: Exception) -> Response:
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app; served with `uvicorn app.main:create_app --factory`."""
     settings = settings or get_settings()
-    app = FastAPI(root_path=settings.root_path, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     engine = make_engine(settings.database_url)
     app.state.settings = settings
