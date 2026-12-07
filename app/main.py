@@ -11,6 +11,8 @@ from starlette.templating import Jinja2Templates
 
 from app.config import Settings, get_settings
 from app.db import make_engine
+from app.web import pages
+from app.web.templating import setup_templates
 
 APP_DIR = Path(__file__).parent
 
@@ -24,7 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessionmaker = sessionmaker(engine, expire_on_commit=False)
-    app.state.templates = Jinja2Templates(directory=APP_DIR / "templates")
+    app.state.templates = setup_templates(Jinja2Templates(directory=APP_DIR / "templates"), settings)
 
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.add_middleware(
@@ -35,6 +37,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=settings.secure_cookies,
     )
+
+    app.include_router(pages.router)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

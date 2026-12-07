@@ -388,7 +388,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## Design system
 
-### F2. Tokens, base template and templating (sonnet + review)
+### F2. Tokens, base template and templating (sonnet + review) — **done**
 
 - **Touches:** `app/static/css/fonts.css`, new `app/static/css/app.css`, new `app/templates/base.html`,
   new `app/web/__init__.py`, new `app/web/templating.py`, new `app/web/pages.py`,

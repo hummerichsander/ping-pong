@@ -1,0 +1,78 @@
+<!doctype html>
+{#- Child templates may set `active` (home, leaderboard, stats, awards, record) to mark the current nav item. -#}
+{%- set active = active | default('') -%}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4efe6">
+<title>{% block title %}Spin Physics{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', path='css/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+<script src="{{ url_for('static', path='js/htmx.min.js') }}" defer></script>
+<script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <pattern id="dots-5" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.1" fill="#1b2433"/></pattern>
+    <pattern id="dots-6" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#1b2433"/></pattern>
+    <pattern id="dots-7" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.1" fill="#1b2433"/></pattern>
+    <clipPath id="av-clip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="container site-header">
+  <a class="logo" href="{{ nav_url('home') }}">
+    <span class="avatar-dot" style="width:30px;height:30px" aria-hidden="true"></span>
+    <span class="wordmark">Spin Physics</span>
+  </a>
+  <nav class="topnav" aria-label="Main">
+    <a href="{{ nav_url('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>Home</a>
+    <a href="{{ nav_url('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}>Leaderboard</a>
+    <a href="{{ nav_url('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</a>
+    <a href="{{ nav_url('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}>Awards</a>
+  </nav>
+  <div class="header-actions">
+    <span class="btn-record">
+      <a class="btn btn-primary" href="{{ nav_url('record') }}">Record match</a>
+    </span>
+    {% if current_user %}
+    <a class="profile-link" href="{{ nav_url('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.name }}">
+      <span class="avatar-dot" style="width:36px;height:36px"></span>
+    </a>
+    {% else %}
+    <a class="btn" href="{{ nav_url('login') }}">Sign in</a>
+    {% endif %}
+  </div>
+</header>
+
+<main id="main" class="container">
+  {% with messages = flashes | default([]) %}
+  {% for message in messages %}
+  <p class="flash flash-{{ message.kind | default('info') }}" role="status">{{ message.text }}</p>
+  {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="container site-footer">
+  <ul>
+    <li><a href="{{ nav_url('about') }}">About</a></li>
+    <li><a href="{{ nav_url('privacy') }}">Privacy</a></li>
+    <li><a href="{{ nav_url('archive') }}">Archive</a></li>
+  </ul>
+</footer>
+
+<nav class="tabbar" aria-label="Main">
+  <a class="tab" href="{{ nav_url('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</a>
+  <a class="tab" href="{{ nav_url('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"/></svg>Ranking</a>
+  <a class="tab-record" href="{{ nav_url('record') }}" aria-label="Record a match"><span class="shade"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/></svg></a>
+  <a class="tab" href="{{ nav_url('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/></svg>Stats</a>
+  <a class="tab" href="{{ nav_url('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M8 3l2 5M16 3l-2 5"/></svg>Awards</a>
+</nav>
+</body>
+</html>

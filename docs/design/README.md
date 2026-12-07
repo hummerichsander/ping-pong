@@ -61,7 +61,7 @@ From the mockups' shared CSS:
 
 `.ds` goes on a wrapper with no background, and the card with its fill sits inside it. Ball and table shading in SVG
 uses a dot `<pattern>`. To avoid duplicate ids, the pattern and the avatar clip path are defined once per page, in a
-hidden sprite in `base.html`.
+hidden sprite in `base.html` (zero-sized, not `display: none`, so patterns and clip paths keep working).
 
 ## Reading the mockups
 
@@ -88,3 +88,22 @@ The mockups are design-canvas files. Their templating maps to Jinja as follows:
 Screens without a mockup (profile, stats, awards, archive, sign-in, settings, admin, errors) use the same tokens,
 cards, `.ds` shadows, section headings and avatars. A new screen should look like it belongs between Home and
 Leaderboard.
+
+## Components and templating
+
+`app/static/css/app.css` holds the tokens and these components: `.card`, `.panel`, `.btn` / `.btn-primary`, `.chip`,
+`.seg`, `.stepper`, `.tag`, `.section-h`, `.list-row`, `.counters`, `.tabbar`, `.topnav`, `.tier-ladder`, `.flash`
+and `.field`. `/_styleguide` (only with `DEBUG`) shows them all on `base.html`.
+
+- `.btn` is a single element: its `::before` is the dotted shadow and its `::after` the filled, outlined face, so
+  no `.ds` wrapper is needed. It squishes on `:active`.
+- Below 900 px the tab bar is shown and the top nav is hidden; from 900 px it is the other way round, inside a
+  1180 px container.
+- Every `@keyframes`, `animation` and `@view-transition` sits inside `prefers-reduced-motion: no-preference`.
+- Templates build links with `url_for(...)`, which returns a path starting with `ROOT_PATH`. `base.html` uses
+  `nav_url(...)` for pages whose route may not exist yet; it gives `#` for an unknown route name. The names it
+  uses are `home`, `leaderboard`, `stats`, `awards`, `record`, `profile` (`player_id`), `login`, `about`,
+  `privacy` and `archive`.
+- A child template can set `{% set active = 'home' %}` (or `leaderboard`, `stats`, `awards`, `record`) to mark the
+  current nav item.
+- Until F3 the logo and the profile spot hold a plain orange circle (`.avatar-dot`).

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% set active = 'home' %}
+{% block title %}Styleguide · Spin Physics{% endblock %}
+{% block content %}
+<h1>Styleguide</h1>
+<p class="muted">Tokens and components from <code>docs/design/README.md</code>. Only served with <code>DEBUG</code>.</p>
+
+<h2 class="section-h">Tokens</h2>
+<div class="swatches">
+  {% for name, value in [('--paper', '#f4efe6'), ('--card', '#fffdf8'), ('--ink', '#1b2433'), ('--ball', '#ff7a1a'), ('--table', '#1f5aa6'), ('--win', '#17694a'), ('--loss', '#a8321f'), ('--accent', '#b0480a'), ('--muted', '#3d4757'), ('--muted-2', '#4a5466'), ('--gold', '#e8b23a')] %}
+  <div class="swatch"><i style="background:var({{ name }})"></i><span>{{ name }}<br>{{ value }}</span></div>
+  {% endfor %}
+</div>
+
+<h2 class="section-h">Type</h2>
+<div class="card">
+  <h1>Fraunces heading</h1>
+  <p class="wordmark" style="margin:8px 0">Spin Physics wordmark</p>
+  <p style="margin:8px 0">Instrument Sans body text, with a <a href="#">link</a>.</p>
+  <p class="mono" style="margin:8px 0">JetBrains Mono 1244 &#9679;&#9472;&#9654; 1262 <span class="win">{{ 17.6 | signed }}</span> <span class="loss">{{ -17.6 | signed }}</span></p>
+  <p class="muted" style="margin:8px 0">Today: {{ (None | ago) }}; rating {{ 1243.6 | rating }}; semester {{ '2026W' | semester_label }}.</p>
+</div>
+
+<h2 class="section-h">Buttons and chips</h2>
+<div class="row-wrap">
+  <a class="btn btn-primary" href="#">Record match</a>
+  <a class="btn" href="#">Cancel</a>
+  <button class="btn btn-primary" type="button" disabled>Disabled</button>
+  <button class="chip" type="button" aria-pressed="true"><span class="avatar-dot" style="width:30px;height:30px"></span>Mateo R.</button>
+  <button class="chip" type="button" aria-pressed="false"><span class="avatar-dot" style="width:30px;height:30px"></span>Ada L.</button>
+  <span class="tag">Provisional</span>
+  <span class="tag tag-accent">Upset</span>
+</div>
+
+<h2 class="section-h">Card with a dotted shadow, and a panel</h2>
+<div class="ds" style="border-radius:12px;max-width:420px">
+  <div class="card">
+    <strong>Mateo R.</strong> beat Ada L. 3&ndash;1
+    <p class="mono" style="margin:6px 0 0">11&ndash;7 &middot; 9&ndash;11 &middot; 11&ndash;4 &middot; 11&ndash;8</p>
+  </div>
+</div>
+<div class="panel" style="margin-top:28px;max-width:420px">
+  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span style="flex:1;font-weight:700">Mateo R.</span><span class="mono">1262</span></a>
+  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span style="flex:1;font-weight:700">Ada L.</span><span class="mono">1198</span></a>
+  <a class="list-row" href="#"><span class="avatar-dot" style="width:36px;height:36px"></span><span style="flex:1;font-weight:700">Sam K.</span><span class="mono">1004</span></a>
+</div>
+
+<h2 class="section-h">Counters</h2>
+<div class="counters" style="max-width:420px">
+  <div class="card"><span class="num">24</span><span class="label">Matches</span></div>
+  <div class="card"><span class="num win">17</span><span class="label">Wins</span></div>
+  <div class="card"><span class="num">5</span><span class="label">Streak</span></div>
+</div>
+
+<h2 class="section-h">Segmented control and stepper</h2>
+<div class="row-wrap">
+  <div class="seg" role="group" aria-label="Leaderboard view">
+    <button type="button" aria-pressed="true">All time</button>
+    <button type="button" aria-pressed="false">This semester</button>
+  </div>
+  <div class="stepper" role="group" aria-label="Games won">
+    <button type="button" aria-label="One less">&minus;</button>
+    <output>3</output>
+    <button type="button" aria-label="One more">+</button>
+  </div>
+</div>
+
+<h2 class="section-h">Form fields</h2>
+<form class="card" style="max-width:420px" onsubmit="return false">
+  <div class="field">
+    <label for="sg-email">Email</label>
+    <input id="sg-email" type="email" placeholder="you@uni-heidelberg.de">
+    <span class="hint">We send a sign-in link.</span>
+  </div>
+  <div class="field">
+    <label for="sg-name">Name</label>
+    <input id="sg-name" type="text" value="x" aria-invalid="true" aria-describedby="sg-name-err">
+    <span class="error" id="sg-name-err">Use at least two characters.</span>
+  </div>
+  <div class="field">
+    <label for="sg-format">Format</label>
+    <select id="sg-format"><option>Best of 5</option><option>Best of 3</option></select>
+  </div>
+  <button class="btn btn-primary" type="submit">Save</button>
+</form>
+
+<h2 class="section-h">Flash messages</h2>
+<p class="flash flash-success">Match saved.</p>
+<p class="flash flash-info">Sign-in link sent.</p>
+<p class="flash flash-error">That link has expired.</p>
+
+<h2 class="section-h">Tiers</h2>
+<div class="panel tier-ladder" style="max-width:420px">
+  {% for tier in tiers | reverse %}
+  <div class="tier-row">
+    <span class="tier-name">{{ tier.name }}</span>
+    <span class="tier-floor">{{ tier.floor | rating if tier.floor > 0 }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 class="section-h">Halftone</h2>
+<div class="row-wrap">
+  <div class="ht" style="width:120px;height:60px;border:2px solid var(--ink);border-radius:8px"></div>
+  <div style="position:relative;width:60px;height:60px;border-radius:50%;background:var(--ball);border:2.5px solid var(--ink)"><span class="shade"></span></div>
+  <div class="row-in card">Row-in animation</div>
+</div>
+{% endblock %}
