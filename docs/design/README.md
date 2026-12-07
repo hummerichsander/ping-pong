@@ -53,8 +53,9 @@ The header shows "ITP Open" as a wordmark (`wordmark()` in `macros/ui.html`, sty
 - **Pieces** (sizes in em of `.wm`, 21 px, 24 px from 900 px; colour `#702729`): the official ITP logo
   (`img/itp-logo.svg`, 2.8 em wide, .872 em above the baseline), a streak over it (`img/wordmark-streak.svg`,
   3.3264 em wide, raised .1455 em), the orange ball as the O (`img/wordmark-ball.svg`, a .7 em ball whose widened
-  viewBox makes the image 1.15 em, offset -.15 em top and left, so the blurred shadow isn't clipped; negative margins keep the layout box at .7 em), and `pen` in Fraunces 500,
-  `SOFT` 0, `WONK` 0, `opsz` 144, sloped 33 degrees with a pale drop shadow.
+  viewBox makes the image 1.15 em, offset -.15 em top and left, so the blurred shadow isn't clipped; negative
+  margins keep the layout box at .7 em), and `pen` in Fraunces 500, `SOFT` 0, `WONK` 0, `opsz` 144, sloped 33
+  degrees with a pale drop shadow.
 - **The weave**: the streak runs in front of the I, behind the T, in front of the P's stem, through the hole and
   behind the bowl, and ends in a maroon contact mark. In-front segments carry a paper (`#f4efe6`) outline; behind
   segments are left out of the file.

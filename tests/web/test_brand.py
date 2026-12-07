@@ -26,7 +26,7 @@ def seeded(client, db):
     return ada, bob, match
 
 
-def page_urls(ada, bob, match) -> list[str]:
+def page_urls(bob, match) -> list[str]:
     return [
         "/", "/leaderboard", "/stats", "/awards", "/about", "/privacy", "/matches", "/semesters",
         "/auth/login", "/no-such-page", f"/players/{bob.id}", f"/matches/{match.id}",
@@ -34,8 +34,8 @@ def page_urls(ada, bob, match) -> list[str]:
 
 
 def test_no_old_name_in_pages(client, seeded):
-    ada, bob, match = seeded
-    urls = page_urls(ada, bob, match) + ["/matches/new", "/me"]
+    _ada, bob, match = seeded
+    urls = page_urls(bob, match) + ["/matches/new", "/me"]
     for visitor in (TestClient(client.app), client):
         for url in urls:
             response = visitor.get(url)
@@ -48,7 +48,7 @@ def test_no_old_name_in_pages(client, seeded):
 
 def test_no_old_name_in_emails(client, db, mailer, settings):
     settings.admin_emails_raw = ADMIN
-    ada = login(client, ADA, "Ada")
+    login(client, ADA, "Ada")
     bob = make_player(db, "Bob")
     db.commit()
     assert "ITP Open" in mailer.sent[0].subject
@@ -61,7 +61,7 @@ def test_no_old_name_in_emails(client, db, mailer, settings):
         f"/matches/{match.id}/dispute", data={"reason": "Wrong score"}, follow_redirects=False
     )
     assert response.status_code == 303
-    assert ada and ADMIN in {message.to for message in mailer.sent}
+    assert ADMIN in {message.to for message in mailer.sent}
     for message in mailer.sent:
         assert OLD_NAME not in message.subject + message.body
 
