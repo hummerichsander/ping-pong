@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 from datetime import date, datetime
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -26,6 +27,18 @@ def test_debug_falls_back_to_dev_key(monkeypatch):
     monkeypatch.delenv("SECRET_KEY", raising=False)
     assert make(debug=True).secret_key == "dev-insecure-key"
     assert make(secret_key="abc").secret_key == "abc"
+
+
+def test_env_example_parses_but_needs_a_secret_key(monkeypatch):
+    """A copied `.env.example` must not start the app with a shared, published secret."""
+    example = Path(__file__).parents[1] / ".env.example"
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.delenv("DEBUG", raising=False)
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(_env_file=example)
+    settings = Settings(_env_file=example, secret_key="k")
+    assert settings.email_domains == ["uni-heidelberg.de"]
+    assert settings.base_url == "https://example.de/pingpong"
 
 
 def test_domain_list_parsing():

@@ -291,7 +291,8 @@ entrypoint, not in `app/config.py`. `.env.example` lists every setting with comm
 `app/`, `migrations/` and `alembic.ini`). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data`
 volume, port 8000 and a `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
 writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
-`--root-path`. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
+`--root-path`; given a command instead (`docker compose run --rm spin python -m app.cli login-link …`), it runs that
+after migrating. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
 user's proxy; backups run with `docker compose exec spin python -m app.cli backup /data/backups/x.db`.
 
 `.github/workflows/ci.yml` runs ruff and pytest on every push and pull request. `release.yml` runs them again on tags
