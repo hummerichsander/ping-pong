@@ -3,6 +3,8 @@
 Base commit `690d535`, branch `main`. Proposed 2026-12-07. Based on the UI and backend design agreed in conversation
 with the user: the mockups in `docs/design/mockups/`, the design system in `docs/design/README.md`, and the product
 spec in `docs/spec.md`. The repo is new: there's nothing to break, and there are no breaking changes.
+A2–A5 were added at `0c5cb3f`, after the user dropped email for QR-code registration and password sign-in
+(Decisions 25–34); `docs/spec.md` already describes the state after A5.
 
 Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh session; review tickets marked
 `+ review` with `/review-ticket docs/plans/spin-physics-v1.md <ID>` on a stronger model.
@@ -11,17 +13,20 @@ Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh se
 ## Goal
 
 - **Done means:** a Docker image built from a `v*` tag runs the whole app as `docs/spec.md` describes. Players at
-  the institute sign in by emailed link (or by an admin or CLI link when there's no mail server), record singles
-  matches with a live rating preview, and dispute or withdraw them. Ratings, tiers, awards, semester views and
+  the institute register by scanning a QR code (the table poster or a colleague's invite), sign in with their name
+  and a password, record singles matches with a live rating preview, and dispute or withdraw them; badges, not
+  emails, tell them about new matches and admins about disputes. Ratings, tiers, awards, semester views and
   statistics come only from replaying the match history. Every page in spec § Pages exists, is mobile first, and
   looks like the mockups.
 - **Confirmed by:** `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` is green; the CI
   workflow is green; with `DEBUG=1`, the seeded app renders every page at 390 px and 1440 px wide. A walkthrough
-  works: request a link and read it from the log, onboard, record a 3–1, see the rating change and the ball burst,
-  dispute as the opponent, void as admin, and see the ratings go back. `docker build` succeeds and `/healthz`
+  works: open the link from `python -m app.cli poster-link`, onboard with a password, `make-admin` yourself, invite
+  a second player from `/me`, record a 3–1, see the rating change and the ball burst, dispute as the opponent from
+  the badge, void as admin from the Admin badge, and see the ratings go back. `docker build` succeeds and `/healthz`
   answers in the container.
-- **Out of scope:** doubles, German, passkeys or passwords, push notifications, offline PWA, Postgres or several
-  app instances, rating decay, tournaments, and a JSON API beyond the htmx fragments.
+- **Out of scope:** doubles, German, passkeys, email of any kind (sign-in, notices, password recovery), push
+  notifications, offline PWA, Postgres or several app instances, rating decay, tournaments, and a JSON API beyond
+  the htmx fragments.
 
 ## Findings
 
@@ -34,6 +39,10 @@ The work is new. The facts the tickets rely on:
 | 3 | Fonts (Fraunces, Instrument Sans, JetBrains Mono), `htmx.min.js` 2.0.11, parrot GIFs and stills, and `paper-grain.png` are already in `app/static/` | reproduced | F2 |
 | 4 | `app/static/css/fonts.css` uses absolute `/static/fonts/` URLs, which break under `ROOT_PATH` | code | F2 |
 | 5 | Docker is installed, but its daemon wasn't running when this plan was made | reproduced | X1 |
+| 6 | Starlette 1.10's `SessionMiddleware` sends the cookie again only when the session was modified (`.venv/lib/python3.14/site-packages/starlette/middleware/sessions.py` 67), so a session doesn't renew by itself; setting `session["pid"]` again on a visit renews it | code | A3 |
+| 7 | `argon2-cffi` 25.1.0 and `segno` 1.6.6 install and run on Python 3.14 (`uv run --with`); `svg_inline(omitsize=True, title=…)` gives a `viewBox` SVG with a `<title>`. Neither is a dependency yet | reproduced | A2 |
+| 8 | Email reaches into 13 test files; the helper `login(client, email, name)` has 33 callers in 11 of them | reproduced (`git grep`) | A2, A3 |
+| 9 | `players.email` sits in an unnamed unique constraint from `0001`; SQLite drops it only by rebuilding the table (`render_as_batch` is on in `migrations/env.py`) | code | A3 |
 
 ## Brief
 
@@ -59,7 +68,7 @@ The work is new. The facts the tickets rely on:
 - **Writes:**
   - Every service that changes data does it under `with WRITE_LOCK, db.begin():`, calls `rebuild` when matches
     changed, and returns plain results.
-  - The router sends email after the commit, through `BackgroundTasks` and `request.app.state.mailer`.
+  - Nothing is emailed (Decision 25).
 - **Time:**
   - The database stores naive UTC (`timeutil.utcnow()`).
   - Everything local (display, awards by hour, semesters, "one day") goes through `timeutil.to_local(dt, settings)`
@@ -67,17 +76,28 @@ The work is new. The facts the tickets rely on:
 - **URLs:**
   - Templates build every link with `url_for(...)` and static files with `url_for('static', path=...)`, including
     in `hx-*` attributes. No hard-coded `/…` paths, so a `ROOT_PATH` works.
-  - `BASE_URL` (including any sub-path) is used only in emailed links and the Origin check.
+  - `BASE_URL` (including any sub-path) is used only in the absolute links of QR codes and reset links, and in the
+    Origin check.
 - **Security:**
-  - The session cookie is Starlette `SessionMiddleware`, holding `session["pid"]`.
+  - The session cookie is Starlette `SessionMiddleware`, holding `session["pid"]`; from A3 `get_current_user`
+    sets it again on every visit, which renews the cookie (Finding 6).
+  - From A3, admins are `Player.is_admin`, read by `deps.is_admin(player)`.
   - Every unsafe method passes the Origin check middleware.
   - `deps.require_user` redirects to sign-in; `deps.require_admin` answers 404.
 - **Tests:**
   - `tests/conftest.py` provides `settings` (temporary SQLite file, `DEBUG=true`, `BASE_URL=http://testserver`)
     and `app` (tables from `Base.metadata.create_all`).
-  - It also provides `client` (sends `Origin: http://testserver`) and `db`. A1 adds `mailer` (a `FakeMailer`)
-    and `login(...)`.
+  - It also provides `client` (sends `Origin: http://testserver`) and `db`, and `login(client, name, admin=...)`,
+    which signs in through the real flow (from A3: poster link, onboarding, password; `mailer` goes in A3).
   - `tests/factories.py` makes players and matches.
+- **Accounts (A2–A5):**
+  - `app/services/passwords.py` (Argon2id) and `app/services/qr.py` (segno SVG) come in A2.
+  - `Token` rows (`tokens`) of kind `poster`, `invite` or `reset`: SHA-256 only, plus the poster's readable token
+    (Decision 27). The services live in `app/services/auth.py`.
+  - New columns: `Player.password_hash`, `is_admin`, `invited_by_id`; `Match.admin_decided`,
+    `opponent_seen_at`. Migration `0002` (A3) adds them all and drops `players.email` and `login_tokens`.
+  - `docs/spec.md` already describes the state after A5, so until then it runs ahead of the code; a ticket
+    corrects it only where its own part turns out different.
 
 Done, for every ticket: its Done line holds; its Check passes; `docs/spec.md` and `docs/design/README.md` say what
 the code does; its heading is marked done in the ticket's own commit.
@@ -86,14 +106,14 @@ the code does; its heading is marked done in the ticket's own commit.
 
 1. Checks: `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` (the full suite takes seconds).
    While working, run a subset such as `uv run pytest -q tests/domain -x`. Ignore the pyenv `VIRTUAL_ENV` warning.
-2. Migrations: only D1 creates one. A later ticket that needs a model change stops and asks; it doesn't
-   autogenerate a migration on the side.
+2. Migrations: only D1 and A3 (`0002`, approved by the user) create one. Any other ticket that needs a model
+   change stops and asks; it doesn't autogenerate a migration on the side.
 3. Rules:
    - Python ≥ 3.12 syntax; type hints on public functions; docstrings on services and domain functions.
    - Dependencies are exactly those in Decision 19. No CDN, no frontend build, no new JS libraries.
    - CSS lives in `app/static/css/app.css`. Inline `style` only for per-item values (widths, colours, delays).
    - Never edit `app/static/js/htmx.min.js`, the fonts or the mockups.
-4. UI tickets (F2, F3, A1, W1–W6):
+4. UI tickets (F2, F3, A1, W1–W6, A3–A5):
    - Seed a dev database with `DEBUG=1 uv run python -m app.cli seed --reset`.
    - Run `DEBUG=1 uv run uvicorn app.main:create_app --factory --reload`.
    - Look at each new page once at 390 px and once at 1440 px wide (a screenshot or the Chrome DevTools MCP if
@@ -108,12 +128,16 @@ the code does; its heading is marked done in the ticket's own commit.
 ## Order
 
 ```
-F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ Z1
+F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ A2 ─ A3 ─ A4 ─ A5 ─ Z1
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
 `app/cli.py`, `app/services/queries.py`, `app/static/js/app.js` or the templates, so it runs in sequence.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 Z1
+A2–A5 replace email with QR registration and passwords. They share `app/services/auth.py`, the auth, admin and
+settings templates and the tests, so they run in sequence. They are four tickets because dropping `players.email`
+in the one migration forces A3 to switch all of sign-in at once: A2 moves the test churn and the new helpers out
+first, A4 and A5 add the screens.
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1
 
 ## Decisions taken; say if you want otherwise
 
@@ -121,7 +145,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    gained), plus an archive computed from `RatingChange`. Boundaries are 1 Apr / 1 Oct, configurable. Rejected:
    soft resets, which feel punishing in a small group, and a stored archive, which would go stale on rebuild.
 2. **Public, read-only pages** (your decision); signing in is only needed to record, dispute or change settings.
-3. **University domains only** (your decision): `ALLOWED_EMAIL_DOMAINS=uni-heidelberg.de`, subdomains included.
+3. ~~University domains only~~: superseded by 25; there is no email.
 4. **A match counts immediately, with a 48-hour dispute window** (your decision). Rejected: waiting for the opponent
    to confirm, because matches would pile up unconfirmed.
 5. **Singles only** (your decision); the match model keeps reporter and opponent, so doubles could come later.
@@ -136,11 +160,9 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     `BASE_URL` (and `http://testserver` when `DEBUG` is on). Rejected: tokens in every form and htmx call, which
     is more code for the same protection here.
 11. **Signed-cookie sessions**, not a sessions table. Deleting an account makes the old cookie ignored, because
-    `get_current_user` skips deleted players.
-12. **Admins come from `ADMIN_EMAILS`**, with nothing stored. The first admin signs in with
-    `python -m app.cli login-link`.
-13. **Mail:** `SmtpMailer` when `SMTP_HOST` is set; otherwise `LogMailer` logs the whole message at WARNING, so
-    links show up in the container log. Rejected: a mail service SDK, which ties the app to one provider.
+    `get_current_user` skips deleted players. From A3 the cookie lasts a year and renews on every visit (28).
+12. ~~Admins come from `ADMIN_EMAILS`~~: superseded by 30 (a stored flag).
+13. ~~Mail through SMTP or the log~~: superseded by 25.
 14. **Tests build tables with `create_all`**; one test checks that `alembic upgrade head` matches the models.
 15. **Avatar SVG pattern and clip path are defined once per page** in a hidden sprite in `base.html`. Rejected:
     ids per avatar, which duplicate across the page and break when the first copy is hidden.
@@ -148,9 +170,9 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     the user reviews them in the running app.
 17. **The leaderboard toggle is "All time / This semester"**, replacing the mockup's "This month" (follows from 1).
 18. **Python 3.14** locally and in the image (`python:3.14-slim`); `requires-python = ">=3.12"`.
-19. **Dependencies:** the existing ones plus `alembic` (runtime) and `ruff` (dev). Icons are made once with
-    `uv run --with pillow` and committed. The CLI uses `argparse`. Rejected: Typer, WTForms and a charting
-    library; SVG charts come from Jinja macros.
+19. **Dependencies:** the existing ones plus `alembic` (runtime) and `ruff` (dev); A2 adds `argon2-cffi` and
+    `segno` (26, 28). Icons are made once with `uv run --with pillow` and committed. The CLI uses `argparse`.
+    Rejected: Typer, WTForms and a charting library; SVG charts come from Jinja macros.
 20. **`BASE_URL` includes any sub-path; `ROOT_PATH` is the prefix the proxy strips.** The container serves plain
     HTTP on port 8000 and trusts forwarded headers from `FORWARDED_ALLOW_IPS` (default `*`, because only the
     user's proxy reaches it).
@@ -163,6 +185,44 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     the institute's ITP logo with the O as the orange ball (R1). The Python package `spin-physics`, the image and
     GHCR path, the repository, the database file `spin.db` and the compose service `spin` keep their names for
     now (Questions for you, 3).
+25. **No email at all** (your decision): the magic links, `app/services/mail.py`, the email templates, `SMTP_*`,
+    `MAIL_FROM`, `ALLOWED_EMAIL_DOMAINS`, `ADMIN_EMAILS`, `players.email`, `login_tokens` and the email part of
+    the privacy page go. One new migration, `0002` (A3), approved by you; nothing is released, so no data moves.
+26. **Registration only by QR code** (your decision): the table poster printed from `/admin` (works until an admin
+    renews it; renewing stops the old one) or "Invite a colleague" on `/me` (once, 15 minutes, `invited_by`
+    stored). Both open `/join?t=…`, then onboarding: name, colour, face, password, and a one-time note that an
+    iPhone home-screen app keeps its own cookies. QR codes are SVG from `segno`. Proposed: `GET /join` uses
+    nothing up; an invite is used when the player is created; the 15 minutes are checked at the scan only, so a
+    slow form doesn't fail; `poster-link` on the CLI lets the first player in.
+27. **The poster's token is stored readably** (proposed), in `tokens.plain`, so the poster can be printed again; it
+    hangs on a wall anyway. Invites and reset links keep only the SHA-256. Rejected: hash only, where reprinting
+    means renewing and kills the posters already up; a token derived from `SECRET_KEY`, which a key rotation
+    would change silently.
+28. **Sign-in by name and password** (your decision): the name compared like `name_key`, so renaming changes your
+    login; 8 or more characters, no class rules; Argon2id with the `argon2-cffi` defaults; failed attempts limited
+    in memory per name and per IP; a session of about a year (`SESSION_DAYS=365`) renewed on every visit;
+    "Change password" on `/me` asks for the current one. Proposed: at most 256 characters, typed twice at
+    onboarding and reset; 5 failures per name and 20 per IP in 15 minutes, successes not counted; one answer for
+    an unknown name and a wrong password (names are public anyway).
+29. **Forgotten password: an admin's reset link** (your decision): one use, 7 days, hash only; it replaces the
+    admin sign-in link, and `login-link <email>` becomes `reset-link <name>`. Proposed: a new link deletes the
+    player's older ones, and `/admin` also shows it as a QR code, to scan off the admin's phone.
+30. **A stored admin flag** (your decision): `players.is_admin`; the first admin via `make-admin <name>`; admins
+    grant and revoke on `/admin`, but not their own rights. Proposed: a merge makes `keep` an admin if `remove`
+    was one, since a merge joins two accounts of one person.
+31. **Admin decisions are stored** (proposed): `matches.admin_decided`, set by `admin_set_status` and
+    `admin_correct`, backfilled in `0002` from today's inference (A3 adds it, A5 uses it). This closes the merge
+    edge case the spec listed (a merged admin's decision read as a player's own dispute or withdrawal);
+    `is_admin` alone can't, since it says who is an admin now, not who decided then.
+32. **Badges instead of notices** (your decision): players see unseen, still disputable matches recorded against
+    them, linking to the oldest; admins see open disputes on the Admin link. Proposed: `matches.opponent_seen_at`,
+    set when the opponent opens the match page; counted on each page load, no polling. Rejected: a notifications
+    table, more than two counts need; seen state in the cookie, which a home-screen app doesn't share.
+33. **Merge and deletion stay whole** (your decision): deletion removes the password hash, the admin flag, the
+    player's reset links and the unused invites they made; merge moves the tokens `remove` created and the players
+    it invited to `keep` (never `keep` inviting itself) and drops `remove`'s reset links.
+34. **Seeded players have no password** (proposed); sign in as one with `reset-link`. Rejected: a shared demo
+    password, which `seed --force` could put on a real server.
 
 ## F. Foundation
 
@@ -517,6 +577,251 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 6. CLI: `login-link EMAIL [--days 7]` skips the domain check and prints the URL.
 7. `conftest.py` adds the `mailer` fixture (a `FakeMailer` on `app.state`) and `login(client, email, name=...)`,
    which runs the real flow and returns the `Player`.
+
+### A2. Groundwork: no notice emails, tests sign in by name, password and QR helpers (sonnet + review)
+
+- **Touches:**
+  - Notices out: `app/web/matches.py` (`create` 202–225, `dispute` 331–353; `_email_opponent` 228–252,
+    `_match_url` 255–257 and `_games_text` 260–271 removed); `app/templates/emails/match_recorded.txt` and
+    `app/templates/emails/dispute.txt` deleted.
+  - Helpers: new `app/services/passwords.py`, new `app/services/qr.py`, `app/services/auth.py` (`RateLimiter`
+    65–88), `pyproject.toml`, `uv.lock`.
+  - Tests: `tests/conftest.py` (`login` 87–112), the 11 files that call `login` (`git grep -n "login(" tests`),
+    `tests/web/test_matches.py` (258–277, 339–374), `tests/web/test_brand.py` (`test_no_old_name_in_emails` 49),
+    `tests/services/test_auth.py`, new `tests/services/test_passwords.py`, new `tests/services/test_qr.py`.
+- **Read:** `docs/spec.md` § Players and sign-in, the Passwords bullet (l. 34), and § Matches, the badge bullet
+  (l. 102); Decisions 25, 26 and 28.
+- **Check:** `uv run pytest -q tests/services/test_passwords.py tests/services/test_qr.py
+  tests/services/test_auth.py tests/web/test_matches.py tests/web/test_brand.py`, then the full check.
+- **Done:**
+  - Recording or disputing a match sends nothing: `git grep -n -i "mail" -- app/web/matches.py` prints nothing,
+    and only `login.txt` is left in `app/templates/emails/`.
+  - Tests sign in with `login(client, "Ada")`, admins with `admin=True`: `git grep -n -E 'login\([a-z_]+,
+    ([A-Z_]+[,)]|"[^"]*@)' tests` prints only lines of `tests/web/test_auth.py` (19 others today).
+  - `passwords.hash_password("correct horse")` starts with `$argon2id$`; `qr.qr_svg(url, "Join")` starts with
+    `<svg viewBox=` and holds `<title>Join</title>`.
+  - The full suite stays green and about as fast as now (16 s), thanks to the cheap test hasher.
+- **Risks:**
+  - A wrong password, `None` and a string that isn't an Argon2 hash all give `False`, never an exception
+    (`test_verify_wrong_none_and_garbage`).
+  - 7 and 257 characters are refused, 8 and 256 accepted, and spaces are kept as typed (`test_password_length`).
+  - `blocked` adds no hit, and old hits still drop out of the window (`test_rate_limiter_blocked_does_not_count`).
+  - A test still reads an email that A2 stopped sending (`test_dispute_sets_status_and_shows_reason` keeps the
+    old test's non-mail asserts).
+- **Stop if:** `uv add` can't resolve either package for Python 3.14, or some test needs an email other than the
+  sign-in link.
+
+This takes out of A3 everything that doesn't need the new schema, so the switch fits one session: the two notice
+emails go (A5's badges replace them), the tests stop naming emails, and the helpers A3 builds on arrive tested.
+
+1. `uv add argon2-cffi segno` (Finding 7), and commit `uv.lock`.
+2. `app/services/passwords.py`: `PASSWORD_MIN, PASSWORD_MAX = 8, 256`; `class PasswordError(ValueError)`;
+   module-level `HASHER = PasswordHasher()` (Argon2id defaults), read at call time so tests can swap it.
+   - `check_new(password: str) -> str` raises `PasswordError(f"Use {PASSWORD_MIN} to {PASSWORD_MAX}
+     characters.")` and otherwise returns the password unchanged (no trimming, no class rules).
+   - `hash_password(password) -> str`; `verify(hash_: str | None, password: str) -> bool` (False for `None`,
+     `VerifyMismatchError`, `VerificationError` and `InvalidHashError`); `needs_rehash(hash_) -> bool`.
+3. `app/services/qr.py`: `qr_svg(data: str, title: str) -> Markup` returns `segno.make(data, error="m")
+   .svg_inline(omitsize=True, dark="#1b2433", light="#ffffff", border=4, title=title)`: a `viewBox` and no
+   size, so CSS sizes it; the white quiet zone keeps it scannable on the paper background.
+4. `RateLimiter.blocked(key) -> bool`: under the lock, drop expired hits, then whether `key` has `limit` hits;
+   it adds none.
+5. Remove the notice emails from `app/web/matches.py` (the helpers, the `BackgroundTasks` parameters, the `mail`
+   import) and delete their two templates. `app/services/mail.py` and the sign-in email stay until A3.
+6. `tests/conftest.py`:
+   - `login(client, name, *, admin=False, email=None, color="orange", face="happy") -> Player`. `email`
+     defaults to the name lower-cased, spaces as dots, `@uni-heidelberg.de`; `admin=True` appends it to
+     `client.app.state.settings.admin_emails_raw` (A3 sets `is_admin` instead, so callers don't change again).
+     The player is looked up by `name_key`.
+   - An autouse fixture swaps `passwords.HASHER` for `PasswordHasher(time_cost=1, memory_cost=8,
+     parallelism=1)`.
+   - Rewrite every caller, including helpers such as `second_client` in `tests/web/test_matches.py`:
+     `login(client, ADA, "Ada")` becomes `login(client, "Ada")`; the admin fixtures use `admin=True` instead of
+     setting `admin_emails_raw`; `tests/web/test_auth.py` passes its addresses as `email=`.
+7. Tests: delete `test_opponent_email_with_link` and `test_no_email_for_account_without_address`; turn
+   `test_dispute_emails_admins` into `test_dispute_sets_status_and_shows_reason`; drop the mailer from
+   `test_dispute_needs_a_reason`; `test_no_old_name_in_emails` checks only the sign-in email.
+
+### A3. The switch: name-and-password sign-in, join links, stored admins, email gone (sonnet + review)
+
+- **Touches:**
+  - Schema: `app/models.py` (`Player` 25–50, `LoginToken` 53–64 becomes `Token`, `Match` 67–95), new
+    `migrations/versions/0002_accounts.py`, `tests/test_migrations.py`.
+  - Sign-in: `app/services/auth.py` (rewritten), `app/web/auth.py` (rewritten), `app/web/deps.py` (`is_admin`
+    19–21, `get_current_user` 24–37, `require_admin` 71–75), `app/main.py` (18–19, 89–91), `app/config.py`
+    (33–41, 45, 57–65), `app/templates/auth/login.html`, `app/templates/auth/welcome.html`, new
+    `app/templates/auth/join_invalid.html`, `docs/design/README.md` (§ Sign-in pages l. 198, § Admin l. 110).
+    Deleted: `app/services/mail.py`, `app/templates/emails/login.txt`, `app/templates/auth/sent.html`,
+    `app/templates/auth/confirm.html`, `tests/services/test_mail.py`.
+  - Former email users: `app/services/matches.py` (316–318), `app/web/matches.py` (304), `app/services/players.py`
+    (43–68), `app/services/admin.py` (25–54 out, `merge_players` 57–95), `app/web/admin.py` (150–158 out),
+    `app/templates/admin/index.html` (93–116 out), `app/templates/players/settings.html` (38, 48–54),
+    `app/templates/privacy.html`, `app/services/seed.py` (88, 97), `app/cli.py` (51–54, 94–109), `.env.example`.
+  - Tests: `tests/conftest.py`, `tests/factories.py`, both `test_auth.py`, and the email asserts in the files
+    `git grep -l -i email tests` lists.
+- **Read:** `docs/spec.md` § Players and sign-in (l. 6–86), § Configuration (l. 268), § Command line (l. 288),
+  the Privacy row of § Pages (l. 220); Decisions 25–28, 30, 33 and 34.
+- **Check:** `uv run pytest -q tests/test_migrations.py tests/services/test_auth.py tests/web/test_auth.py
+  tests/web/test_admin.py tests/web/test_players.py`, then the full check.
+- **Done:** `git grep -n -i -E "e-?mail|smtp|mailer|login.?token" -- app .env.example` prints nothing. In the
+  tests, `poster_token`'s join link leads through `/join` and `/auth/welcome` to a signed-in player, who signs
+  out and back in with name and password; `is_admin` alone opens `/admin`. Upgrade and downgrade still work.
+- **Risks:**
+  - `" ADA  "` signs Ada in; an unknown name and a wrong password get the same 422; the 6th failure for a name
+    in 15 minutes is 429 even with the right password (`test_login_name_ignores_case_and_spaces`,
+    `test_login_failure_answer_is_the_same`, `test_failed_logins_limited_per_name`, `…_per_ip`).
+  - An invite works once and not after 15 minutes; `GET /join` uses nothing; a poster renewed between scan and
+    submit refuses (`test_invite_single_use`, `test_invite_expired`, `test_join_get_does_not_consume`,
+    `test_renewed_poster_refused`).
+  - A signed-in GET re-sends the cookie with `Max-Age=31536000` (`test_session_renewed_on_visit`).
+  - Merge and delete (`test_merge_moves_every_reference` extended, `test_merge_clears_self_invite`,
+    `test_merge_keeps_admin_rights`, `test_delete_removes_password_and_tokens`); the backfill
+    (`test_0002_backfills_admin_decided`: at `0001`, one admin-voided and one withdrawn match).
+- **Stop if:** batch mode can't drop `players.email` with its constraint, or the budget runs out before step 8.
+
+1. Models (all of `0002`, some used only from A4 and A5). `Player`: no `email`; `password_hash` String(255)
+   nullable; `is_admin` Boolean, `default=False`, `server_default=false()`; `invited_by_id` FK nullable.
+   `Token` (`tokens`): `kind` String(10) with `CheckConstraint("kind IN ('poster', 'invite', 'reset')",
+   name="ck_tokens_kind")`, `token_hash` String(64) unique, `plain` String(64) nullable (poster only),
+   `player_id` and `created_by_id` FKs nullable, `created_at`, `expires_at` nullable (poster: none), `used_at`.
+   `Match`: `admin_decided` (like `is_admin`) and `opponent_seen_at` DateTime nullable.
+2. `0002_accounts.py`: `batch_alter_table("players")` drops `email` (pass a `naming_convention` if the unnamed
+   unique constraint stays) and adds the columns; drop `login_tokens`, create `tokens`; add the match columns and
+   fill `admin_decided` with one `UPDATE` that mirrors `decided_by_admin` (`app/services/matches.py` 56–66).
+   Downgrade reverses it (`email` back, nullable and unique; an empty `login_tokens`).
+3. `app/services/auth.py` loses the email and link-token functions and gains `FAILS_PER_NAME, FAILS_PER_IP,
+   FAIL_WINDOW_S = 5, 20, 900`, `INVITE_TTL = timedelta(minutes=15)`, `JOIN_PENDING_S = 3600`, and:
+   - `name_key(name)` (`" ".join(name.split()).lower()`); `find_by_name(db, name)` (live players only);
+     `authenticate(db, name, password) -> Player | None`, which on success rehashes when `needs_rehash` and
+     stamps `last_login_at` in one `write(db)`.
+   - `poster_token(db, created_by=None) -> str` (the poster's `plain`, created if none), `renew_poster(db,
+     created_by=None) -> str` (deletes poster rows, makes one), `create_invite(db, inviter) -> str`,
+     `join_token(db, raw) -> Token | None` (a poster, or an unused, unexpired invite), `join_url(settings, raw)`.
+   - `register(db, token_id, name, password, color, face) -> Player`: one `write(db)`; the token must still be
+     there (an invite also unused, and is marked used); name rules as `players.update_profile`, including
+     "Former player"; `passwords.check_new`; `invited_by_id` from an invite. Raises `AuthError`.
+4. `app/web/auth.py`:
+   - `/auth/login` (`autocomplete` `username`, `current-password`): name, password, `next`. POST: `blocked` on
+     `name_limiter` (by `name_key`) or `ip_limiter` → 429; a failed `authenticate` `hit`s both and answers 422
+     "That name and password don't match."; else sign in.
+   - `GET /join?t=` (route name `join`, outside the `/auth` prefix): signed in → `/`; valid → `session["join"] =
+     {"tid": …, "at": …}`, 303 to `/auth/welcome`; otherwise 400 `auth/join_invalid.html`.
+   - `/auth/welcome` needs a `join` entry younger than `JOIN_PENDING_S`; adds `password` and `password2` (must
+     match) with `autocomplete="new-password"`, and the iPhone note (Decision 26); `register`, sign in, `/`.
+5. `deps.is_admin(player)` reads `is_admin` (and not deleted), for `require_admin`, `app/web/matches.py` 304 and
+   `services.matches._require_admin(player)`; `get_current_user` sets `session["pid"]` again (Finding 6). Config
+   loses the email, SMTP and admin settings; `session_days = 365`; `main.py` has `name_limiter`, `ip_limiter`.
+6. `anonymise` also clears `password_hash` and `is_admin`, and deletes the player's reset tokens and the unused
+   invites they made. `merge_players` also moves `Token.created_by_id` and `Player.invited_by_id` to `keep`
+   (`keep.invited_by_id` becomes `None` if it would be `keep`) and sets `keep.is_admin |= remove.is_admin`.
+7. Remove the admin sign-in link and `login-link` (A4 adds reset links and the new commands). Settings: "Signed
+   in as <name>", the delete text without email; privacy page per spec § Pages; design README without
+   `sent.html` and the link form. Seed: no email.
+8. Tests: `login(client, name, *, admin=False, password="correct horse", ...)` registers through
+   `poster_token` → `/join` → `/auth/welcome` when no live player has the name, else POSTs `/auth/login`;
+   `admin=True` sets `is_admin` in the database; `make_player(..., password=None, admin=False)`. Rewrite both
+   `test_auth.py`, keeping the Origin, `next`, `require_user`, htmx, faces, root-path and logout tests.
+
+### A4. Posters, invites, reset links and password change (sonnet + review)
+
+- **Touches:** `app/services/auth.py` (new reset and change-password functions), `app/services/admin.py`,
+  `app/web/admin.py`, `app/web/auth.py`, `app/web/players.py` (`settings_form` 56–59 and new routes),
+  `app/templates/admin/index.html`, new `app/templates/admin/poster.html`, new
+  `app/templates/players/invite.html`, new `app/templates/auth/reset.html`, `app/templates/players/settings.html`,
+  `app/static/css/app.css`, `app/cli.py`, `docs/design/README.md` (§ Admin l. 110, § Profile and settings
+  l. 135); tests `tests/web/test_admin.py`, `tests/web/test_players.py`, `tests/web/test_auth.py`,
+  `tests/services/test_auth.py`, `tests/test_cli.py`.
+- **Read:** `docs/spec.md` § Players and sign-in (l. 6–86), the Settings and Admin rows of § Pages (l. 215),
+  § Command line (l. 288); `docs/design/README.md` § Rules (l. 7) and § Patterns (l. 65); Decisions 26–30.
+- **Check:** `uv run pytest -q tests/web/test_admin.py tests/web/test_players.py tests/web/test_auth.py
+  tests/services/test_auth.py tests/test_cli.py`, then the full check. Look at `/admin`, `/admin/poster` (and
+  its print preview), `/me` and the invite page at 390 px and 1440 px (How to execute 4).
+- **Done:**
+  - `/admin/poster` shows one large QR code of the poster's join link and prints on one A4 page without header,
+    nav or tab bar; Renew (behind a confirm) makes the old link answer 400 at `/join`.
+  - "Invite a colleague" on `/me` shows a QR code and the link; a player who registers through it has
+    `invited_by_id` set to the inviter.
+  - A reset link from `/admin` or `reset-link Ada` sets a new password once and signs in.
+  - On an empty database, `poster-link` lets the first player register and `make-admin <name>` opens `/admin`.
+  - `/me` changes the password only with the right current one.
+  - The report asks the user to scan the poster and an invite with a phone (Not verified).
+- **Risks:**
+  - `GET /auth/reset` uses nothing; a link 7 days and 1 minute old is refused (`test_reset_get_does_not_consume`,
+    `test_reset_expired`).
+  - A second reset link for the same player kills the first (`test_reset_replaces_older`); a deleted player's
+    link is refused (`test_reset_deleted_player`).
+  - `GET /me/invite` makes nothing (405, `test_invite_needs_post`).
+  - A wrong current password: 422, and the old password still works (`test_change_password_wrong_current`).
+  - The new admin routes answer 404 to non-admins (`test_admin_routes_hidden` picks them up from `app.routes`).
+  - `make-admin` and `reset-link` with an unknown or deleted name exit 1 and change nothing
+    (`test_cli_unknown_name`); `poster-link --renew` stops the old link (`test_cli_poster_renew`).
+- **Stop if:** the QR code on screen doesn't scan at the size chosen, or printing seems to need a PDF library.
+
+1. `app/services/auth.py`: `RESET_TTL = timedelta(days=7)`; `create_reset(db, player, created_by=None,
+   ttl=RESET_TTL) -> str` (deletes the player's unused reset tokens first); `reset_token(db, raw) -> Token |
+   None` (unused, unexpired, live player); `reset_password(db, raw, password) -> Player` (one `write`: check
+   again, set the hash, mark used, stamp `last_login_at`; `AuthError` otherwise); `change_password(db, player,
+   current, new)`; `reset_url(settings, raw)` (`BASE_URL` + `/auth/reset?t=`).
+2. `/auth/reset`: GET shows the form (new password twice) or a 400 page; POST resets, signs in, redirects to `/`.
+3. `/me`: an "Invite a colleague" form, `POST /me/invite`, renders `players/invite.html`: `qr_svg(join_url,
+   "Join ITP Open")` about 280 px wide, the link with a copy button (`data-copy`), "Works once, until HH:MM"
+   (local), and a "New code" button. A "Change password" section: current, new, repeat; `POST /me/password`
+   redirects to `/me?saved=password`.
+4. `/admin`: a "Table poster" section with "Print poster" (`GET /admin/poster`) and "Renew" (`POST
+   /admin/poster/renew` in a `dialog.confirm`, then a flash: the old poster stopped working). A "Reset link"
+   section where the sign-in link was: a select of live players; `POST /admin/resets` shows the link once (copy
+   button, its QR code, valid until …). `admin.create_reset_link(db, settings, admin, player) -> ResetLink`.
+5. `admin/poster.html`: "Join the ITP Open ladder", the QR code about 14 cm wide, three short steps (scan; pick a
+   name, ball and password; record your matches) and the link in small mono type. `@media print` in `app.css`
+   hides `.site-header`, `.site-footer`, `.tabbar` and buttons.
+6. CLI (spec § Command line): `poster-link [--renew]` prints `join_url` of `poster_token` (or `renew_poster`);
+   `make-admin NAME` sets `is_admin`; `reset-link NAME [--days 7]` prints `reset_url`.
+
+### A5. Badges, admin rights on /admin, stored admin decisions (sonnet + review)
+
+- **Touches:** `app/services/matches.py` (`decided_by_admin` 56–66, `admin_set_status` 215, `admin_correct` 230,
+  new `mark_seen`), `app/services/queries.py` (new `Badges`, `badges`), `app/web/deps.py` (`get_current_user`),
+  `app/web/templating.py` (`_user_context` 82–87), `app/web/matches.py` (`detail`), `app/services/admin.py`
+  (new `set_admin`), `app/web/admin.py`, `app/templates/admin/index.html`, `app/templates/base.html` (Admin
+  link 44, `.header-actions` 46–57), `app/templates/players/settings.html`, `app/static/css/app.css`,
+  `docs/design/README.md` (§ Patterns l. 65); new `tests/web/test_badges.py`, `tests/services/test_matches.py`,
+  `tests/web/test_admin.py`.
+- **Read:** `docs/spec.md` § Matches (l. 88, badges l. 102), the Admins and Merge bullets of § Players and sign-in
+  (l. 64, 75); `docs/design/README.md` § Patterns (l. 65); Decisions 30–32.
+- **Check:** `uv run pytest -q tests/web/test_badges.py tests/services/test_matches.py tests/web/test_admin.py`,
+  then the full check. Look at the header with both badges at 390 px and 1440 px: `document.documentElement
+  .scrollWidth <= innerWidth` (DevTools MCP if available; otherwise screenshots, and say so).
+- **Done:**
+  - After Ada records a match against Bob, Bob's pages show a badge "1" that links to the match; opening it clears
+    the badge; 48 hours later, or after a withdrawal or an admin's decision, it is gone too.
+  - Admins see the count of disputed matches on the Admin link (top nav, `/me`) and, on phones, in the header;
+    other players never.
+  - `/admin` lists the admins with Revoke (not for yourself) and makes another live player an admin.
+  - `decided_by_admin` reads `admin_decided`; an admin merged into a party of a match they decided leaves the
+    decision final (`test_merge_keeps_admin_decision`).
+- **Risks:**
+  - The match page that clears the badge no longer shows it itself (`test_badge_cleared_on_open`).
+  - The reporter's or a stranger's visit marks nothing (`test_only_opponent_marks_seen`).
+  - Revoking your own rights and granting to a deleted player are refused with 422 (`test_cannot_revoke_self`,
+    `test_grant_deleted_refused`).
+  - A dispute and a withdrawal leave `admin_decided` false (`test_player_actions_not_admin_decided`).
+- **Stop if:** the header can't fit a badge at 390 px without dropping the avatar link.
+
+1. `decided_by_admin(match)` returns `match.admin_decided`; `admin_set_status` and `admin_correct` set it.
+2. `matches.mark_seen(db, match, player) -> bool`: sets `opponent_seen_at` once, only for the opponent.
+3. `queries.badges(db, player, admin, now) -> Badges(new_matches: list[int], disputes: int)`: `new_matches` are
+   the ids, oldest first, of matches with `opponent_id == player.id`, `status == "active"`, not
+   `admin_decided`, `created_at >= now - DISPUTE_WINDOW` and no `opponent_seen_at`; `disputes` counts disputed
+   matches for admins, else 0.
+4. `get_current_user` stores `request.state.badges` (`None` signed out); `_user_context` passes `badges`. The
+   match `detail` route calls `mark_seen` before rendering and, if it changed, computes the badges again.
+5. Header, before the avatar: with new matches, `a.badge-link` to the oldest (`aria-label` "N new match(es)
+   against you"), a small ball-orange count with an ink outline; for admins with disputes, a `.phone-only` one to
+   `/admin`. The Admin links (top nav, `/me`) get `<span class="count">N</span>` and a visually hidden "open
+   disputes".
+6. `admin.set_admin(db, actor, player, grant: bool)` refuses revoking yourself and deleted players
+   (`AdminError`). `/admin` gets an "Admins" section; `POST /admin/admins` takes `player_id` and `grant` (1/0).
+7. Design README § Patterns: the badge.
 
 ## W. Pages
 
@@ -881,18 +1186,22 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 - **Touches:** new `README.md`, new `CLAUDE.md`, `docs/spec.md`, `docs/design/README.md`.
 - **Read:** this plan's Goal and "Not verified".
 - **Check:** the full check, plus the walkthrough from the Goal's "Confirmed by", run by hand against
-  `DEBUG=1` with `LogMailer`.
+  `DEBUG=1`.
 - **Done:**
-  - The README covers what the app is (ITP Open, Decision 24), local development (`uv sync`, seed, run), configuration (linking the spec
-    table), deployment (pull the image, compose, the reverse proxy needs `BASE_URL`/`ROOT_PATH` and forwarded
-    headers, first admin via `docker exec … python -m app.cli login-link`), nightly backup by cron, and releasing
-    (`git tag v0.1.0 && git push --tags`).
+  - The README covers what the app is (ITP Open, Decision 24), local development (`uv sync`, seed, run; sign in
+    as a seeded player with `reset-link`), configuration (linking the spec table; no mail server needed),
+    deployment (pull the image, compose, the reverse proxy needs `BASE_URL`/`ROOT_PATH` and forwarded headers;
+    the first player opens the link from `docker compose exec spin python -m app.cli poster-link`, registers,
+    and is made admin with `… make-admin <name>`; then print the poster from `/admin`), forgotten passwords
+    (`/admin` or `reset-link <name>`), nightly backup by cron, and releasing (`git tag v0.1.0 && git push
+    --tags`).
   - `CLAUDE.md` holds the How-to-execute rules and the layer rules from the Brief, in under 40 lines.
   - Every "Not verified" item is resolved or listed in the README as a known gap.
 
 ## Breaking changes
 
-None; the repository has no released version.
+None; the repository has no released version. For development databases: `0002` (A3) drops every email and old
+sign-in link, and existing players have no password until `reset-link` (A4) gives them one; reseeding is simpler.
 
 ## Not verified
 
@@ -901,14 +1210,17 @@ None; the repository has no released version.
 - Alembic and Pillow on Python 3.14 haven't been installed yet. F1 installs Alembic; W6 runs Pillow.
 - `docker build` hasn't run, because the daemon was stopped. X1 runs it, or reports that it couldn't.
 - The GitHub workflows can only run once a GitHub remote exists. X1 lints them; the first tag push proves them.
-- Real SMTP delivery to university inboxes hasn't been tested. `SmtpMailer` is unit-tested against a fake
-  `smtplib.SMTP`, and the README lists it as a known gap until institute IT decides.
+- The QR codes haven't been scanned with a phone, and the iPhone home-screen app's separate cookies are taken
+  from the user, not tried. A4's report asks the user to scan the poster and an invite; Z1 lists what's left.
+- Dropping `players.email` with its unnamed unique constraint in SQLite batch mode hasn't been run (Finding 9);
+  A3 does it first and stops if it fails.
 - The cross-page view transitions and the `mask-image` halftone are verified only in Chrome; Safari and Firefox
   get a plain navigation and must still look right.
 
 ## Questions for you
 
-1. Who should be in `ADMIN_EMAILS` at launch? It only matters for deployment, not for the tickets.
+1. Who should be the first admin at launch (`make-admin <name>`, Decision 30)? It only matters for deployment,
+   not for the tickets.
 2. The GitHub repository name and owner, for the OCI source label and the GHCR image name. Until then X1 uses
    `ghcr.io/${{ github.repository }}`, which needs no decision.
 3. Rename beyond the user-facing name (R1)? The Python package `spin-physics` (`pyproject.toml`, `uv.lock`), the
@@ -917,3 +1229,10 @@ None; the repository has no released version.
 4. The ITP logo is the institute's official logo, used unaltered in the header (`app/static/img/itp-logo.svg`).
    Whether the institute's rules allow it in this app (and whether someone must approve) isn't settled; R1 ships
    it, and the logo can be swapped out before launch if the answer is no.
+5. Should changing or resetting a password sign the player out on their other devices? The plan says no: the
+   cookie holds only the player id (Decision 11), so a stolen phone stays signed in until the cookie expires
+   (a year, renewed on use) or the account is deleted. Signing others out needs a stored session version, one
+   more column in `0002`; say so before A3 runs if you want it.
+6. The poster's link works for anyone who has seen or photographed the poster, from anywhere, until an admin
+   renews it (Decisions 26, 27). If outsiders registering becomes a problem, renewing is the only remedy in this
+   plan; is that enough, or should the poster link also expire (say, each semester)?

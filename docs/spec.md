@@ -5,29 +5,55 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
 
 ## Players and sign-in
 
-- Sign-in is by emailed magic link only; there are no passwords.
-- Registration is open to email addresses whose domain is in `ALLOWED_EMAIL_DOMAINS` (default `uni-heidelberg.de`)
-  or a subdomain of one (`thphys.uni-heidelberg.de`). An empty setting allows any address. Emails are stored
-  lower-cased and trimmed.
-- Requesting a link always answers "check your inbox", whether or not an account exists. A domain that isn't
-  allowed is rejected openly.
-- Rate limits: 3 link requests per email and 10 per client IP per 15 minutes, in memory.
-- A link token is 32 random bytes (URL-safe); only its SHA-256 is stored. It expires after 30 minutes and can be
-  used once. `GET /auth/confirm?token=…` shows a page with a "Sign in" button; only the `POST` consumes the token,
-  so mail scanners that follow links don't use it up.
-- An admin, or the CLI (`python -m app.cli login-link <email>`), can create a sign-in link valid for 7 days. This is
-  the way in while no mail server is configured, and how the first admin signs in.
-- The session is a signed cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https) that holds the
-  player id and lasts `SESSION_DAYS` (90).
-- On first sign-in with a new email, onboarding asks for a display name (2–24 characters, unique ignoring case),
-  a ball colour and a face. Only then is the player created.
-- A player can edit name, colour and face, and delete their account. Deleting anonymises it: the email is removed,
-  the name becomes "Former player", and the matches stay, so nobody else's rating changes.
-- Settings (`/me`, sign-in needed) change name (same rules as onboarding, unique ignoring case; "Former player"
-  is not allowed), colour and face, and offer sign-out and account deletion. Deleting also removes unused sign-in
-  links for the email, signs the browser out and sets `name_key` to the placeholder `former-{id}` (the shown name
-  stays "Former player"), so any number of accounts can be deleted. The old profile URL keeps working: it shows
-  "Former player" (cream, sleepy avatar), their rating history and matches, and never an email.
+- There is no email anywhere. Players register by scanning a QR code and sign in with their player name and a
+  password.
+- **Registration** works only through a join link, `/join?t=…`, which the QR codes hold. QR codes are inline SVG
+  made by `segno`. There are two kinds:
+  - **Table poster:** an admin prints it from `/admin` (`GET /admin/poster`, a printable page with one large QR
+    code). Its link works for any number of registrations until an admin renews it (`POST /admin/poster/renew`,
+    behind a confirm dialog); renewing makes the old poster stop working at once. The poster's token is the only
+    one stored readably, since it hangs on a wall anyway, so the page can be printed again at any time.
+    `python -m app.cli poster-link [--renew]` prints the same link.
+  - **Invite:** any signed-in player presses "Invite a colleague" on `/me` (`POST /me/invite`), which shows a new
+    QR code with its link. It works for one registration, and only if it is scanned within 15 minutes. The new
+    player's `invited_by` is the inviter.
+- Tokens are 32 random bytes, URL-safe; apart from the poster's, only their SHA-256 is stored. `GET /join?t=…`
+  with a valid token keeps it in the session (one hour) and redirects (303) to onboarding, `/auth/welcome`; it
+  uses nothing up. An unknown, used, expired or renewed token answers 400 with a page that says to scan the poster
+  or ask a player for a new invite. A visitor who is already signed in is sent to `/`.
+- Onboarding asks for a display name (2–24 characters, unique ignoring case, not "Former player"), a ball colour,
+  a face and a password (typed twice). Only then is the player created, and an invite is used up in the same
+  transaction, so a second registration with it fails. The 15 minutes are checked when the code is scanned, not
+  again when the form is sent. Onboarding says once that an app added to the iPhone home screen keeps its own
+  cookies, so you sign in there once more with your name and password.
+- **Sign-in** (`/auth/login`) is by player name and password. The name is compared like `name_key`: spaces trimmed
+  and collapsed, case ignored. Renaming yourself changes the name you sign in with. An unknown name and a wrong
+  password get the same answer (422). Failed attempts are limited in memory: 5 per name and 20 per client IP per
+  15 minutes; over a limit the form answers 429 without checking the password. Successful sign-ins don't count.
+  A player without a password can only get in through a reset link.
+- **Passwords:** 8 to 256 characters, no other rules, kept exactly as typed. Only an Argon2id hash is stored
+  (`argon2-cffi` defaults); it is rehashed at sign-in when those defaults change.
+- **Session:** a signed cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https) that holds the
+  player id and lasts `SESSION_DAYS` (365). Every page a signed-in player opens renews it. Changing or resetting a
+  password doesn't sign out other devices.
+- **Forgotten password:** an admin creates a reset link for a player on `/admin` (`POST /admin/resets`), or
+  `python -m app.cli reset-link <name> [--days 7]` prints one. It is valid 7 days and works once; only its SHA-256
+  is stored, and creating one deletes that player's older unused reset links. The admin page shows it once, with
+  a copy button and as a QR code. `GET /auth/reset?t=…` shows a form for the new password (typed twice) and
+  doesn't use the link up; the `POST` sets the password, uses the link and signs in. An unknown, used or expired
+  link, or one for a deleted player, answers 400.
+- After onboarding or a password reset the player is signed in and lands on `/`. `?next=` is carried only by the
+  sign-in form, and only accepts a path on this site (one leading `/`, no `//`, no backslash); anything else
+  means `/`.
+- A player can edit name, colour and face, change the password, invite a colleague and delete their account.
+  Settings (`/me`, sign-in needed): name (same rules as onboarding), colour and face; "Change password"
+  (`POST /me/password`: the current password and the new one twice); "Invite a colleague"; sign-out; account
+  deletion.
+- Deleting anonymises the account: `deleted_at` is set, the name becomes "Former player" and `name_key` the
+  placeholder `former-{id}` (so any number of accounts can be deleted), and the password hash, the admin flag, the
+  player's reset links and the unused invites they made are removed. The browser is signed out. The matches stay,
+  so nobody else's rating changes. The old profile URL keeps working: it shows "Former player" (cream, sleepy
+  avatar), their rating history and matches.
 - Profile (`/players/{id}`, public): avatar, tier, rank (or "Visiting researcher"), rating, points to the next
   tier, rating chart (rating after each counted match, led by the start rating, over tier bands), W–L, current
   and best streak, win rate, **nemesis** and **favourite opponent**, head-to-head table (counted matches only,
@@ -35,37 +61,29 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   the 8 latest matches of any status. Nemesis is the opponent with the lowest win rate among those played at
   least 3 times and lost to more often than beaten; favourite is the highest win rate among those played at
   least 3 times and beaten more often than lost to; either is absent if nobody qualifies.
-- Admins are the players whose email is in `ADMIN_EMAILS` (comma-separated). Nothing about admin status is stored.
-- Details of the flow: `POST /auth/login` redirects to `/auth/sent` (a link request that is over a rate limit
-  answers 429 on the form). `GET /auth/confirm` on an unknown, used or expired token answers 400 with a "get a new
-  link" page. A confirmed new email is kept in the session (one hour) until `POST /auth/welcome` creates the
-  player. `?next=` is carried through the link, confirm and onboarding and only accepts a path on this site
-  (one leading `/`, no `//`, no backslash); anything else means `/`.
+- **Admins** are the players whose stored `is_admin` flag is set. The first admin is made with
+  `python -m app.cli make-admin <name>`. On `/admin`, admins make other players admins and revoke admin rights
+  (`POST /admin/admins`), but nobody can revoke their own, so there is always at least one admin.
 - Admin page (`/admin`; 404 for everyone else, on every route including POSTs): the disputed matches with their
-  reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the sign-in link form
-  and the merge form. Void, reinstate and merge sit behind confirm dialogs. `GET/POST /admin/matches/{id}/edit`
-  corrects format, scores and date (quick entry or per game; the date is only changed when the field differs);
-  invalid input answers 422 and changes nothing. Every action rebuilds the ratings. Admins see an "Admin" link
-  in the top nav and on the settings page; nobody else does. The merge button checks the two selects first, so
-  an empty choice shows the browser's message instead of opening the confirm dialog.
-- Admin sign-in link (`POST /admin/links`): valid 7 days, one use, any valid email address. A domain that is not
-  allowed still works but the page shows a warning. The link is shown once, on that response (with a copy
-  button), and is not stored in readable form.
+  reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the table poster (print,
+  renew), the reset link form, the admins, and the merge form. Void, reinstate, renew and merge sit behind confirm
+  dialogs. `GET/POST /admin/matches/{id}/edit` corrects format, scores and date (quick entry or per game; the
+  date is only changed when the field differs); invalid input answers 422 and changes nothing. Every match action
+  rebuilds the ratings. Admins see an "Admin" link in the top nav and on the settings page; nobody else does. The
+  merge button checks the two selects first, so an empty choice shows the browser's message instead of opening
+  the confirm dialog.
 - Merge (`POST /admin/merge`, `keep` and `remove`): every match of `remove` (as reporter, opponent or status
-  changer) and every sign-in link it created moves to `keep`; `remove` is anonymised like a deleted account and
-  the ledger is rebuilt. Refused when it is the same player, when either is deleted, or when the two have played
-  each other (their matches would become matches against oneself).
-  Known v1 limitation: whether a status change was an admin's decision is inferred from who made it (nothing is
-  stored). If an admin account is merged into a player who was a party to a match that admin decided, that
-  decision can afterwards read as the player's own dispute or withdrawal (for example, letting the reporter
-  withdraw within 48 hours). Fixing it needs a stored admin flag, that is, a migration.
+  changer), every token it created (posters, invites, reset links) and every player it invited moves to `keep`
+  (`keep` never ends up as its own inviter); `keep` becomes an admin if `remove` was one; `remove` is anonymised
+  like a deleted account and the ledger is rebuilt. Refused when it is the same player, when either is deleted,
+  or when the two have played each other (their matches would become matches against oneself). Whether an admin
+  decided a match is stored on the match (`admin_decided`), so a merge can't turn an admin's decision into a
+  player's own dispute or withdrawal.
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
   origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
   403. Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
   request there instead gets 401 with `HX-Redirect` to that URL, whose `next` is the page the browser shows
   (`HX-Current-URL`). Admin pages answer 404 to everyone else.
-- The link email is sent after the response, through the SMTP server (`SMTP_HOST`) or, without one, written to the
-  log at WARNING (logger `app.mail`) with the whole message.
 
 ## Matches
 
@@ -76,29 +94,32 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
 - A valid match: the winner has exactly `(format + 1) / 2` games, and no game is played after the match was decided.
 - `played_at` defaults to now. It can be set up to 7 days back and never in the future. It is stored in UTC and
   shown in `TIMEZONE` (Europe/Berlin).
-- A match counts as soon as it is saved. The opponent is emailed and can dispute it for 48 hours after it was saved.
-  The reporter can withdraw it in the same 48 hours.
+- A match counts as soon as it is saved. The opponent sees a badge for it (below) and can dispute it for 48 hours
+  after it was saved. The reporter can withdraw it in the same 48 hours.
 - Status: `active` (counts), `disputed` (doesn't count until an admin decides), `void` (withdrawn or rejected; kept
   for the record, never counts). Admins can set a disputed match back to active, void any match, or correct its
   scores and date.
-- A dispute emails every admin.
+- Nothing is emailed. Signed-in players see a badge in the header for the matches recorded against them that they
+  can still dispute (`active`, not decided by an admin, saved less than 48 hours ago) and haven't opened yet. It
+  shows how many there are and links to the oldest one, whose page has the dispute button. Opening a match page
+  as its opponent marks that match seen (`opponent_seen_at`); nobody else's visit does. Admins see the number of
+  disputed matches as a badge on the Admin link (top nav and settings page) and, on phones, where the top nav is
+  hidden, as a header badge that links to `/admin`. Badges are counted on each page load; nothing polls.
 - Who may do what: the opponent can dispute an `active` match; the reporter can withdraw an `active` or `disputed`
   one (it becomes `void`); both only in the 48 hours, and nobody else can do either. The dispute reason is 1–500
   characters. Admins set a `disputed` match back to `active`, void any match that isn't void yet, or correct the
   format, scores and date of any match; a correction has no 7-day limit but can't move a match into the future.
-  A void match stays void. An admin's decision is final: once an admin has set a match's status or corrected it,
-  neither player can dispute or withdraw it.
+  A void match stays void. An admin's decision is final: once an admin has set a match's status or corrected it
+  (stored as `admin_decided` on the match), neither player can dispute or withdraw it.
 - Record form details: `GET /matches/new` (sign-in needed; `?opponent=<id>` preselects). Opponent chips show recent
   opponents first, then the best rated players; `GET /matches/opponents?q=` searches by name. Deleted accounts and
   yourself are never offered. Game rows beyond the format are hidden, and quick entry (games won only) is a toggle.
   `POST /matches/preview` (htmx) answers with both rating callouts and "Match decided: you win 3-1", a hint while
-  the entry is incomplete, or the validation message. `POST /matches` saves, emails the opponent (score, new rating,
-  link to the match, dispute deadline) and redirects with 303 to `/matches/{id}?new=1`; on an error the form is
-  shown again with the values and the message (422). Without JavaScript the form still posts as a plain form.
+  the entry is incomplete, or the validation message. `POST /matches` saves and redirects with 303 to
+  `/matches/{id}?new=1`; on an error the form is shown again with the values and the message (422). Without JavaScript the form still posts as a plain form.
 - Match page: public. `?new=1` plays the ball burst once (not under reduced motion). Withdraw and dispute (a reason
   is required) sit behind confirm dialogs and are shown only to the person who may use them, only inside the
-  window. A dispute emails every address in `ADMIN_EMAILS`. The dispute reason is shown to the two players and to
-  admins only. `/matches` lists all matches of every status, newest first by `played_at`, 30 per page (`?page=`).
+  window. The dispute reason is shown to the two players and to admins only. `/matches` lists all matches of every status, newest first by `played_at`, 30 per page (`?page=`).
 - The record form's live preview uses the players' current ratings and counters. A back-dated match can end up
   with different numbers after the replay.
 
@@ -191,14 +212,14 @@ settings need a sign-in; admin pages need an admin.
 | Match | `/matches/{id}` | result, games, rating changes (with a ball burst right after saving), withdraw or dispute while allowed |
 | Matches | `/matches` | all matches, newest first, paginated by 30 |
 | Profile | `/players/{id}` | avatar, tier, rating chart, W–L, streaks, nemesis and favourite opponent, head-to-head table, award shelf, recent matches |
-| Settings | `/me` | name, colour, face, delete account |
+| Settings | `/me` | name, colour, face, change password, invite a colleague (QR code), sign out, delete account |
 | Stats | `/stats` | matches per week (16 weeks), activity heatmap by weekday and hour, biggest upsets, longest games, top rivalries |
 | Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
 | Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
 | About | `/about` | how the Elo maths works, tiers, awards |
-| Privacy | `/privacy` | what is stored (email, name, avatar, matches, sign-in times) and why; the cookie; the responsible person from `PRIVACY_CONTACT` |
-| Sign in | `/auth/login`, `/auth/confirm`, `/auth/welcome` | email form, check-your-inbox, confirm button, onboarding |
-| Admin | `/admin` | disputed matches, all matches with void/correct, sign-in link generator, merge two players |
+| Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links) and why; no email; the cookie; the responsible person from `PRIVACY_CONTACT` |
+| Sign in | `/auth/login`, `/join`, `/auth/welcome`, `/auth/reset` | name and password form; join link from a QR code; onboarding; new password from a reset link |
+| Admin | `/admin`, `/admin/poster` | disputed matches, all matches with void/correct, table poster (print, renew), reset links, admins, merge two players; the printable poster |
 
 Errors: 403 ("Foul serve") and 404 ("Ball out of bounds", a ball rolling off the table edge) are styled pages for
 browsers; so is 500 ("Net cord"), which never shows a traceback unless `DEBUG` is on. htmx requests, `/static`
@@ -250,25 +271,19 @@ Environment variables, read by `app/config.py`:
 
 | Name | Default | Meaning |
 |---|---|---|
-| `BASE_URL` | `http://localhost:8000` | full public URL including any sub-path, e.g. `https://example.de/pingpong`; used in emailed links and for the Origin check |
+| `BASE_URL` | `http://localhost:8000` | full public URL including any sub-path, e.g. `https://example.de/pingpong`; used for the links in QR codes and reset links and for the Origin check |
 | `ROOT_PATH` | empty | the sub-path the proxy strips, e.g. `/pingpong`; the container's entrypoint passes it to uvicorn through `--root-path`, and links are built from the request's `root_path` (the app itself doesn't read it) |
 | `SECRET_KEY` | none; required unless `DEBUG` | signs session cookies |
 | `DATABASE_URL` | `sqlite:///./data/spin.db` | `sqlite:////data/spin.db` in the container |
 | `DEBUG` | `false` | dev mode: a fixed secret key, the style-guide page |
-| `ALLOWED_EMAIL_DOMAINS` | `uni-heidelberg.de` | comma-separated; empty allows all |
-| `ADMIN_EMAILS` | empty | comma-separated |
-| `SMTP_HOST` | empty | empty: emails are written to the log instead of sent |
-| `SMTP_PORT` | `587` | |
-| `SMTP_SECURITY` | `starttls` | `starttls`, `ssl` or `none` |
-| `SMTP_USER`, `SMTP_PASSWORD` | empty | |
-| `MAIL_FROM` | `ITP Open <noreply@localhost>` | |
 | `TIMEZONE` | `Europe/Berlin` | |
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
-| `SESSION_DAYS` | `90` | |
+| `SESSION_DAYS` | `365` | how long a sign-in lasts; every visit renews it |
 | `PRIVACY_CONTACT` | `the institute's table-tennis organisers` | shown on the privacy page |
 
 The container also reads `FORWARDED_ALLOW_IPS` (default `*`; the proxies uvicorn trusts for `X-Forwarded-*`) in its
-entrypoint, not in `app/config.py`. `.env.example` lists every setting with comments.
+entrypoint, not in `app/config.py`. `.env.example` lists every setting with comments. Settings that no longer
+exist (`ADMIN_EMAILS`, `ALLOWED_EMAIL_DOMAINS`, `SMTP_*`, `MAIL_FROM`) are ignored if they are still set.
 
 ## Command line
 
@@ -277,10 +292,14 @@ entrypoint, not in `app/config.py`. `.env.example` lists every setting with comm
 - `seed [--reset] [--players 14] [--matches 300] [--seed 7] [--force]`: fills the database with demo players and
   matches over the last 120 days (30 % quick entries, 2 disputed, 1 void). It needs `DEBUG` or `--force`.
   `--reset` drops and recreates all tables; without it, seeding a database that already has players is refused.
-  The same options give the same players and scores; dates are counted back from today.
+  The same options give the same players and scores; dates are counted back from today. Seeded players have no
+  password and nobody is an admin; sign in as one with `reset-link`.
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
-- `login-link <email> [--days 7]`: prints a sign-in link for the address, skipping the domain check. The tables must
-  already exist.
+- `poster-link [--renew]`: prints the table poster's join link, creating the poster if there is none; `--renew`
+  replaces it, so the old poster stops working. This is how the first player registers.
+- `make-admin <name>`: makes the player with that name (compared like at sign-in) an admin.
+- `reset-link <name> [--days 7]`: prints a password reset link for the player.
+- All three need the tables to exist; `make-admin` and `reset-link` exit with 1 for an unknown or deleted name.
 - `backup DEST`: copies the SQLite database to `DEST` with SQLite's online backup API, so it is a valid database
   even while the app is writing, and prints the size. It refuses an existing `DEST` and non-SQLite URLs, and creates
   missing parent folders.
@@ -293,7 +312,7 @@ image installs only the locked dependencies and runs the app from `/app` (the wo
 path). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data` volume, port 8000 and a
 `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
 writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
-`--root-path`; given a command instead (`docker compose run --rm spin python -m app.cli login-link …`), it runs that
+`--root-path`; given a command instead (`docker compose run --rm spin python -m app.cli make-admin …`), it runs that
 after migrating. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
 user's proxy; backups run with `docker compose exec spin python -m app.cli backup /data/backups/x.db`.
 
