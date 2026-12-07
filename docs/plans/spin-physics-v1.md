@@ -496,6 +496,9 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - `create_token(db, email, ttl, created_by=None) -> str` stores only the SHA-256.
    - `consume_token(db, raw) -> str | None`, `login_url(settings, raw)`, and
      `onboard(db, email, name, color, face) -> Player` (validates the name and checks uniqueness via `name_key`).
+   - Every write here (`create_token`, `consume_token`, `onboard`) runs in `with app.db.write(db):`, which holds
+     `WRITE_LOCK`, commits a read the router already began and opens the transaction; no hand-rolled
+     `with WRITE_LOCK, db.begin():`.
 3. `deps.py`:
    - `get_current_user`, also stored on `request.state.user`.
    - `require_user` raises a 303 to `auth/login?next=…`; `require_admin` gives 404; `is_admin(player, settings)`.
@@ -612,6 +615,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
   - Nemesis needs at least 3 matches together (`test_nemesis_min_matches`).
   - Renaming to an existing name in another case is refused (`test_rename_conflict`).
   - The rating chart with one point, or none, renders without dividing by zero (`test_chart_degenerate`).
+  - `name_key` is unique, so a deleted account gets the placeholder `former-{id}` while the shown name is
+    "Former player", so deleting two accounts works (`test_delete_two_accounts`).
 
 1. Queries:
    - `profile(db, settings, player)`: tier, rank, W–L, current and best streak, and rating history from
@@ -677,6 +682,12 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 1. `services/admin.py`: `merge_players(db, settings, keep, remove)` moves matches, sets `remove` to deleted
    (anonymised), and rebuilds. Status and corrections call D5's `admin_*` functions.
+   - Before `remove` is anonymised (or ever deleted), reassign every foreign key that points at it to `keep`:
+     `matches.reporter_id`, `matches.opponent_id`, `matches.status_changed_by_id`, `login_tokens.created_by_id`,
+     `rating_changes.player_id` and `player_awards.player_id` (the last two are rewritten by the rebuild anyway),
+     plus any column added later; check `grep ForeignKey app/models.py`. `status_changed_by_id` matters for
+     `matches.decided_by_admin`: a dispute left pointing at `remove` would read as an admin decision
+     (`test_merge_moves_every_reference`).
 2. The pages are plain: a disputed-matches list at the top with the reasons, all matches paginated with
    Void/Edit, a link generator form, and a merge form with two selects behind a `<dialog>` confirm.
 
