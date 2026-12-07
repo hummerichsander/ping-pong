@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{#- A match: result, games, rating changes and, while allowed, withdraw and dispute behind <dialog> confirms.
+    The ball burst only plays right after saving (?new=1). -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/ui.html" import callout, delta %}
+{% set active = 'matches' %}
+{% set winner = detail.winner %}
+{% set loser = detail.loser %}
+
+{% block title %}{{ winner.display_name }} beat {{ loser.display_name }} · Spin Physics{% endblock %}
+
+{% block content %}
+{% if new and match.status == 'active' %}<canvas class="burst" data-burst aria-hidden="true"></canvas>{% endif %}
+<a class="back-link" href="{{ url_for('matches') }}">← All matches</a>
+<h1 class="page-h md-h">{{ winner.display_name }} beat {{ loser.display_name }}</h1>
+
+{% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+{% if match.status == 'disputed' %}
+<p class="flash flash-error" role="status">Disputed: this match doesn't count until an admin decides.{% if show_reason and match.dispute_reason %} Reason: {{ match.dispute_reason }}{% endif %}</p>
+{% elif match.status == 'void' %}
+<p class="flash flash-info" role="status">Void: this match was withdrawn or rejected and doesn't count.</p>
+{% endif %}
+
+<div class="ds md-ds"><div class="card md-result">
+  <div class="md-side is-winner">
+    <a href="{{ nav_url('profile', player_id=winner.id) }}">{{ player_avatar(winner, 64) }}<b>{{ winner.display_name }}</b></a>
+  </div>
+  <div class="md-score mono" aria-label="{{ detail.match.games_for(winner.id)[0] }} to {{ detail.match.games_for(winner.id)[1] }}">{{ detail.match.games_for(winner.id)[0] }}–{{ detail.match.games_for(winner.id)[1] }}</div>
+  <div class="md-side">
+    <a href="{{ nav_url('profile', player_id=loser.id) }}">{{ player_avatar(loser, 64) }}<b>{{ loser.display_name }}</b></a>
+  </div>
+</div></div>
+<p class="md-meta">Best of {{ match.best_of }} · played {{ match.played_at | local_dt }} · recorded {{ match.created_at | ago }}</p>
+
+<section aria-labelledby="games-h">
+  <h2 class="section-h" id="games-h">Games</h2>
+  {% if match.detailed %}
+  <ol class="game-list panel">
+    {% for g in match.games %}
+    {% set w_pts = g.reporter_points if winner.id == match.reporter_id else g.opponent_points %}
+    {% set l_pts = g.opponent_points if winner.id == match.reporter_id else g.reporter_points %}
+    <li><span class="mono g-n">G{{ g.number }}</span><span class="mono g-pts"><b class="{{ 'win' if w_pts > l_pts else 'loss' }}">{{ w_pts }}</b>–<b class="{{ 'win' if l_pts > w_pts else 'loss' }}">{{ l_pts }}</b></span></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">Entered as games won only, so there are no game scores.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="changes-h">
+  <h2 class="section-h" id="changes-h">Rating change</h2>
+  {% if match.status == 'active' and sides[0].change %}
+  <div class="rec-cards">
+    {% for side in sides %}
+    <div class="ds rec-ds"><div class="rec-card rating-card">
+      <div class="rc-who-name">{{ side.player.display_name }}</div>
+      <div class="rc-nums mono">{{ callout(side.change.rating_before, side.change.rating_after) }}</div>
+      <div>{{ delta(side.change.rating_after - side.change.rating_before) }}</div>
+      <div class="tier-note is-{{ side.note[0] }}">{{ side.note[1] }}</div>
+    </div></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">Ratings don't change while a match doesn't count.</p>
+  {% endif %}
+</section>
+
+{% if can_withdraw or can_dispute %}
+<section class="md-actions" aria-labelledby="act-h">
+  <h2 class="section-h" id="act-h">Something wrong?</h2>
+  <p class="muted">This can be changed until {{ deadline | local_dt }}.</p>
+  {% if can_withdraw %}
+  <button type="button" class="btn" data-confirm="withdraw-dialog">Withdraw match</button>
+  <dialog id="withdraw-dialog" class="confirm" aria-labelledby="withdraw-title">
+    <form method="post" action="{{ url_for('match_withdraw', match_id=match.id) }}">
+      <h2 id="withdraw-title" class="section-h">Withdraw this match?</h2>
+      <p>It stops counting and the ratings go back. You can't undo this.</p>
+      <div class="row-wrap">
+        <button class="btn btn-primary" type="submit">Withdraw</button>
+        <button class="btn" type="submit" formmethod="dialog" formnovalidate>Keep it</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>
+    <form method="post" action="{{ url_for('match_withdraw', match_id=match.id) }}"><button class="btn" type="submit">Withdraw match</button></form>
+  </noscript>
+  {% endif %}
+  {% if can_dispute %}
+  <button type="button" class="btn" data-confirm="dispute-dialog">Dispute match</button>
+  <dialog id="dispute-dialog" class="confirm" aria-labelledby="dispute-title">
+    <form method="post" action="{{ url_for('match_dispute', match_id=match.id) }}">
+      <h2 id="dispute-title" class="section-h">Dispute this match?</h2>
+      <p>It stops counting until an admin decides. The admins get your reason by email.</p>
+      <div class="field">
+        <label for="reason">Why is it wrong?</label>
+        <textarea id="reason" name="reason" maxlength="{{ dispute_max }}" required>{{ reason | default('') }}</textarea>
+      </div>
+      <div class="row-wrap">
+        <button class="btn btn-primary" type="submit">Dispute</button>
+        <button class="btn" type="submit" formmethod="dialog" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>
+    <form method="post" action="{{ url_for('match_dispute', match_id=match.id) }}">
+      <div class="field"><label for="reason-plain">Why is it wrong?</label><textarea id="reason-plain" name="reason" maxlength="{{ dispute_max }}" required></textarea></div>
+      <button class="btn" type="submit">Dispute match</button>
+    </form>
+  </noscript>
+  {% endif %}
+</section>
+{% elif may_sign_in_to_act %}
+<p class="md-meta">Played in this match? <a href="{{ url_for('login') }}?next={{ next_path | urlencode }}">Sign in</a> to dispute or withdraw it.</p>
+{% endif %}
+{% endblock %}

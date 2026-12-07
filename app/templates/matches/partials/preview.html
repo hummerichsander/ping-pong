@@ -1,0 +1,24 @@
+{#- The live preview, swapped into #preview: what the match would do to both ratings, or why it can't yet. -#}
+{% from "macros/ui.html" import callout, delta %}
+{% macro card(who, side, note) -%}
+<div class="ds rec-ds"><div class="rec-card rating-card">
+  <div class="rc-who-name">{{ who }}</div>
+  <div class="rc-nums mono">{{ callout(side.before, side.after) }}</div>
+  <div>{{ delta(side.delta) }}</div>
+  <div class="tier-note is-{{ note[0] }}">{{ note[1] }}</div>
+</div></div>
+{%- endmacro %}
+{% if p.result %}
+<p class="decided is-ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17694a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>Match decided: {% if p.you_win %}you win{% else %}{{ p.opponent.display_name }} wins{% endif %} {{ p.own_games if p.you_win else p.opp_games }}–{{ p.opp_games if p.you_win else p.own_games }}</p>
+<section aria-labelledby="rc-h">
+  <h2 class="lbl" id="rc-h">4 · Rating change</h2>
+  <div class="rec-cards">
+    {{ card('You', p.result.reporter, p.reporter_note) }}
+    {{ card(p.opponent.display_name, p.result.opponent, p.opponent_note) }}
+  </div>
+</section>
+{% elif p.error %}
+<p class="decided is-error" role="alert">{{ p.error }}</p>
+{% elif p.hint %}
+<p class="decided is-hint">{{ p.hint }}</p>
+{% endif %}

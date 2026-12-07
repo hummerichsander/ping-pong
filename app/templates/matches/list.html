@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{#- Every match, newest first, 30 to a page. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% set active = 'matches' %}
+
+{% block title %}Matches · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Matches</h1>
+<p class="page-lede desk-only">Every match that was recorded, newest first, including disputed and withdrawn ones.</p>
+{% if board.rows %}
+<div class="ds"><ul class="panel match-list">
+  {% for m in board.rows %}
+  <li class="match-row">
+    <a class="m-phone" href="{{ url_for('match_detail', match_id=m.match.id) }}">
+      <span class="m-avatars">{{ player_avatar(m.winner, 34) }}<span>{{ player_avatar(m.loser, 28) }}</span></span>
+      <span class="m-text"><span><b>{{ m.winner.display_name }}</b> <span class="muted-2">beat</span> {{ m.loser.display_name }}{% if m.match.status != 'active' %} <span class="tag tag-accent">{{ m.match.status }}</span>{% endif %}</span>
+        {% if m.games_text %}<span class="m-games mono">{{ m.games_text }}</span>{% endif %}</span>
+      <span class="m-end"><b class="m-score mono">{{ m.games_won }}–{{ m.games_lost }}</b><span class="m-ago">{{ m.match.played_at | ago }}</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul></div>
+{% if board.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if board.page > 1 %}<a class="btn" href="{{ url_for('matches') }}?page={{ board.page - 1 }}" rel="prev">Newer</a>{% else %}<span></span>{% endif %}
+  <span class="muted">Page {{ board.page }} of {{ board.pages }}</span>
+  {% if board.page < board.pages %}<a class="btn" href="{{ url_for('matches') }}?page={{ board.page + 1 }}" rel="next">Older</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="empty">No matches yet. <a href="{{ url_for('record') }}">Record the first one.</a></p>
+{% endif %}
+{% endblock %}

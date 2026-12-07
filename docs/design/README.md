@@ -89,6 +89,21 @@ Screens without a mockup (profile, stats, awards, archive, sign-in, settings, ad
 cards, `.ds` shadows, section headings and avatars. A new screen should look like it belongs between Home and
 Leaderboard.
 
+## Record match, match page and list
+
+`matches/new.html` follows `MobileRecord` (numbered `.lbl` sections: opponent chips, format `.seg`, games card with
+steppers, rating cards, date, save). Differences: the "Match decided" line sits under the games card, as part of the
+swapped preview; the date is a labelled `datetime-local` field instead of "Played today, 17:42 / Change". Format and
+quick-entry choices are radios and a checkbox, and CSS `:has()` hides the extra game rows and swaps the quick row in,
+so they work without JS. The `+`/`-` buttons are `hidden` until `app.js` shows them (`button[data-step]`, which fires
+`change` so htmx refreshes the preview). Opponent chips are radios inside `label.opp`; htmx swaps `#opponents` for
+the search. No mockup exists for `matches/detail.html` and `matches/list.html`: the detail page is a `.ds` result card
+(avatars, big score), a `.panel` game list, the same `.rec-cards` rating callouts (with count-up) and a withdraw/dispute
+block whose `<dialog class="confirm">` forms are also given as `<noscript>` forms. The list reuses the Home match rows as
+links with a status tag and a Newer/Older pager. The ball burst is `canvas[data-burst]` drawn by `app.js`: 24 orange
+and white balls under gravity for about 1.2 s; it removes itself, is dropped under reduced motion, and `?new=1` is
+removed from the address so a reload doesn't replay it.
+
 ## Components and templating
 
 `app/static/css/app.css` holds the tokens and these components: `.card`, `.panel`, `.btn` / `.btn-primary`, `.chip`,

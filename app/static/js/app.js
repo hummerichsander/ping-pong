@@ -1,5 +1,6 @@
 // Spin Physics: small enhancements on top of the server-rendered pages. No dependencies.
-// Everything works without it; this only adds the parrot pause, count-ups, blink delays and confirm dialogs.
+// Everything works without it; this only adds the parrot pause, count-ups, blink delays, confirm dialogs,
+// the record form's steppers and the ball burst.
 (function () {
   'use strict';
 
@@ -100,7 +101,118 @@
     });
   }
 
+  // Steppers: `button[data-step]` (hidden until this script runs) changes the number input beside it by
+  // its step, from 0 when empty, and fires `change` so the form's live preview updates.
+  function initSteppers(root) {
+    select(root, 'button[data-step][hidden]').forEach(function (button) {
+      button.hidden = false;
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-step]');
+    if (!button) return;
+    var input = button.parentNode.querySelector('input[type="number"]');
+    if (!input) return;
+    var value = parseInt(input.value, 10);
+    var next = (isNaN(value) ? 0 : value) + parseInt(button.dataset.step, 10);
+    var max = input.max === '' ? 99 : parseInt(input.max, 10);
+    input.value = String(Math.min(Math.max(next, 0), max));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  // The opponent's name above the game columns follows the chosen chip; Enter in the search box doesn't save.
+  document.addEventListener('change', function (event) {
+    var radio = event.target;
+    if (!radio.matches || !radio.matches('input[name="opponent"]')) return;
+    var name = radio.closest('label').querySelector('.opp-name');
+    document.querySelectorAll('[data-opp-name]').forEach(function (el) {
+      if (name) el.textContent = name.textContent;
+    });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && event.target.matches && event.target.matches('input[type="search"]')) {
+      event.preventDefault();
+    }
+  });
+
+  // Ball burst: `canvas[data-burst]` (the match page right after saving, `?new=1`) throws about 24 orange and
+  // white balls under gravity for 1.2 s, then removes itself. Under reduced motion it is removed at once. The
+  // address loses `?new=1`, so a reload doesn't play it again.
+  function burst(canvas) {
+    if (window.history && history.replaceState) {
+      var url = new URL(window.location.href);
+      if (url.searchParams.has('new')) {
+        url.searchParams.delete('new');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    }
+    var ctx = canvas.getContext('2d');
+    if (reduceMotion.matches || !ctx) {
+      canvas.remove();
+      return;
+    }
+    var dpr = window.devicePixelRatio || 1;
+    var width = window.innerWidth;
+    var height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+    var balls = [];
+    for (var i = 0; i < 24; i++) {
+      var angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      var speed = 380 + Math.random() * 520;
+      balls.push({
+        x: width / 2,
+        y: height * 0.4,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 7 + Math.random() * 6,
+        color: i % 2 ? '#ff7a1a' : '#fffdf8'
+      });
+    }
+    var duration = 1200;
+    var start = null;
+    var last = null;
+    function frame(now) {
+      if (start === null) start = last = now;
+      var dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      var t = (now - start) / duration;
+      if (t >= 1) {
+        canvas.remove();
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalAlpha = t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1;
+      balls.forEach(function (b) {
+        b.vy += 1600 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#1b2433';
+        ctx.stroke();
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function initBursts(root) {
+    select(root, 'canvas[data-burst]:not([data-done])').forEach(function (canvas) {
+      canvas.dataset.done = '1';
+      burst(canvas);
+    });
+  }
+
   function init(root) {
+    initSteppers(root);
+    initBursts(root);
     initBlinks(root);
     initParrots(root);
     initCountUps(root);

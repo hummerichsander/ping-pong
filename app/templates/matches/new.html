@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{#- Record a match: MobileRecord.dc.html. A plain form that also works without JavaScript; htmx adds the live
+    preview and the opponent search, app.js the − and + buttons. The format and quick-entry choices hide rows with
+    CSS (:has), so they work without a script too. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% set active = 'record' %}
+
+{% macro points(name, value, label) -%}
+<div class="pts">
+  <button type="button" class="step step-minus" data-step="-1" aria-label="Lower {{ label }}" hidden>−</button>
+  <input type="number" name="{{ name }}" value="{{ value }}" min="0" max="99" inputmode="numeric" placeholder="0" aria-label="{{ label }}">
+  <button type="button" class="step step-plus" data-step="1" aria-label="Raise {{ label }}" hidden>+</button>
+</div>
+{%- endmacro %}
+
+{% block title %}Record a match · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Record a match</h1>
+<form class="rec" method="post" action="{{ url_for('match_create') }}"
+  hx-post="{{ url_for('match_preview') }}" hx-trigger="change[target.name!='q'], input[target.name!='q'] delay:300ms"
+  hx-target="#preview" hx-swap="innerHTML">
+  <section>
+    <h2 class="lbl">1 · Opponent</h2>
+    <label class="sr-only" for="who">Search players</label>
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3d4757" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="who" name="q" type="search" placeholder="Search players" autocomplete="off"
+        hx-get="{{ url_for('match_opponents') }}" hx-trigger="input changed delay:250ms, search"
+        hx-target="#opponents" hx-swap="innerHTML" hx-include="[name='opponent']">
+    </div>
+    <div id="opponents" class="opp-row">{% include "matches/partials/opponents.html" %}</div>
+  </section>
+
+  <section>
+    <h2 class="lbl">2 · Format</h2>
+    <div class="seg seg-radio" role="radiogroup" aria-label="Match format">
+      {% for f in formats %}
+      <label><input type="radio" name="best_of" id="fmt-{{ f }}" value="{{ f }}"{% if f == entry.best_of %} checked{% endif %}><span>Best of {{ f }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2 class="lbl">3 · Games</h2>
+    <div class="ds rec-ds"><div class="rec-card">
+      <input type="checkbox" id="quick" name="quick" class="sr-only"{% if entry.quick %} checked{% endif %}>
+      <div class="game-head"><span></span><span>You</span><span data-opp-name>{{ opponent.display_name if opponent else 'Opponent' }}</span></div>
+      {% for n in game_numbers %}
+      {% set row = entry.games[n - 1] %}
+      <div class="game-row" data-n="{{ n }}">
+        <span class="mono g-n">G{{ n }}</span>
+        {{ points('g%d_me' % n, row[0], 'your points in game %d' % n) }}
+        {{ points('g%d_opp' % n, row[1], "your opponent's points in game %d" % n) }}
+      </div>
+      {% endfor %}
+      <div class="quick-row">
+        <span class="mono g-n">Won</span>
+        {{ points('quick_me', entry.quick_me, 'games you won') }}
+        {{ points('quick_opp', entry.quick_opp, 'games your opponent won') }}
+      </div>
+    </div></div>
+    <label class="quick-toggle" for="quick">
+      <span class="when-detailed">Only know the games won? Use quick entry</span>
+      <span class="when-quick">Know every game? Enter the points</span>
+    </label>
+  </section>
+
+  <div id="preview" aria-live="polite">{% include "matches/partials/preview.html" %}</div>
+
+  <div>
+    <div class="field">
+      <label for="played_at">Played</label>
+      <input id="played_at" name="played_at" type="datetime-local" value="{{ entry.played_at or now_local }}" min="{{ min_local }}" max="{{ now_local }}">
+      <p class="hint">Up to 7 days back, local time.</p>
+    </div>
+    {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+    <button class="btn btn-primary btn-save" type="submit">Save match</button>
+    <p class="rec-note">Your opponent gets an email and can dispute the result within 48 hours.</p>
+  </div>
+</form>
+{% endblock %}

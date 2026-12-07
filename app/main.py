@@ -13,7 +13,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine
 from app.services.auth import LINK_WINDOW_S, LINKS_PER_EMAIL, LINKS_PER_IP, RateLimiter
 from app.services.mail import make_mailer
-from app.web import auth, pages
+from app.web import auth, matches, pages
 from app.web.deps import OriginCheckMiddleware
 from app.web.templating import setup_templates
 
@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(pages.router)
     app.include_router(auth.router)
+    app.include_router(matches.router)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

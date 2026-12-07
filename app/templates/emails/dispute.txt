@@ -1,0 +1,7 @@
+Hello,
+
+{{ opponent.display_name }} disputed a match that {{ reporter.display_name }} recorded on Spin Physics. It doesn't count until an admin decides.
+
+Reason: {{ reason }}
+
+{{ url }}

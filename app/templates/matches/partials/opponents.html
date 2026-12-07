@@ -1,0 +1,11 @@
+{#- The opponent chips: radio inputs in a row, the selected player first. Swapped into #opponents by the search. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% for p in opponents %}
+<label class="opp">
+  <input type="radio" name="opponent" value="{{ p.id }}"{% if p.id == selected %} checked{% endif %}>
+  <span class="opp-ring">{{ player_avatar(p, 46) }}</span>
+  <span class="opp-name">{{ p.display_name }}</span>
+</label>
+{% else %}
+<p class="opp-none">{% if query %}Nobody called "{{ query }}".{% else %}No other players yet.{% endif %}</p>
+{% endfor %}

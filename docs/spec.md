@@ -58,6 +58,17 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   format, scores and date of any match; a correction has no 7-day limit but can't move a match into the future.
   A void match stays void. An admin's decision is final: once an admin has set a match's status or corrected it,
   neither player can dispute or withdraw it.
+- Record form details: `GET /matches/new` (sign-in needed; `?opponent=<id>` preselects). Opponent chips show recent
+  opponents first, then the best rated players; `GET /matches/opponents?q=` searches by name. Deleted accounts and
+  yourself are never offered. Game rows beyond the format are hidden, and quick entry (games won only) is a toggle.
+  `POST /matches/preview` (htmx) answers with both rating callouts and "Match decided: you win 3-1", a hint while
+  the entry is incomplete, or the validation message. `POST /matches` saves, emails the opponent (score, new rating,
+  link to the match, dispute deadline) and redirects with 303 to `/matches/{id}?new=1`; on an error the form is
+  shown again with the values and the message (422). Without JavaScript the form still posts as a plain form.
+- Match page: public. `?new=1` plays the ball burst once (not under reduced motion). Withdraw and dispute (a reason
+  is required) sit behind confirm dialogs and are shown only to the person who may use them, only inside the
+  window. A dispute emails every address in `ADMIN_EMAILS`. The dispute reason is shown to the two players and to
+  admins only. `/matches` lists all matches of every status, newest first by `played_at`, 30 per page (`?page=`).
 - The record form's live preview uses the players' current ratings and counters. A back-dated match can end up
   with different numbers after the replay.
 

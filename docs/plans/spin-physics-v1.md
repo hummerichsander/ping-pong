@@ -559,7 +559,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
      tier ladder sits beside (desktop) or below (phone).
    - The avatar of each row has `view-transition-name: player-{id}`.
 
-### W2. Record a match, match detail and list, notifications (sonnet + review)
+### W2. Record a match, match detail and list, notifications (sonnet + review) — **done**
 
 - **Touches:** new `app/web/matches.py`, new `app/templates/matches/new.html`,
   new `app/templates/matches/partials/preview.html`, new `app/templates/matches/partials/opponents.html`,
