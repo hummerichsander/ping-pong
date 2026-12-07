@@ -261,6 +261,12 @@ def admin_correct(
         ledger.rebuild(db, settings)
 
 
+def games_won(best_of: int, games: Sequence[tuple[int, int]]) -> tuple[int, int]:
+    """Games won `(reporter, opponent)` from points per game; raises `MatchError` on invalid scores."""
+    score = _score(best_of, games, None)
+    return score.reporter_games, score.opponent_games
+
+
 def _score(best_of: int, games: Sequence[tuple[int, int]] | None, quick: tuple[int, int] | None) -> _Score:
     """Validate scores entered per game or as games won; exactly one of the two must be given."""
     if (games is None) == (quick is None):

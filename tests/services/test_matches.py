@@ -409,3 +409,9 @@ def test_player_changes_are_not_admin_decisions(db, settings, people):
     svc.dispute(db, settings, disputed, bob, "no")
     assert not svc.decided_by_admin(withdrawn) and not svc.decided_by_admin(disputed)
     assert not svc.decided_by_admin(_record(db, settings, ann, bob))
+
+
+def test_games_won():
+    assert svc.games_won(3, WIN_2_1) == (2, 1)
+    with pytest.raises(MatchError, match="after"):
+        svc.games_won(3, [(11, 5), (11, 7), (11, 3)])

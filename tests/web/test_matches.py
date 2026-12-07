@@ -356,6 +356,8 @@ def test_dispute_emails_admins(client, db, players, mailer, settings):
     page = bob_client.get(f"/matches/{match.id}").text
     assert "Disputed" in page and "Wrong score" in page and "dispute-dialog" not in page
     assert "Wrong score" not in TestClient(client.app).get(f"/matches/{match.id}").text  # not for visitors
+    admin_client = second_client(client, ADMIN, "Root")
+    assert "Wrong score" in admin_client.get(f"/matches/{match.id}").text
 
 
 def test_dispute_needs_a_reason(client, db, players, mailer):

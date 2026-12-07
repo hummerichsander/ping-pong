@@ -11,12 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.domain import tiers
-from app.domain.scores import GameScore, ScoreError, validate_detailed
 from app.models import Player
 from app.services import mail, queries
 from app.services import matches as service
 from app.timeutil import to_local, utcnow
-from app.web.deps import CurrentUser, require_user
+from app.web.deps import CurrentUser, is_admin, require_user
 
 router = APIRouter(prefix="/matches", include_in_schema=False)
 
@@ -46,7 +45,7 @@ class Entry:
 
     @classmethod
     def from_form(cls, form: FormData) -> "Entry":
-        """Read the form; a malformed opponent or format is dropped here and refused later by the services."""
+        """Read the form; a malformed opponent is dropped (refused later), a malformed format means 5."""
         opponent = str(form.get("opponent", "")).strip()
         best_of = str(form.get("best_of", "")).strip()
         return cls(
@@ -149,11 +148,7 @@ def _preview_context(db: Session, user: Player, entry: Entry) -> dict:
             raise Incomplete("Pick your opponent to see the rating change")
         games, quick = entry.scores()
         if games is not None:
-            try:
-                result = validate_detailed(entry.best_of, [GameScore(a, b) for a, b in games])
-            except ScoreError as err:
-                raise service.MatchError(str(err)) from err
-            quick = (result.games_a, result.games_b)
+            quick = service.games_won(entry.best_of, games)
         change = service.preview(db, user, opponent, entry.best_of, *quick)
     except Incomplete as err:
         return {"hint": str(err)}
@@ -187,7 +182,9 @@ def record_form(request: Request, db: Db, user: User, opponent: int | None = Non
 
 
 @router.get("/opponents", response_class=HTMLResponse, name="match_opponents")
-def opponents(request: Request, db: Db, user: CurrentUser, q: str = "", opponent: int | None = None):
+def opponents(
+    request: Request, db: Db, user: CurrentUser, q: str = "", opponent: int | None = None
+) -> HTMLResponse:
     """The opponent chips for a search text (htmx); the selected player stays in the list."""
     found = queries.opponent_choices(db, user, q, opponent)
     return _render(
@@ -304,8 +301,7 @@ def _detail_context(db: Session, user: Player | None, match_id: int, settings, *
         "can_dispute": user is not None and service.can_dispute(match, user, now),
         "may_sign_in_to_act": user is None and match.status == "active" and now <= deadline,
         "deadline": deadline,
-        "show_reason": is_player
-        or (user is not None and user.email and user.email.lower() in settings.admin_emails),
+        "show_reason": is_player or is_admin(user, settings),
         "next_path": f"/matches/{match_id}",
         "dispute_max": service.MAX_REASON,
         **extra,
