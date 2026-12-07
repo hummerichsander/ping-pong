@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.config import Settings
 from app.db import get_db
 from app.models import Player
+from app.services.auth import safe_next
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
@@ -39,21 +40,31 @@ def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) 
 CurrentUser = Annotated[Player | None, Depends(get_current_user)]
 
 
-def _path_without_root(request: Request) -> str:
-    """The request path and query without the `ROOT_PATH` prefix, for a `next` parameter."""
-    path = request.url.path
+def _path_without_root(request: Request, url: str | None = None) -> str:
+    """The path and query of `url` (default: this request) without the `ROOT_PATH` prefix, for `next`."""
+    parts = urlsplit(url) if url is not None else urlsplit(str(request.url))
+    path = parts.path
     root = request.scope.get("root_path", "")
     if root and path.startswith(root + "/"):
         path = path[len(root) :]
-    return path + (f"?{request.url.query}" if request.url.query else "")
+    return path + (f"?{parts.query}" if parts.query else "")
 
 
 def require_user(request: Request, user: CurrentUser) -> Player:
-    """The signed-in player; anyone else is redirected (303) to the sign-in page and back afterwards."""
+    """The signed-in player; anyone else goes to the sign-in page and comes back afterwards.
+
+    A normal request gets a 303. An htmx request gets 401 with `HX-Redirect`, so the browser loads the sign-in
+    page instead of swapping it into a fragment; `next` is then the page the browser shows (`HX-Current-URL`).
+    """
     if user is None:
         root = request.scope.get("root_path", "")
-        target = quote(_path_without_root(request), safe="/")
-        raise HTTPException(status_code=303, headers={"Location": f"{root}/auth/login?next={target}"})
+        htmx = request.headers.get("hx-request") == "true"
+        current = request.headers.get("hx-current-url") if htmx else None
+        target = quote(safe_next(_path_without_root(request, current)), safe="/")
+        login = f"{root}/auth/login?next={target}"
+        if htmx:
+            raise HTTPException(status_code=401, headers={"HX-Redirect": login})
+        raise HTTPException(status_code=303, headers={"Location": login})
     return user
 
 
@@ -66,7 +77,7 @@ def require_admin(request: Request, user: CurrentUser) -> Player:
 
 def _origin(url: str) -> str | None:
     parts = urlsplit(url)
-    return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else None
+    return f"{parts.scheme}://{parts.netloc}".lower() if parts.scheme and parts.netloc else None
 
 
 class OriginCheckMiddleware:

@@ -30,8 +30,10 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   player. `?next=` is carried through the link, confirm and onboarding and only accepts a path on this site
   (one leading `/`, no `//`, no backslash); anything else means `/`.
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
-  origin of `BASE_URL` (and `http://testserver` with `DEBUG`), otherwise it gets 403. Signed-out visits to a page
-  that needs a sign-in are redirected (303) to `/auth/login?next=…`; admin pages answer 404 to everyone else.
+  origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
+  403. Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
+  request there instead gets 401 with `HX-Redirect` to that URL, whose `next` is the page the browser shows
+  (`HX-Current-URL`). Admin pages answer 404 to everyone else.
 - The link email is sent after the response, through the SMTP server (`SMTP_HOST`) or, without one, written to the
   log at WARNING (logger `app.mail`) with the whole message.
 

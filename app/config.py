@@ -72,9 +72,9 @@ class Settings(BaseSettings):
 
     @property
     def base_origin(self) -> str:
-        """`scheme://host[:port]` of `base_url`."""
+        """`scheme://host[:port]` of `base_url`, lower-cased as browsers send it in `Origin`."""
         parts = urlsplit(self.base_url)
-        return f"{parts.scheme}://{parts.netloc}"
+        return f"{parts.scheme}://{parts.netloc}".lower()
 
     @property
     def tzinfo(self) -> ZoneInfo:

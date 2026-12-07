@@ -265,6 +265,30 @@ def test_origin_uses_base_url(tmp_path):
     assert c.post("/p", headers={"Origin": "http://testserver"}).status_code == 403  # debug off
 
 
+def test_origin_check_ignores_case(tmp_path):
+    from app.config import Settings
+    from app.main import create_app
+
+    settings = Settings(
+        _env_file=None,
+        base_url="HTTPS://Example.DE/PingPong",
+        secret_key="k",
+        database_url=f"sqlite:///{tmp_path / 'c.db'}",
+    )
+    app = create_app(settings)
+
+    @app.post("/p")
+    def p():
+        return {}
+
+    c = TestClient(app, base_url="https://example.de")
+    assert c.post("/p", headers={"Origin": "https://example.de"}).status_code == 200
+    assert c.post("/p", headers={"Origin": "https://EXAMPLE.de"}).status_code == 200
+    assert c.post("/p", headers={"Referer": "https://example.de/PingPong/x"}).status_code == 200
+    assert c.post("/p", headers={"Origin": "https://example.com"}).status_code == 403
+    app.state.engine.dispose()
+
+
 def test_welcome_without_pending_goes_to_login(client):
     response = client.get("/auth/welcome", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/auth/login"
@@ -337,6 +361,47 @@ def test_require_user_redirects_with_next(client, probe):
     assert response.headers["location"] == "/auth/login?next=/_probe/user%3Ftab%3D1"
     # Following the redirect keeps `next` in the form.
     assert 'name="next" value="/_probe/user?tab=1"' in client.get(response.headers["location"]).text
+
+
+def test_require_user_htmx_gets_hx_redirect(client, probe):
+    headers = {"HX-Request": "true", "HX-Current-URL": "http://testserver/record?opp=3"}
+    response = client.get("/_probe/user", headers=headers, follow_redirects=False)
+    assert response.status_code == 401
+    assert "location" not in response.headers
+    assert response.headers["hx-redirect"] == "/auth/login?next=/record%3Fopp%3D3"
+    # Without HX-Current-URL the fragment's own path is used; a hostile one falls back to `/`.
+    response = client.get("/_probe/user", headers={"HX-Request": "true"}, follow_redirects=False)
+    assert response.headers["hx-redirect"] == "/auth/login?next=/_probe/user"
+    headers["HX-Current-URL"] = "http://testserver//evil.com"
+    response = client.get("/_probe/user", headers=headers, follow_redirects=False)
+    assert response.headers["hx-redirect"] == "/auth/login?next=/"
+
+
+def test_require_user_htmx_redirect_uses_root_path(tmp_path):
+    from app.config import Settings
+    from app.db import Base
+    from app.main import create_app
+
+    settings = Settings(
+        _env_file=None,
+        debug=True,
+        base_url="http://testserver/pp",
+        root_path="/pp",
+        secret_key="k",
+        database_url=f"sqlite:///{tmp_path / 'r.db'}",
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+
+    @app.get("/frag")
+    def frag(user: Annotated[Player, Depends(require_user)]):
+        return {}
+
+    c = TestClient(app)
+    headers = {"HX-Request": "true", "HX-Current-URL": "http://testserver/pp/record"}
+    response = c.get("/frag", headers=headers, follow_redirects=False)
+    assert response.headers["hx-redirect"] == "/pp/auth/login?next=/record"
+    app.state.engine.dispose()
 
 
 def test_require_admin_is_404(client, probe, settings):
