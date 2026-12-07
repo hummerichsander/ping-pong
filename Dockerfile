@@ -10,7 +10,7 @@ RUN uv sync --locked --no-dev --no-install-project
 # Final stage: the venv, the app and the migrations; nothing else.
 FROM python:3.14-slim-bookworm
 LABEL org.opencontainers.image.source="https://github.com/hummerichsander/table-tennis" \
-      org.opencontainers.image.title="Spin Physics" \
+      org.opencontainers.image.title="ITP Open" \
       org.opencontainers.image.description="Elo ladder, match tracker and awards for a table-tennis table"
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

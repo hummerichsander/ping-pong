@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "macros/avatar.html" import avatar %}
-{% block title %}Welcome · Spin Physics{% endblock %}
+{% block title %}Welcome · ITP Open{% endblock %}
 {% block content %}
 <section class="auth auth-wide card">
-  <h1>Welcome to Spin Physics</h1>
+  <h1>Welcome to ITP Open</h1>
   <p class="muted">Pick a name, a ball colour and a face. Others see them on the leaderboard.</p>
   <form method="post" action="{{ url_for('welcome_submit') }}">
     <input type="hidden" name="next" value="{{ next_url }}">

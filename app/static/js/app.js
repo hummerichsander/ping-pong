@@ -1,4 +1,4 @@
-// Spin Physics: small enhancements on top of the server-rendered pages. No dependencies.
+// ITP Open: small enhancements on top of the server-rendered pages. No dependencies.
 // Everything works without it; this only adds the parrot pause, count-ups, blink delays, confirm dialogs,
 // the record form's steppers and the ball burst.
 (function () {

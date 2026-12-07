@@ -794,7 +794,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## R. Rebrand
 
-### R1. Rebrand to ITP Open: name and header wordmark (sonnet + review)
+### R1. Rebrand to ITP Open: name and header wordmark (sonnet + review) — **done**
 
 - **Touches:**
   - Name: the 40 files `git grep -l "Spin Physics" -- app tests docs/spec.md docs/design/README.md Dockerfile

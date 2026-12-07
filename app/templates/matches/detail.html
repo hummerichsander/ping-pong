@@ -7,7 +7,7 @@
 {% set winner = detail.winner %}
 {% set loser = detail.loser %}
 
-{% block title %}{{ winner.display_name }} beat {{ loser.display_name }} · Spin Physics{% endblock %}
+{% block title %}{{ winner.display_name }} beat {{ loser.display_name }} · ITP Open{% endblock %}
 
 {% block content %}
 {% if new and match.status == 'active' %}<canvas class="burst" data-burst aria-hidden="true"></canvas>{% endif %}

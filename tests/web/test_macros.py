@@ -7,6 +7,7 @@ import pytest
 from markupsafe import escape
 
 from app.domain.awards import AWARDS
+from tests.conftest import login
 from tests.factories import make_player
 
 FILLS = {
@@ -162,10 +163,17 @@ def test_section_heading(render):
     assert 'href="/matches">All</a>' in linked and "section-head" in linked
 
 
-def test_header_uses_real_avatars(client):
-    html = client.get("/_styleguide").text
-    header = html[html.index("<header") : html.index("</header>")]
-    assert 'class="avatar"' in header and "avatar-dot" not in html
+def header_of(html):
+    return html[html.index("<header") : html.index("</header>")]
+
+
+def test_header_shows_wordmark_and_user_avatar(client, db):
+    signed_out = client.get("/_styleguide").text
+    header = header_of(signed_out)
+    assert 'class="wm"' in header and 'class="avatar"' not in header and "avatar-dot" not in signed_out
+    login(client, "ada@uni-heidelberg.de", "Ada")
+    signed_in = client.get("/_styleguide").text
+    assert 'class="avatar"' in header_of(signed_in) and "avatar-dot" not in signed_in
 
 
 def test_styleguide_shows_the_pieces(client):

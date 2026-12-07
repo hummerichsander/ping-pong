@@ -2,7 +2,8 @@
 {% set active = 'home' %}
 {% from "macros/avatar.html" import avatar %}
 {% from "macros/ui.html" import sparkline, coin, tier_badge, delta, callout, section_heading %}
-{% block title %}Styleguide · Spin Physics{% endblock %}
+{% from "macros/ui.html" import wordmark with context %}
+{% block title %}Styleguide · ITP Open{% endblock %}
 {% block content %}
 <h1>Styleguide</h1>
 <p class="muted">Tokens and components from <code>docs/design/README.md</code>. Only served with <code>DEBUG</code>.</p>
@@ -17,7 +18,7 @@
 <h2 class="section-h">Type</h2>
 <div class="card sg-type">
   <h1>Fraunces heading</h1>
-  <p class="wordmark">Spin Physics wordmark</p>
+  <p>{{ wordmark() }}</p>
   <p>Instrument Sans body text, with a <a href="#">link</a>.</p>
   <p class="mono">JetBrains Mono 1244 &#9679;&#9472;&#9654; 1262 <span class="win">{{ 17.6 | signed }}</span> <span class="loss">{{ -17.6 | signed }}</span></p>
   <p class="muted">Today: {{ (None | ago) }}; rating {{ 1243.6 | rating }}; semester {{ '2026W' | semester_label }}.</p>

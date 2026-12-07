@@ -128,3 +128,9 @@ def test_python_dash_m_app_forwards_to_the_cli(settings):
         )
         assert done.returncode == 0, done.stderr
     assert "Replayed 9 matches" in done.stdout
+
+
+def test_cli_help_names_itp_open(run, capsys):
+    with pytest.raises(SystemExit):
+        run("--help")
+    assert "ITP Open" in capsys.readouterr().out

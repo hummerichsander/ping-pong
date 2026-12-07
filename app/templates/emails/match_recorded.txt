@@ -1,6 +1,6 @@
 Hello {{ opponent.display_name }},
 
-{{ reporter.display_name }} recorded a match against you on Spin Physics, the table-tennis ladder:
+{{ reporter.display_name }} recorded a match against you on ITP Open, the table-tennis ladder:
 you {{ 'won' if won else 'lost' }} {{ games_won }}–{{ games_lost }}{% if games_text %} ({{ games_text }}){% endif %}.
 {% if change is not none %}Your rating is now {{ rating | rating }} ({{ change | signed }}).
 {% endif %}

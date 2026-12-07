@@ -1,4 +1,4 @@
-/* Spin Physics: tokens, base styles and components. See docs/design/README.md. */
+/* ITP Open: tokens, base styles and components. See docs/design/README.md. */
 
 :root {
   --paper: #f4efe6;
@@ -128,12 +128,36 @@ main { flex: 1; padding-bottom: 28px; }
 
 .logo { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .logo:hover { color: var(--ink); }
-.wordmark {
+/* The "ITP Open" wordmark (macros/ui.html wordmark(); docs/design/README.md § Wordmark). Sizes are in em of .wm. */
+.wm {
+  display: inline-flex;
+  align-items: baseline;
+  padding: .1em .1em .15em .1em;
   font-family: var(--font-head);
-  font-style: italic;
-  font-weight: 700;
   font-size: 21px;
-  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  line-height: 1;
+  color: #702729;
+}
+.wm-itp { position: relative; display: inline-block; flex: none; width: 2.8em; height: .872em; margin-right: .12em; }
+.wm-itp img { position: absolute; left: 0; top: 0; width: 2.8em; height: 1.116em; }
+.wm-itp .wm-streak { top: -.1455em; width: 3.3264em; height: 1.3167em; }
+.wm-ball {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin: -.15em -.27em -.3em -.14em;
+  position: relative;
+  top: .3em; /* flex baseline is the image bottom; the ball sits .3em higher in its image */
+}
+.wm-pen {
+  display: inline-block;
+  margin-left: -.16em;
+  font-weight: 500;
+  font-style: normal;
+  font-variation-settings: 'SOFT' 0, 'WONK' 0, 'opsz' 144;
+  transform: skewX(-33deg);
+  transform-origin: 0 .86em;
+  filter: drop-shadow(.2em .06em .03em #b4c8c2);
 }
 
 /* The ball-buddy avatar (macros/avatar.html); it refers to the sprite in base.html for its dots and clip. */
@@ -646,7 +670,7 @@ main { flex: 1; padding-bottom: 28px; }
 @media (min-width: 900px) {
   .container { padding: 0 32px; }
   .site-header { padding-top: 18px; padding-bottom: 18px; justify-content: flex-start; gap: 36px; }
-  .wordmark { font-size: 24px; }
+  .wm { font-size: 24px; }
   .topnav { display: flex; }
   .header-actions { margin-left: auto; }
   .header-actions .btn-record { display: inline-flex; }

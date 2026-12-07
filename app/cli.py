@@ -34,9 +34,7 @@ def main(argv: Sequence[str] | None = None, settings: Settings | None = None) ->
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="python -m app.cli", description="Spin Physics maintenance commands."
-    )
+    parser = argparse.ArgumentParser(prog="python -m app.cli", description="ITP Open maintenance commands.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_seed = sub.add_parser("seed", help="fill the database with demo players and matches (development)")

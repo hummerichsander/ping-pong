@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     smtp_security: str = "starttls"
     smtp_user: str = ""
     smtp_password: str = ""
-    mail_from: str = "Spin Physics <noreply@localhost>"
+    mail_from: str = "ITP Open <noreply@localhost>"
     timezone: str = "Europe/Berlin"
     semester_summer_start: str = "04-01"
     semester_winter_start: str = "10-01"

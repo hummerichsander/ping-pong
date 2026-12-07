@@ -143,7 +143,7 @@ def test_manifest_is_valid_and_linked(client):
     response = client.get("/static/manifest.webmanifest")
     assert response.status_code == 200
     manifest = json.loads(response.text)
-    assert manifest["name"] == "Spin Physics"
+    assert manifest["name"] == "ITP Open"
     assert manifest["display"] == "standalone"
     assert manifest["theme_color"] == manifest["background_color"] == "#f4efe6"
     assert manifest["start_url"] == "../" and manifest["scope"] == "../"

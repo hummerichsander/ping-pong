@@ -1,4 +1,4 @@
-# Spin Physics — design system
+# ITP Open — design system
 
 The look is **industrial sketching**: flat colour, crisp ink outlines, halftone-dot shading and dotted offset
 shadows, on warm paper. Mobile first; the desktop layout is the same content with more room. The mockups in
@@ -39,10 +39,27 @@ Award rarity: paper = card fill, blue = table blue with card-coloured symbol, go
 
 Self-hosted (`app/static/css/fonts.css`), never from a CDN:
 
-- **Fraunces**: headings (650–700, `font-variation-settings: 'SOFT' 100`, `'opsz' 144` on big sizes), the italic
+- **Fraunces**: headings (650–700, `font-variation-settings: 'SOFT' 100`, `'opsz' 144` on big sizes), the `pen` of the
   wordmark, award symbols.
 - **Instrument Sans**: body text and UI.
 - **JetBrains Mono**: ratings, scores, dates, dimension labels.
+
+## Wordmark
+
+The header shows "ITP Open" as a wordmark (`wordmark()` in `macros/ui.html`, styles `.wm*` in `app.css`), from
+`wordmark/header-wordmark.html`. It is one image to assistive technology: `role="img" aria-label="ITP Open"`, every
+`<img>` with `alt=""`, and the `pen` text hidden. It is static, so reduced motion needs no variant.
+
+- **Pieces** (sizes in em of `.wm`, 21 px, 24 px from 900 px; colour `#702729`): the official ITP logo
+  (`img/itp-logo.svg`, 2.8 em wide, .872 em above the baseline), a streak over it (`img/wordmark-streak.svg`,
+  3.3264 em wide, raised .1455 em), the orange ball as the O (`img/wordmark-ball.svg`, a .7 em ball whose widened
+  viewBox makes the image 1.15 em, offset -.15 em top and left, so the blurred shadow isn't clipped; negative margins keep the layout box at .7 em), and `pen` in Fraunces 500,
+  `SOFT` 0, `WONK` 0, `opsz` 144, sloped 33 degrees with a pale drop shadow.
+- **The weave**: the streak runs in front of the I, behind the T, in front of the P's stem, through the hole and
+  behind the bowl, and ends in a maroon contact mark. In-front segments carry a paper (`#f4efe6`) outline; behind
+  segments are left out of the file.
+- The logo file is official and never edited, resized by anything but CSS, or recoloured. The app icon stays the
+  ball buddy.
 
 ## Patterns
 

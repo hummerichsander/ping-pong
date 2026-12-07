@@ -85,7 +85,7 @@ def login_submit(
     body = state.templates.get_template("emails/login.txt").render(
         url=auth.login_url(settings, raw, next_url), minutes=auth.LINK_MINUTES
     )
-    background.add_task(mail.send_safely, state.mailer, email, "Your Spin Physics sign-in link", body)
+    background.add_task(mail.send_safely, state.mailer, email, "Your ITP Open sign-in link", body)
     request.session["sent_to"] = email
     return _redirect(request, "/auth/sent")
 

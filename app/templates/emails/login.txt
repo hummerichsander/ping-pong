@@ -1,6 +1,6 @@
 Hello,
 
-here is your sign-in link for Spin Physics, the table-tennis ladder:
+here is your sign-in link for ITP Open, the table-tennis ladder:
 
 {{ url }}
 

@@ -34,7 +34,7 @@ def test_styleguide_renders_base(client):
     assert '<a class="skip-link" href="#main">' in html
     assert 'id="main"' in html
     assert 'class="topnav"' in html and 'class="tabbar"' in html
-    assert "Spin Physics" in html
+    assert "ITP Open" in html
     for needle in ("btn-primary", "ds", "panel", "seg", "stepper", "field"):
         assert re.search(rf'class="[^"]*\b{needle}\b', html), needle
     assert "Sign in" in html

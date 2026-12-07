@@ -64,3 +64,10 @@
 <h2 class="section-h">{{ text }}</h2>
 {%- endif -%}
 {%- endmacro %}
+
+{#- wordmark()  (import it "with context": it calls url_for)
+    The "ITP Open" header wordmark (docs/design/README.md § Wordmark): the institute logo with a streak through
+    it, the orange ball as the O, and the slanted "pen". It is one image to assistive technology. -#}
+{% macro wordmark() -%}
+<span class="wm" role="img" aria-label="ITP Open"><span class="wm-itp"><img src="{{ url_for('static', path='img/itp-logo.svg') }}" alt=""><img class="wm-streak" src="{{ url_for('static', path='img/wordmark-streak.svg') }}" alt=""></span><img class="wm-ball" src="{{ url_for('static', path='img/wordmark-ball.svg') }}" alt=""><span class="wm-pen" aria-hidden="true">pen</span></span>
+{%- endmacro %}

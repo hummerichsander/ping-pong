@@ -1,4 +1,4 @@
-# Spin Physics — product spec
+# ITP Open — product spec
 
 The table-tennis ladder of the Institute for Theoretical Physics Heidelberg. English only. This document says what
 the app does; `docs/design/README.md` says how it looks. Code that deviates updates this file in the same commit.
@@ -203,7 +203,7 @@ settings need a sign-in; admin pages need an admin.
 Errors: 403 ("Foul serve") and 404 ("Ball out of bounds", a ball rolling off the table edge) are styled pages for
 browsers; so is 500 ("Net cord"), which never shows a traceback unless `DEBUG` is on. htmx requests, `/static`
 and every other status keep the default answers, and `/healthz` stays JSON. A cross-site POST is still stopped by
-the Origin check with a plain-text 403. `/static/manifest.webmanifest` (name "Spin Physics", standalone, paper
+the Origin check with a plain-text 403. `/static/manifest.webmanifest` (name "ITP Open", standalone, paper
 colours, relative URLs so it works under `ROOT_PATH`) is linked from every page, with the icons from
 `scripts/make_icons.py`.
 
@@ -261,7 +261,7 @@ Environment variables, read by `app/config.py`:
 | `SMTP_PORT` | `587` | |
 | `SMTP_SECURITY` | `starttls` | `starttls`, `ssl` or `none` |
 | `SMTP_USER`, `SMTP_PASSWORD` | empty | |
-| `MAIL_FROM` | `Spin Physics <noreply@localhost>` | |
+| `MAIL_FROM` | `ITP Open <noreply@localhost>` | |
 | `TIMEZONE` | `Europe/Berlin` | |
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
 | `SESSION_DAYS` | `90` | |
