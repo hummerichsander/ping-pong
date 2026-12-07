@@ -256,7 +256,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - `semester_for(d, summer_start, winter_start)`, `from_key(key, ...)`, `previous(sem, ...)`.
    - `utc_bounds(sem, tz) -> (start_utc, end_utc)` as naive UTC datetimes.
 
-### D3. Pure awards engine (sonnet + review)
+### D3. Pure awards engine (sonnet + review) — **done**
 
 - **Touches:** new `app/domain/awards.py`, new `tests/domain/test_awards.py`.
 - **Read:** `docs/spec.md` § Awards (l. 88).
