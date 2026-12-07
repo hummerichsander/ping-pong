@@ -1,0 +1,33 @@
+{#- The merge form: two selects behind a <dialog> confirm (a <noscript> button without JavaScript). -#}
+<section aria-labelledby="merge-h">
+  <h2 class="section-h" id="merge-h">Merge players</h2>
+  <p class="muted">Moves all matches of the second player to the first and turns the second into "Former player". Not possible when the two have played each other.</p>
+  {% if merged %}<p class="flash flash-success" role="status">Merged {{ merged[1] }} into {{ merged[0] }}.</p>{% endif %}
+  {% if merge_error %}<p class="flash flash-error" role="alert">{{ merge_error }}</p>{% endif %}
+  <form class="rec" method="post" action="{{ url_for('admin_merge') }}">
+    <div class="field">
+      <label for="merge-keep">Keep</label>
+      <select id="merge-keep" name="keep" required>
+        <option value="">Choose a player</option>
+        {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.email }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="merge-remove">Merge into the first and remove</label>
+      <select id="merge-remove" name="remove" required>
+        <option value="">Choose a player</option>
+        {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.email }})</option>{% endfor %}
+      </select>
+    </div>
+    <button type="button" class="btn btn-primary" data-confirm="merge-dialog" hidden>Merge…</button>
+    <dialog id="merge-dialog" class="confirm" aria-labelledby="merge-title">
+      <h2 id="merge-title" class="section-h">Merge these players?</h2>
+      <p>All matches move to the first player and the second account is anonymised. You can't undo this.</p>
+      <div class="row-wrap">
+        <button class="btn btn-primary" type="submit">Merge</button>
+        <button class="btn" type="submit" formmethod="dialog" formnovalidate>Cancel</button>
+      </div>
+    </dialog>
+    <noscript><button class="btn btn-primary" type="submit">Merge</button></noscript>
+  </form>
+</section>

@@ -112,10 +112,21 @@
   // Confirm buttons that open a <dialog> are `hidden` until this script runs; without it the page shows only
   // its <noscript> forms.
   function initConfirms(root) {
-    select(root, 'button[data-confirm][hidden]').forEach(function (button) {
+    select(root, 'button[data-confirm][hidden], button[data-copy][hidden]').forEach(function (button) {
       button.hidden = false;
     });
   }
+
+  // `button[data-copy="id"]` copies the value of the input with that id (the admin's sign-in link).
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-copy]');
+    var source = button && document.getElementById(button.dataset.copy);
+    if (!source) return;
+    source.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(source.value);
+    else document.execCommand('copy');
+    button.textContent = 'Copied';
+  });
 
   document.addEventListener('click', function (event) {
     var button = event.target.closest('button[data-step]');

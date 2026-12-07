@@ -89,6 +89,15 @@ Screens without a mockup (profile, stats, awards, archive, sign-in, settings, ad
 cards, `.ds` shadows, section headings and avatars. A new screen should look like it belongs between Home and
 Leaderboard.
 
+## Admin
+
+Plain on purpose. `admin/index.html` stacks sections (`.section-h`): disputed matches and all matches as `.panel
+.admin-list` rows (match line, `.tag` status, a `.row-wrap` of `.btn`s; the dispute reason sits in `.admin-reason`
+with a red left edge), the sign-in link form (the link appears once in a `.flash-success` box with a readonly input
+and a copy button, `data-copy` in `app.js`), and the merge form. Void, reinstate and merge confirm in
+`dialog.confirm`, with `<noscript>` forms as fallback. `admin/match_edit.html` reuses the record form's format,
+games and date blocks without the preview and the steppers.
+
 ## Record match, match page and list
 
 `matches/new.html` follows `MobileRecord` (numbered `.lbl` sections: opponent chips, format `.seg`, games card with

@@ -856,6 +856,11 @@ dialog.confirm p { margin: 0 0 14px; }
 dialog.confirm .row-wrap { gap: 12px; padding: 0; }
 
 .match-list a.m-phone { color: var(--ink); text-decoration: none; }
+.admin-list { margin: 0; list-style: none; padding: 0 14px; }
+.admin-list > li { padding: 12px 0; border-top: 2px solid var(--ink); }
+.admin-list > li:first-child { border-top: 0; }
+.admin-list .row-wrap { padding: 8px 0 0; gap: 10px; }
+.admin-reason { margin: 6px 0 0; padding: 8px 12px; background: var(--card); border-left: 6px solid var(--loss); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0; }
 
 /* The ball burst after saving: a canvas over the page, drawn by app.js. */

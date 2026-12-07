@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{#- Correct one match: format, scores and date. Same look as the record form; no live preview, no steppers. -#}
+{% macro points(name, value, label) -%}
+<div class="pts"><input type="number" name="{{ name }}" value="{{ value }}" min="0" max="99" inputmode="numeric" placeholder="0" aria-label="{{ label }}"></div>
+{%- endmacro %}
+
+{% block title %}Correct match #{{ match.id }} · Spin Physics{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ url_for('admin') }}">← Admin</a>
+<h1 class="page-h">Correct match #{{ match.id }}</h1>
+<p class="muted">{{ match.reporter.display_name }} (reporter) against {{ match.opponent.display_name }}, now {{ match.status }}. Changing format, scores or date makes this your decision: the players can't dispute or withdraw it afterwards.</p>
+<form class="rec" method="post" action="{{ url_for('admin_match_correct', match_id=match.id) }}">
+  <section>
+    <h2 class="lbl">Format</h2>
+    <div class="seg seg-radio" role="radiogroup" aria-label="Match format">
+      {% for f in formats %}
+      <label><input type="radio" name="best_of" id="fmt-{{ f }}" value="{{ f }}"{% if f == entry.best_of %} checked{% endif %}><span>Best of {{ f }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2 class="lbl">Games</h2>
+    <div class="ds rec-ds"><div class="rec-card">
+      <input type="checkbox" id="quick" name="quick" class="sr-only"{% if entry.quick %} checked{% endif %}>
+      <div class="game-head"><span></span><span>{{ match.reporter.display_name }}</span><span>{{ match.opponent.display_name }}</span></div>
+      {% for n in game_numbers %}
+      {% set row = entry.games[n - 1] %}
+      <div class="game-row" data-n="{{ n }}">
+        <span class="mono g-n">G{{ n }}</span>
+        {{ points('g%d_me' % n, row[0], 'points of %s in game %d' % (match.reporter.display_name, n)) }}
+        {{ points('g%d_opp' % n, row[1], 'points of %s in game %d' % (match.opponent.display_name, n)) }}
+      </div>
+      {% endfor %}
+      <div class="quick-row">
+        <span class="mono g-n">Won</span>
+        {{ points('quick_me', entry.quick_me, 'games won by ' ~ match.reporter.display_name) }}
+        {{ points('quick_opp', entry.quick_opp, 'games won by ' ~ match.opponent.display_name) }}
+      </div>
+    </div></div>
+    <label class="quick-toggle" for="quick">
+      <span class="when-detailed">Only know the games won? Use quick entry</span>
+      <span class="when-quick">Know every game? Enter the points</span>
+    </label>
+  </section>
+
+  <div>
+    <div class="field">
+      <label for="played_at">Played</label>
+      <input id="played_at" name="played_at" type="datetime-local" value="{{ entry.played_at }}">
+      <p class="hint">Local time. Any date in the past; never in the future.</p>
+    </div>
+    {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+    <button class="btn btn-primary btn-save" type="submit">Save correction</button>
+  </div>
+</form>
+{% endblock %}

@@ -662,7 +662,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 3. The About page explains Elo for physicists, with the formulas from the spec, the K and margin values, the tier
    ladder with avatars, and every award.
 
-### W5. Admin (sonnet + review)
+### W5. Admin (sonnet + review) — **done**
 
 - **Touches:** new `app/services/admin.py`, new `app/web/admin.py`, new `app/templates/admin/index.html`,
   new `app/templates/admin/match_edit.html`, new `app/templates/admin/merge.html`, `app/main.py`,

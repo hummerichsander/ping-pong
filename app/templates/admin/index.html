@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{#- Admin: disputed matches, all matches with void and edit, the sign-in link form and the merge form.
+    Plain on purpose; confirms are <dialog>s that stay hidden until app.js runs, with <noscript> forms instead. -#}
+{% from "macros/avatar.html" import player_avatar %}
+
+{% block title %}Admin · Spin Physics{% endblock %}
+
+{#- status_action(m, status, label): a button that opens a confirm dialog, which posts the status change. -#}
+{% macro status_action(m, status, label, text) -%}
+<button type="button" class="btn" data-confirm="{{ status }}-{{ m.id }}" hidden>{{ label }}</button>
+<dialog id="{{ status }}-{{ m.id }}" class="confirm" aria-labelledby="{{ status }}-{{ m.id }}-t">
+  <form method="post" action="{{ url_for('admin_match_status', match_id=m.id) }}">
+    <input type="hidden" name="status" value="{{ status }}">
+    <h2 id="{{ status }}-{{ m.id }}-t" class="section-h">{{ label }} match #{{ m.id }}?</h2>
+    <p>{{ text }}</p>
+    <div class="row-wrap">
+      <button class="btn btn-primary" type="submit">{{ label }}</button>
+      <button class="btn" type="submit" formmethod="dialog" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<noscript>
+  <form method="post" action="{{ url_for('admin_match_status', match_id=m.id) }}">
+    <input type="hidden" name="status" value="{{ status }}"><button class="btn" type="submit">{{ label }}</button>
+  </form>
+</noscript>
+{%- endmacro %}
+
+{% macro match_line(m) -%}
+<a href="{{ url_for('match_detail', match_id=m.match.id) }}"><b>#{{ m.match.id }}</b> {{ m.winner.display_name }} <span class="muted-2">beat</span> {{ m.loser.display_name }}
+  <span class="mono">{{ m.games_won }}–{{ m.games_lost }}</span></a>
+{%- endmacro %}
+
+{% block content %}
+<h1 class="page-h">Admin</h1>
+{% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+
+<section aria-labelledby="disputed-h">
+  <h2 class="section-h" id="disputed-h">Disputed matches</h2>
+  {% if disputed %}
+  <ul class="panel admin-list">
+    {% for m in disputed %}
+    <li>
+      <div><a href="{{ url_for('match_detail', match_id=m.id) }}"><b>#{{ m.id }}</b> {{ m.reporter.display_name }} vs {{ m.opponent.display_name }}</a>
+        <span class="mono">{{ m.reporter_games }}–{{ m.opponent_games }}</span>
+        <span class="muted-2">disputed {{ m.status_changed_at | ago }}</span></div>
+      <p class="admin-reason">{{ m.dispute_reason or 'No reason given.' }}</p>
+      <div class="row-wrap">
+        {{ status_action(m, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}
+        {{ status_action(m, 'void', 'Void', "The match is rejected and never counts. This can't be undone.") }}
+        <a class="btn" href="{{ url_for('admin_match_edit', match_id=m.id) }}">Edit</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing is disputed.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="all-h">
+  <h2 class="section-h" id="all-h">All matches</h2>
+  {% if board.rows %}
+  <ul class="panel admin-list">
+    {% for m in board.rows %}
+    <li>
+      <div>{{ match_line(m) }}
+        {% if m.match.status != 'active' %}<span class="tag tag-accent">{{ m.match.status }}</span>{% endif %}
+        <span class="muted-2">{{ m.match.played_at | local_dt }}</span></div>
+      <div class="row-wrap">
+        {% if m.match.status == 'disputed' %}{{ status_action(m.match, 'active', 'Reinstate', "The match counts again and the ratings are recalculated. The players can't dispute it again.") }}{% endif %}
+        {% if m.match.status != 'void' %}{{ status_action(m.match, 'void', 'Void', "The match stops counting and the ratings go back. This can't be undone.") }}{% endif %}
+        <a class="btn" href="{{ url_for('admin_match_edit', match_id=m.match.id) }}">Edit</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if board.pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if board.page > 1 %}<a class="btn" href="{{ url_for('admin') }}?page={{ board.page - 1 }}" rel="prev">Newer</a>{% else %}<span></span>{% endif %}
+    <span class="muted">Page {{ board.page }} of {{ board.pages }}</span>
+    {% if board.page < board.pages %}<a class="btn" href="{{ url_for('admin') }}?page={{ board.page + 1 }}" rel="next">Older</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="empty">No matches yet.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="link-h">
+  <h2 class="section-h" id="link-h">Sign-in link</h2>
+  <p class="muted">A link for any email address, valid for {{ link_days }} days and for one use. Send it yourself; the domain check is skipped.</p>
+  {% if link %}
+  <div class="flash flash-success" role="status">
+    <p>Link for {{ link.email }}, valid until {{ link.expires_at | local_dt }}. It is shown only now.</p>
+    {% if link.warning %}<p class="flash flash-error">{{ link.warning }}</p>{% endif %}
+    <div class="field">
+      <label for="link-url">Sign-in link</label>
+      <input id="link-url" type="text" readonly value="{{ link.url }}">
+    </div>
+    <button type="button" class="btn" data-copy="link-url" hidden>Copy link</button>
+  </div>
+  {% endif %}
+  <form class="rec" method="post" action="{{ url_for('admin_link') }}">
+    <div class="field">
+      <label for="link-email">Email</label>
+      <input id="link-email" name="email" type="email" inputmode="email" autocapitalize="none" required value="{{ link_email or '' }}"
+        {%- if link_error %} aria-invalid="true" aria-describedby="link-error"{% endif %}>
+      {% if link_error %}<p class="error" id="link-error" role="alert">{{ link_error }}</p>{% endif %}
+    </div>
+    <button class="btn btn-primary" type="submit">Create link</button>
+  </form>
+</section>
+
+{% include "admin/merge.html" %}
+{% endblock %}

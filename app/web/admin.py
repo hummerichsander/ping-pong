@@ -1,0 +1,173 @@
+"""Admin page: decide disputes, void or correct matches, make sign-in links, merge players.
+
+Every route answers 404 to anyone who isn't an admin. See docs/spec.md, Matches and Players.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import get_db
+from app.models import Match, Player
+from app.services import admin as service
+from app.services import matches as matches_service
+from app.services import queries
+from app.timeutil import to_local
+from app.web.deps import require_admin
+from app.web.matches import FORMATS, MAX_GAMES, Entry, Form
+
+router = APIRouter(prefix="/admin", include_in_schema=False, dependencies=[Depends(require_admin)])
+
+Db = Annotated[Session, Depends(get_db)]
+Admin = Annotated[Player, Depends(require_admin)]
+
+
+def _render(request: Request, template: str, /, status_code: int = 200, **context) -> HTMLResponse:
+    return request.app.state.templates.TemplateResponse(request, template, context, status_code=status_code)
+
+
+def _redirect(request: Request, path: str) -> RedirectResponse:
+    return RedirectResponse(request.scope.get("root_path", "") + path, status_code=303)
+
+
+def _disputed(db: Session) -> list[Match]:
+    return list(
+        db.scalars(
+            select(Match)
+            .where(Match.status == "disputed")
+            .options(selectinload(Match.reporter), selectinload(Match.opponent))
+            .order_by(Match.status_changed_at, Match.id)
+        )
+    )
+
+
+def _index(request: Request, db: Session, page: int = 1, status_code: int = 200, **extra) -> HTMLResponse:
+    """The admin page: disputed matches, one page of all matches, the link form and the merge form."""
+    return _render(
+        request,
+        "admin/index.html",
+        status_code,
+        disputed=_disputed(db),
+        board=queries.match_page(db, page),
+        players=service.live_players(db),
+        link_days=service.LINK_DAYS,
+        **extra,
+    )
+
+
+def _load(db: Session, match_id: int) -> Match:
+    match = db.get(Match, match_id)
+    if match is None:
+        raise HTTPException(status_code=404)
+    return match
+
+
+def _local_minute(request: Request, dt) -> str:
+    """A naive UTC datetime as local wall time to the minute, the way `datetime-local` wants it."""
+    local = to_local(dt, request.app.state.settings).replace(second=0, microsecond=0, tzinfo=None)
+    return local.isoformat(timespec="minutes")
+
+
+@router.get("", response_class=HTMLResponse, name="admin")
+def index(request: Request, db: Db, admin: Admin, page: int = 1) -> HTMLResponse:
+    """Disputed matches, all matches with void and edit, the sign-in link form and the merge form."""
+    return _index(request, db, page)
+
+
+@router.post("/matches/{match_id}/status", response_class=HTMLResponse, name="admin_match_status")
+def match_status(request: Request, db: Db, admin: Admin, form: Form, match_id: int) -> Response:
+    """Set a disputed match back to `active`, or `void` any match (form field `status`)."""
+    match = _load(db, match_id)
+    try:
+        matches_service.admin_set_status(
+            db, request.app.state.settings, match, admin, str(form.get("status", ""))
+        )
+    except matches_service.MatchError as err:
+        return _index(request, db, status_code=422, error=str(err))
+    return _redirect(request, "/admin")
+
+
+def _entry_for(request: Request, match: Match) -> Entry:
+    """The edit form's values for a match as it is now."""
+    entry = Entry(best_of=match.best_of, played_at=_local_minute(request, match.played_at))
+    if match.detailed:
+        rows = [(str(g.reporter_points), str(g.opponent_points)) for g in match.games]
+        entry.games = rows + [("", "")] * (MAX_GAMES - len(rows))
+    else:
+        entry.quick = True
+        entry.quick_me, entry.quick_opp = str(match.reporter_games), str(match.opponent_games)
+    return entry
+
+
+def _edit_page(
+    request: Request, match: Match, entry: Entry, status_code: int = 200, error: str | None = None
+) -> HTMLResponse:
+    return _render(
+        request,
+        "admin/match_edit.html",
+        status_code,
+        match=match,
+        entry=entry,
+        error=error,
+        formats=FORMATS,
+        game_numbers=range(1, MAX_GAMES + 1),
+    )
+
+
+@router.get("/matches/{match_id}/edit", response_class=HTMLResponse, name="admin_match_edit")
+def match_edit(request: Request, db: Db, admin: Admin, match_id: int) -> HTMLResponse:
+    """The correction form for one match: format, scores and date."""
+    match = _load(db, match_id)
+    return _edit_page(request, match, _entry_for(request, match))
+
+
+@router.post("/matches/{match_id}/edit", response_class=HTMLResponse, name="admin_match_correct")
+def match_correct(request: Request, db: Db, admin: Admin, form: Form, match_id: int) -> Response:
+    """Correct format, scores and date; on invalid input nothing changes and the form is shown again (422)."""
+    match = _load(db, match_id)
+    entry = Entry.from_form(form)
+    original = _local_minute(request, match.played_at)
+    try:
+        games, quick = entry.scores()
+        matches_service.admin_correct(
+            db,
+            request.app.state.settings,
+            match,
+            admin,
+            entry.best_of,
+            games=games,
+            quick=quick,
+            played_local=None if entry.played_at in ("", original) else entry.played_local(),
+        )
+    except matches_service.MatchError as err:
+        return _edit_page(request, match, entry, 422, str(err))
+    return _redirect(request, f"/matches/{match_id}")
+
+
+@router.post("/links", response_class=HTMLResponse, name="admin_link")
+def make_link(request: Request, db: Db, admin: Admin, form: Form) -> Response:
+    """Make a 7-day sign-in link and show it once, on this response only."""
+    email = str(form.get("email", ""))
+    try:
+        link = service.create_login_link(db, request.app.state.settings, admin, email)
+    except service.AdminError as err:
+        return _index(request, db, status_code=422, link_error=str(err), link_email=email)
+    return _index(request, db, link=link)
+
+
+@router.post("/merge", response_class=HTMLResponse, name="admin_merge")
+def merge(request: Request, db: Db, admin: Admin, form: Form) -> Response:
+    """Merge the player in `remove` into the one in `keep`."""
+    ids = [str(form.get(name, "")) for name in ("keep", "remove")]
+    keep, remove = (db.get(Player, int(i)) if i.isdecimal() else None for i in ids)
+    try:
+        if keep is None or remove is None:
+            raise service.AdminError("Pick both players")
+        names = (keep.display_name, remove.display_name)
+        service.merge_players(db, request.app.state.settings, keep, remove)
+    except service.AdminError as err:
+        return _index(request, db, status_code=422, merge_error=str(err))
+    return _index(request, db, merged=names)

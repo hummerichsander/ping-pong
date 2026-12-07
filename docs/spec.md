@@ -41,6 +41,18 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   link" page. A confirmed new email is kept in the session (one hour) until `POST /auth/welcome` creates the
   player. `?next=` is carried through the link, confirm and onboarding and only accepts a path on this site
   (one leading `/`, no `//`, no backslash); anything else means `/`.
+- Admin page (`/admin`; 404 for everyone else, on every route including POSTs): the disputed matches with their
+  reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the sign-in link form
+  and the merge form. Void, reinstate and merge sit behind confirm dialogs. `GET/POST /admin/matches/{id}/edit`
+  corrects format, scores and date (quick entry or per game; the date is only changed when the field differs);
+  invalid input answers 422 and changes nothing. Every action rebuilds the ratings.
+- Admin sign-in link (`POST /admin/links`): valid 7 days, one use, any valid email address. A domain that is not
+  allowed still works but the page shows a warning. The link is shown once, on that response (with a copy
+  button), and is not stored in readable form.
+- Merge (`POST /admin/merge`, `keep` and `remove`): every match of `remove` (as reporter, opponent or status
+  changer) and every sign-in link it created moves to `keep`; `remove` is anonymised like a deleted account and
+  the ledger is rebuilt. Refused when it is the same player, when either is deleted, or when the two have played
+  each other (their matches would become matches against oneself).
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
   origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
   403. Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
