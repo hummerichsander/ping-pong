@@ -281,7 +281,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - Each rule is a small function `(h, f) -> bool` in a `RULES: dict[str, Callable]` that covers every code;
      `test_rules_cover_all_awards` checks this.
 
-### D1. Models and the first migration (sonnet + review)
+### D1. Models and the first migration (sonnet + review) — **done**
 
 - **Touches:** `app/models.py`, new `migrations/versions/0001_initial.py`, new `tests/test_models.py`,
   new `tests/test_migrations.py`, new `tests/factories.py`.
