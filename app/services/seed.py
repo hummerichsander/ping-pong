@@ -11,6 +11,7 @@ from app.config import Settings
 from app.db import WRITE_LOCK, Base
 from app.models import Game, Match, Player
 from app.services import ledger
+from app.services.auth import AVATAR_COLORS, AVATAR_FACES
 from app.timeutil import from_local, to_local, utcnow
 
 NAMES = (
@@ -39,8 +40,6 @@ NAMES = (
     "Kenji U.",
     "Marta Q.",
 )
-COLORS = ("orange", "cream", "mint", "sky", "lilac", "rose", "lemon", "ink")
-FACES = ("happy", "grin", "wink", "cool", "focused", "sleepy", "surprised", "smug")
 QUICK_SHARE = 0.3
 DISPUTED = 2
 VOIDED = 1
@@ -98,8 +97,8 @@ def seed(
                 email=f"{name.lower().replace(' ', '.').rstrip('.')}@{domain}",
                 display_name=name,
                 name_key=name.lower(),
-                avatar_color=rng.choice(COLORS),
-                avatar_face=rng.choice(FACES),
+                avatar_color=rng.choice(AVATAR_COLORS),
+                avatar_face=rng.choice(AVATAR_FACES),
                 created_at=now - timedelta(days=days + 1),
             )
             db.add(person)

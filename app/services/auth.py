@@ -22,7 +22,8 @@ from app.timeutil import utcnow
 AVATAR_COLORS = ("orange", "cream", "mint", "sky", "lilac", "rose", "lemon", "ink")
 AVATAR_FACES = ("happy", "grin", "wink", "cool", "focused", "sleepy", "surprised", "smug")
 NAME_MIN, NAME_MAX = 2, 24
-LINK_TTL = timedelta(minutes=30)
+LINK_MINUTES = 30
+LINK_TTL = timedelta(minutes=LINK_MINUTES)
 LINK_WINDOW_S = 15 * 60
 LINKS_PER_EMAIL = 3
 LINKS_PER_IP = 10

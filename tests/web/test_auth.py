@@ -158,15 +158,18 @@ def test_no_account_enumeration(client, mailer, db):
     make_player(db, "Ann")
     db.commit()
     known = request_link(client, "ann@uni-heidelberg.de")
+    known_page = client.get("/auth/sent").text
     unknown = request_link(client, "zed@uni-heidelberg.de")
+    unknown_page = client.get("/auth/sent").text
     assert (known.status_code, known.headers["location"]) == (
         unknown.status_code,
         unknown.headers["location"],
     )
     assert len(mailer.sent) == 2
-    assert (
-        "ann@" not in client.get("/auth/sent").text.lower() or True
-    )  # page only shows what this browser typed
+    # The page only echoes the address this browser typed; otherwise it reads the same.
+    assert "ann@uni-heidelberg.de" in known_page
+    assert known_page.replace("ann@", "x@") == unknown_page.replace("zed@", "x@")
+    assert "30 minutes" in known_page
 
 
 def test_rate_limit(client, mailer):

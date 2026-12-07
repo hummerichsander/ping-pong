@@ -83,7 +83,7 @@ def login_submit(
 
     raw = auth.create_token(db, email, auth.LINK_TTL)
     body = state.templates.get_template("emails/login.txt").render(
-        url=auth.login_url(settings, raw, next_url), minutes=int(auth.LINK_TTL.total_seconds() // 60)
+        url=auth.login_url(settings, raw, next_url), minutes=auth.LINK_MINUTES
     )
     background.add_task(mail.send_safely, state.mailer, email, "Your Spin Physics sign-in link", body)
     request.session["sent_to"] = email
@@ -93,7 +93,7 @@ def login_submit(
 @router.get("/sent", response_class=HTMLResponse, name="sent")
 def sent(request: Request):
     """ "Check your inbox"; shows the address the link went to when this browser asked for it."""
-    return _render(request, "auth/sent.html", email=request.session.get("sent_to"))
+    return _render(request, "auth/sent.html", email=request.session.get("sent_to"), minutes=auth.LINK_MINUTES)
 
 
 @router.get("/confirm", response_class=HTMLResponse, name="confirm")
@@ -107,6 +107,7 @@ def confirm_form(request: Request, db: Db, token: str = "", next: str = "/"):
         token=token,
         next_url=auth.safe_next(next),
         valid=valid,
+        minutes=auth.LINK_MINUTES,
     )
 
 
@@ -121,7 +122,15 @@ def confirm_submit(
     next_url = auth.safe_next(next)
     email = auth.consume_token(db, token) if token else None
     if email is None:
-        return _render(request, "auth/confirm.html", 400, token="", next_url=next_url, valid=False)
+        return _render(
+            request,
+            "auth/confirm.html",
+            400,
+            token="",
+            next_url=next_url,
+            valid=False,
+            minutes=auth.LINK_MINUTES,
+        )
     player = auth.find_player(db, email)
     if player is not None:
         auth.record_login(db, player)

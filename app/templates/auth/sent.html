@@ -16,7 +16,7 @@
   <h1>Check your inbox</h1>
   <p>
     {% if email %}If <strong>{{ email }}</strong> is allowed to sign in, a{% else %}If that address is allowed to sign in, a{% endif %}
-    link is on its way. It works for 30 minutes and only once.
+    link is on its way. It works for {{ minutes }} minutes and only once.
   </p>
   <p class="muted">Nothing arrived? Look in the spam folder, or <a href="{{ url_for('login') }}">ask for a new link</a>.</p>
 </section>
