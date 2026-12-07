@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{#- Settings: name, ball colour and face (the same picker as onboarding, served by /auth/faces), sign out and
+    deleting the account. -#}
+{% from "macros/avatar.html" import avatar %}
+{% set active = 'profile' %}
+{% block title %}Settings · Spin Physics{% endblock %}
+{% block content %}
+<h1 class="page-h">Settings</h1>
+<section class="auth auth-wide card">
+  <h2 class="section-h">Your look</h2>
+  {% if saved %}<p class="flash flash-success" role="status">Saved.</p>{% endif %}
+  <form method="post" action="{{ url_for('settings_save') }}">
+    <div class="field">
+      <label for="name">Display name</label>
+      <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required
+        value="{{ name }}"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+      <p class="hint">2 to 24 characters, unique.</p>
+      {% if error %}<p class="error" id="name-error" role="alert">{{ error }}</p>{% endif %}
+    </div>
+    <fieldset class="choice-row" aria-label="Ball colour">
+      <legend>Ball colour</legend>
+      {% for c in colors %}
+      <label class="choice">
+        <input type="radio" name="color" value="{{ c }}"{% if c == color %} checked{% endif %}
+          hx-get="{{ url_for('faces') }}" hx-trigger="change" hx-include="closest form"
+          hx-target="#picker" hx-swap="outerHTML">
+        {{ avatar(c, 'happy', 40) }}<span class="sr-only">{{ c }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% include "auth/_picker.html" %}
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+</section>
+
+<section class="auth auth-wide card" aria-labelledby="account-h">
+  <h2 class="section-h" id="account-h">Account</h2>
+  <p class="muted">Signed in as <b>{{ current_user.email }}</b>.</p>
+  <div class="row-wrap">
+    <a class="btn" href="{{ url_for('profile', player_id=current_user.id) }}">View profile</a>
+    <form method="post" action="{{ url_for('logout') }}"><button class="btn" type="submit">Sign out</button></form>
+  </div>
+</section>
+
+<section class="auth auth-wide card" aria-labelledby="delete-h">
+  <h2 class="section-h" id="delete-h">Delete account</h2>
+  <p>This removes your email address and your name. Your matches stay, so nobody else's rating changes; they show
+    you as "Former player". You can't undo this.</p>
+  <button type="button" class="btn" data-confirm="delete-dialog" hidden>Delete my account</button>
+  <dialog id="delete-dialog" class="confirm" aria-labelledby="delete-title">
+    <form method="post" action="{{ url_for('account_delete') }}">
+      <h2 id="delete-title" class="section-h">Delete your account?</h2>
+      <p>Your email and name are removed and you are signed out. Your matches stay as "Former player".</p>
+      <div class="row-wrap">
+        <button class="btn btn-primary" type="submit">Delete account</button>
+        <button class="btn" type="submit" formmethod="dialog" formnovalidate>Keep it</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>
+    <form method="post" action="{{ url_for('account_delete') }}"><button class="btn" type="submit">Delete my account</button></form>
+  </noscript>
+</section>
+{% endblock %}

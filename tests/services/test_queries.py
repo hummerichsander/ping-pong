@@ -241,3 +241,88 @@ def test_matches_table_untouched(db, settings, pair):
     queries.leaderboard(db, settings, "semester", now=NOW)
     queries.semester_counters(db, settings, now=NOW)
     assert before == [(m.id, m.status) for m in db.query(Match)]
+
+
+# --- Profile ---
+
+
+def test_head_to_head_counts_wins_and_losses(db, settings, pair):
+    ada, bob = pair
+    cy = make_player(db, "Cy")
+    make_match(db, ada, bob, played_at=NOW - timedelta(days=5))
+    make_match(db, bob, ada, played_at=NOW - timedelta(days=4))  # Bob wins as reporter
+    make_match(db, ada, bob, played_at=NOW - timedelta(days=3))
+    make_match(db, cy, ada, played_at=NOW - timedelta(days=1))
+    make_match(db, ada, cy, played_at=NOW - timedelta(days=2), status="void")  # doesn't count
+    rebuild(db, settings)
+    rows = queries.head_to_head(db, ada)
+    assert [r.opponent.display_name for r in rows] == ["Cy", "Bob"]  # most recent first
+    bob_row = rows[1]
+    assert (bob_row.played, bob_row.wins, bob_row.losses) == (3, 2, 1)
+    assert bob_row.last_played == NOW - timedelta(days=3)
+    assert bob_row.win_rate == pytest.approx(2 / 3)
+    assert (rows[0].played, rows[0].wins, rows[0].losses) == (1, 0, 1)
+
+
+def test_nemesis_min_matches(db, settings, pair):
+    ada, bob = pair
+    for i in range(2):
+        make_match(db, bob, ada, played_at=NOW - timedelta(days=5, hours=-i))
+    rebuild(db, settings)
+    rows = queries.head_to_head(db, ada)
+    assert queries.nemesis(rows) is None  # lost twice only
+    make_match(db, bob, ada, played_at=NOW - timedelta(days=4))
+    rebuild(db, settings)
+    found = queries.nemesis(queries.head_to_head(db, ada))
+    assert found is not None and found.opponent.id == bob.id
+    # Bob's favourite is Ada, and Ada has no favourite.
+    assert queries.favourite(queries.head_to_head(db, bob)).opponent.id == ada.id
+    assert queries.favourite(queries.head_to_head(db, ada)) is None
+    assert queries.nemesis(queries.head_to_head(db, bob)) is None
+
+
+def test_nemesis_is_the_lowest_win_rate(db, settings, pair):
+    ada, bob = pair
+    cy = make_player(db, "Cy")
+    for i in range(4):  # Bob beats Ada 3 of 4, Cy beats her 4 of 4
+        make_match(
+            db, bob if i < 3 else ada, ada if i < 3 else bob, played_at=NOW - timedelta(days=9, hours=-i)
+        )
+        make_match(db, cy, ada, played_at=NOW - timedelta(days=8, hours=-i))
+    rebuild(db, settings)
+    assert queries.nemesis(queries.head_to_head(db, ada)).opponent.id == cy.id
+
+
+def test_rating_history_leads_with_the_start_rating(db, settings, pair):
+    ada, bob = pair
+    assert queries.rating_history(db, ada) == []
+    play(db, settings, ada, bob, 3)
+    history = queries.rating_history(db, ada)
+    assert len(history) == 4 and history[0] == 1000.0
+    assert history == sorted(history) and history[-1] == pytest.approx(ada.rating)
+
+
+def test_player_awards_marks_locked_ones(db, settings, pair):
+    ada, bob = pair
+    play(db, settings, ada, bob, 1)
+    slots = {s.award.code: s for s in queries.player_awards(db, ada)}
+    assert slots["first_contact"].earned_at is not None
+    assert slots["avogadro"].earned_at is None
+    assert len(slots) == len(queries.AWARDS)
+
+
+def test_profile_of_a_player_without_matches(db, settings):
+    ada = make_player(db, "Ada")
+    data = queries.profile(db, settings, ada)
+    assert data.rank is None and data.history == [] and data.head_to_head == [] and data.recent == []
+    assert data.nemesis is None and data.favourite is None
+    assert data.tier.name == "PhD Student"
+
+
+def test_profile_rank_and_recent(db, settings, pair):
+    ada, bob = pair
+    play(db, settings, ada, bob, 5)
+    data = queries.profile(db, settings, ada)
+    assert data.rank == 1 and queries.profile(db, settings, bob).rank == 2
+    assert len(data.recent) == 5 and data.recent[0].match.played_at >= data.recent[-1].match.played_at
+    assert data.favourite is not None and data.favourite.opponent.id == bob.id

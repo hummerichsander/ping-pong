@@ -105,6 +105,15 @@ links with a status tag and a Newer/Older pager. The ball burst is `canvas[data-
 and white balls under gravity for about 1.2 s; it removes itself, is dropped under reduced motion, and `?new=1` is
 removed from the address so a reload doesn't replay it.
 
+## Profile and settings
+
+No mockups. `players/profile.html` is a `.ds` header card (avatar with `view-transition-name: player-{id}`, name,
+tier badge, rank, big rating), the rating chart in a `.panel` (`macros/charts.html`: faint tier bands with their
+names, dashed floors, a halftone area, a self-drawing line, an orange end dot), `.stat` cards, `.award-card`s for
+nemesis and favourite, the `.lb` table for head to head, a `.shelf` of award coins (locked ones dashed and
+greyed) and the Home match rows. `players/settings.html` reuses the onboarding picker and the `<dialog class="confirm">`
+pattern (with a `<noscript>` form) for deleting the account.
+
 ## Components and templating
 
 `app/static/css/app.css` holds the tokens and these components: `.card`, `.panel`, `.btn` / `.btn-primary`, `.chip`,

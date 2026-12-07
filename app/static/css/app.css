@@ -866,3 +866,34 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
   .md-score { font-size: 56px; }
   .match-list a.m-phone { padding: 14px 0; }
 }
+
+/* Profile and settings (players/profile.html, players/settings.html) */
+.pf-ds { border-radius: 12px; margin-top: 6px; }
+.pf-head { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.pf-avatar { display: block; flex: none; line-height: 0; }
+.pf-who { flex: 1; min-width: 0; }
+.pf-name { margin: 0 0 6px; font-size: 26px; overflow-wrap: anywhere; }
+.pf-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-edit { margin-top: 10px; }
+.pf-rating { flex: none; text-align: right; }
+.pf-rating .rc-num { font-size: 34px; }
+.pf-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.pf-note { margin: 14px 0 0; font-size: 14px; }
+.pf-rival-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.chart-panel { padding: 10px 12px; }
+.rating-chart { display: block; width: 100%; height: auto; }
+.lb.h2h { min-width: 0; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.shelf-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card); border: 2px solid var(--ink); border-radius: 10px; }
+.shelf-name { font: 650 16px/1.2 var(--font-head); font-variation-settings: 'SOFT' 100; }
+.shelf-what { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.shelf-item.is-locked { background: transparent; border-style: dashed; }
+.shelf-item.is-locked .coin { filter: grayscale(1); opacity: .4; }
+.tag.mono { font-weight: 700; }
+@media (min-width: 900px) {
+  .pf-head { gap: 22px; padding: 22px 26px; }
+  .pf-name { font-size: 38px; }
+  .pf-rating .rc-num { font-size: 52px; }
+  .chart-panel { padding: 16px 20px; }
+}
+.auth > .section-h:first-child { margin-top: 0; }

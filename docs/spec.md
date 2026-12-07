@@ -23,6 +23,18 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   a ball colour and a face. Only then is the player created.
 - A player can edit name, colour and face, and delete their account. Deleting anonymises it: the email is removed,
   the name becomes "Former player", and the matches stay, so nobody else's rating changes.
+- Settings (`/me`, sign-in needed) change name (same rules as onboarding, unique ignoring case; "Former player"
+  is not allowed), colour and face, and offer sign-out and account deletion. Deleting also removes unused sign-in
+  links for the email, signs the browser out and sets `name_key` to the placeholder `former-{id}` (the shown name
+  stays "Former player"), so any number of accounts can be deleted. The old profile URL keeps working: it shows
+  "Former player" (cream, sleepy avatar), their rating history and matches, and never an email.
+- Profile (`/players/{id}`, public): avatar, tier, rank (or "Visiting researcher"), rating, points to the next
+  tier, rating chart (rating after each counted match, led by the start rating, over tier bands), W–L, current
+  and best streak, win rate, **nemesis** and **favourite opponent**, head-to-head table (counted matches only,
+  most recently played first), the award shelf (all awards, locked ones greyed with the way to earn them) and
+  the 8 latest matches of any status. Nemesis is the opponent with the lowest win rate among those played at
+  least 3 times and lost to more often than beaten; favourite is the highest win rate among those played at
+  least 3 times and beaten more often than lost to; either is absent if nobody qualifies.
 - Admins are the players whose email is in `ADMIN_EMAILS` (comma-separated). Nothing about admin status is stored.
 - Details of the flow: `POST /auth/login` redirects to `/auth/sent` (a link request that is over a rate limit
   answers 429 on the form). `GET /auth/confirm` on an unknown, used or expired token answers 400 with a "get a new

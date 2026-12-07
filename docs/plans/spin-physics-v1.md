@@ -598,7 +598,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    gravity, about 1.2 s, skipped under reduced motion.
 5. `GET /matches` lists matches newest first, 30 per page with `?page=`.
 
-### W3. Profile and settings (sonnet)
+### W3. Profile and settings (sonnet) — **done**
 
 - **Touches:** `app/services/queries.py`, new `app/services/players.py`, new `app/web/players.py`,
   new `app/templates/players/profile.html`, new `app/templates/players/settings.html`,

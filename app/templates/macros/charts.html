@@ -1,0 +1,65 @@
+{#- Charts as inline SVG. They use the global `tiers` (app/domain/tiers.py). -#}
+
+{#- rating_chart(points, w=640, h=240)
+    A player's rating over match number: faint tier bands with their names, dashed lines on the tier floors, a
+    halftone area under the line and a line that draws itself (the `spark` class). `points` is a list of
+    ratings, oldest first. The drawing is `w` by `h` units and scales to the width of its box. One point is a
+    dot, no points an empty box saying so; the rating range is never narrower than 100 points, so nothing
+    divides by zero. -#}
+{% macro rating_chart(points, w=640, h=240) -%}
+{%- set pts = points | list -%}
+{%- set pad_l = 8 -%}{%- set pad_r = 12 -%}{%- set pad_t = 12 -%}{%- set pad_b = 24 -%}
+{%- set plot_w = w - pad_l - pad_r -%}
+{%- set plot_h = h - pad_t - pad_b -%}
+{%- if not pts %}
+<svg class="rating-chart" viewBox="0 0 {{ w }} {{ h }}" role="img" aria-label="No rating history yet" focusable="false">
+<rect x="{{ pad_l }}" y="{{ pad_t }}" width="{{ plot_w }}" height="{{ plot_h }}" fill="url(#dots-7)" opacity=".12"/>
+<text x="{{ w / 2 }}" y="{{ h / 2 }}" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="15" font-weight="600" fill="#3d4757">No rating history yet</text>
+</svg>
+{%- else -%}
+{%- set lo0 = (pts | min) - 20 -%}
+{%- set hi0 = (pts | max) + 20 -%}
+{%- set mid = (lo0 + hi0) / 2 -%}
+{%- set lo = lo0 if hi0 - lo0 >= 100 else mid - 50 -%}
+{%- set hi = hi0 if hi0 - lo0 >= 100 else mid + 50 -%}
+{%- set span = hi - lo -%}
+{%- set steps = [pts | length - 1, 1] | max -%}
+{%- set ns = namespace(xy=[]) -%}
+{%- for v in pts -%}
+{%- set x = pad_l + (plot_w / 2 if pts | length == 1 else loop.index0 * plot_w / steps) -%}
+{%- set y = pad_t + (hi - v) * plot_h / span -%}
+{%- set ns.xy = ns.xy + ['%.1f,%.1f' | format(x, y)] -%}
+{%- endfor -%}
+{%- set line = ns.xy | join(' ') -%}
+{%- set last = ns.xy[-1].split(',') -%}
+{%- set floor_y = pad_t + plot_h %}
+<svg class="rating-chart" viewBox="0 0 {{ w }} {{ h }}" role="img" aria-label="Rating {{ 'over ' ~ (pts | length - 1) ~ (' match' if pts | length == 2 else ' matches') ~ ', ' if pts | length > 1 else '' }}from {{ pts[0] | round | int }} to {{ pts[-1] | round | int }}" focusable="false">
+{%- for tier in tiers %}
+{%- set above = tiers[loop.index] if not loop.last else none -%}
+{%- set b_lo = [tier.floor, lo] | max -%}
+{%- set b_hi = [above.floor, hi] | min if above else hi -%}
+{%- if b_hi > b_lo %}
+{%- set y_top = pad_t + (hi - b_hi) * plot_h / span -%}
+{%- set y_bot = pad_t + (hi - b_lo) * plot_h / span %}
+<rect x="{{ pad_l }}" y="{{ '%.1f' | format(y_top) }}" width="{{ plot_w }}" height="{{ '%.1f' | format(y_bot - y_top) }}" fill="{{ '#1f5aa6' if loop.index0 is odd else '#1b2433' }}" opacity=".07"/>
+{%- if y_bot - y_top >= 16 %}
+<text x="{{ pad_l + 6 }}" y="{{ '%.1f' | format(y_top + 12) }}" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">{{ tier.name }}</text>
+{%- endif %}
+{%- if tier.floor > lo and tier.floor < hi %}
+<path d="M{{ pad_l }} {{ '%.1f' | format(y_bot) }} H{{ w - pad_r }}" stroke="#1b2433" stroke-opacity=".28" stroke-width="1" stroke-dasharray="4 4" fill="none"/>
+{%- endif %}
+{%- endif %}
+{%- endfor %}
+{%- if pts | length > 1 %}
+<polygon points="{{ pad_l }},{{ floor_y }} {{ line }} {{ w - pad_r }},{{ floor_y }}" fill="url(#dots-table)" opacity=".6"/>
+<polyline class="spark" pathLength="1" points="{{ line }}" fill="none" stroke="#1b2433" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+{%- endif %}
+<circle cx="{{ last[0] }}" cy="{{ last[1] }}" r="5" fill="#ff7a1a" stroke="#1b2433" stroke-width="2.5"/>
+<path d="M{{ pad_l }} {{ floor_y }} H{{ w - pad_r }}" stroke="#1b2433" stroke-width="1.5" fill="none"/>
+<text x="{{ pad_l }}" y="{{ h - 6 }}" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">start</text>
+{%- if pts | length > 1 %}
+<text x="{{ w - pad_r }}" y="{{ h - 6 }}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">match {{ pts | length - 1 }}</text>
+{%- endif %}
+</svg>
+{%- endif %}
+{%- endmacro %}

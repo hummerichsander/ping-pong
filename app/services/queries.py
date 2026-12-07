@@ -571,3 +571,149 @@ def opponent_choices(
     elif selected_id is not None:
         chosen.sort(key=lambda p: p.id != selected_id)
     return chosen
+
+
+# --- Profile ----------------------------------------------------------------------------------------------
+
+NEMESIS_MIN_MATCHES = 3
+RECENT_MATCHES = 8
+
+
+@dataclass(frozen=True)
+class HeadToHead:
+    """How `player` fares against one opponent in counted matches."""
+
+    opponent: Player
+    played: int
+    wins: int
+    losses: int
+    last_played: datetime
+
+    @property
+    def win_rate(self) -> float:
+        """Share of the matches `player` won, 0 to 1."""
+        return self.wins / self.played
+
+
+@dataclass(frozen=True)
+class AwardSlot:
+    """One award on a profile's shelf; `earned_at` is `None` while it is still locked."""
+
+    award: Award
+    earned_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Profile:
+    """Everything a profile page shows.
+
+    `rank` is `None` for a visiting researcher and for a deleted player. `history` is the rating after each
+    counted match, led by the rating before the first one (empty without matches).
+    """
+
+    player: Player
+    tier: Tier
+    progress: Progress
+    rank: int | None
+    history: list[float]
+    head_to_head: list[HeadToHead]
+    nemesis: HeadToHead | None
+    favourite: HeadToHead | None
+    awards: list[AwardSlot]
+    recent: list[MatchRow]
+
+
+def head_to_head(db: Session, player: Player) -> list[HeadToHead]:
+    """One row per opponent `player` has played in counted matches, most recently played first.
+
+    Deleted opponents are included (they are shown as "Former player").
+    """
+    matches = db.scalars(
+        select(Match)
+        .where(
+            Match.status == "active",
+            (Match.reporter_id == player.id) | (Match.opponent_id == player.id),
+        )
+        .options(selectinload(Match.reporter), selectinload(Match.opponent))
+        .order_by(Match.played_at, Match.id)
+    )
+    tally: dict[int, list] = {}
+    for match in matches:
+        other = match.opponent if match.reporter_id == player.id else match.reporter
+        entry = tally.setdefault(other.id, [other, 0, 0, 0, match.played_at])
+        entry[1] += 1
+        entry[2 if match.winner_id == player.id else 3] += 1
+        entry[4] = match.played_at
+    rows = [HeadToHead(*entry) for entry in tally.values()]
+    rows.sort(key=lambda r: (r.last_played, r.opponent.id), reverse=True)
+    return rows
+
+
+def nemesis(rows: list[HeadToHead]) -> HeadToHead | None:
+    """The opponent `player` loses to most: the lowest win rate among those played at least 3 times and
+    lost to more often than beaten (more matches, then name, break ties). `None` if nobody qualifies."""
+    pool = [r for r in rows if r.played >= NEMESIS_MIN_MATCHES and r.losses > r.wins]
+    return min(pool, key=lambda r: (r.win_rate, -r.played, r.opponent.name_key), default=None)
+
+
+def favourite(rows: list[HeadToHead]) -> HeadToHead | None:
+    """The opponent `player` beats most: the highest win rate among those played at least 3 times and
+    beaten more often than lost to (more matches, then name, break ties). `None` if nobody qualifies."""
+    pool = [r for r in rows if r.played >= NEMESIS_MIN_MATCHES and r.wins > r.losses]
+    return min(pool, key=lambda r: (-r.win_rate, -r.played, r.opponent.name_key), default=None)
+
+
+def rating_history(db: Session, player: Player) -> list[float]:
+    """The rating before the first counted match, then the rating after each, oldest first."""
+    changes = db.scalars(
+        select(RatingChange)
+        .where(RatingChange.player_id == player.id)
+        .order_by(RatingChange.played_at, RatingChange.match_id)
+    ).all()
+    return [changes[0].rating_before, *(c.rating_after for c in changes)] if changes else []
+
+
+def player_awards(db: Session, player: Player) -> list[AwardSlot]:
+    """Every award in catalogue order, with the date the player earned it (`None`: locked)."""
+    earned = {
+        a.code: a.earned_at for a in db.scalars(select(PlayerAward).where(PlayerAward.player_id == player.id))
+    }
+    return [AwardSlot(award, earned.get(award.code)) for award in AWARDS]
+
+
+def recent_matches(db: Session, player: Player, n: int = RECENT_MATCHES) -> list[MatchRow]:
+    """The `n` latest matches of `player` of any status, newest first."""
+    matches = db.scalars(
+        select(Match)
+        .where((Match.reporter_id == player.id) | (Match.opponent_id == player.id))
+        .options(selectinload(Match.games), selectinload(Match.reporter), selectinload(Match.opponent))
+        .order_by(Match.played_at.desc(), Match.id.desc())
+        .limit(n)
+    ).all()
+    return [_match_row(m) for m in matches]
+
+
+def profile(db: Session, settings: Settings, player: Player) -> Profile:
+    """The profile of `player`: standing, rating history, head-to-head, awards and recent matches.
+
+    `settings` is unused today; it is passed for symmetry with the other queries.
+    """
+    del settings
+    rank = None
+    if not player.is_deleted:
+        ranked = _ranked_players(_live_players(db))
+        rank = next((i for i, p in enumerate(ranked, start=1) if p.id == player.id), None)
+    rows = head_to_head(db, player)
+    progress = tiers.progress(player.rating)
+    return Profile(
+        player=player,
+        tier=progress.tier,
+        progress=progress,
+        rank=rank,
+        history=rating_history(db, player),
+        head_to_head=rows,
+        nemesis=nemesis(rows),
+        favourite=favourite(rows),
+        awards=player_awards(db, player),
+        recent=recent_matches(db, player),
+    )

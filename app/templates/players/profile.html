@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{#- A player's profile. There is no mockup: it is built from the Home and Leaderboard pieces (cards with `.ds`
+    shadows, section headings, stat cards, award coins, the leaderboard table). Data: queries.profile(). -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/charts.html" import rating_chart %}
+{% from "macros/ui.html" import coin, tier_badge, delta %}
+{% set player = profile.player %}
+{% set active = 'profile' if own else '' %}
+
+{% macro streak_text(n) -%}{% if n > 0 %}W{{ n }}{% elif n < 0 %}L{{ -n }}{% else %}–{% endif %}{%- endmacro %}
+
+{% macro rival(label, row, blurb) -%}
+<div class="ds"><div class="award-card">
+  {{ player_avatar(row.opponent, 48) }}
+  <div>
+    <div class="pf-rival-label">{{ label }}</div>
+    <div class="award-title"><a href="{{ url_for('profile', player_id=row.opponent.id) }}">{{ row.opponent.display_name }}</a></div>
+    <div class="award-what mono">{{ row.wins }}–{{ row.losses }} · {{ blurb }}</div>
+  </div>
+</div></div>
+{%- endmacro %}
+
+{% block title %}{{ player.display_name }} · Spin Physics{% endblock %}
+
+{% block content %}
+<div class="ds pf-ds">
+  <section class="card pf-head" aria-label="{{ player.display_name }}">
+    <span class="pf-avatar" style="view-transition-name: player-{{ player.id }}">{{ player_avatar(player, 88) }}</span>
+    <div class="pf-who">
+      <h1 class="pf-name">{{ player.display_name }}</h1>
+      <div class="pf-tags">
+        {{ tier_badge(profile.tier) }}
+        {% if profile.rank %}<span class="tag mono">#{{ profile.rank }}</span>
+        {% elif not player.is_deleted %}<span class="tag">Visiting researcher</span>{% endif %}
+      </div>
+      {% if own %}<a class="btn pf-edit" href="{{ url_for('settings') }}">Edit profile</a>{% endif %}
+    </div>
+    <div class="pf-rating">
+      <div class="rc-num mono">{{ player.rating | rating }}</div>
+      <div class="pf-sub">{% if profile.progress.next %}{{ profile.progress.points_to_next | round(0, 'ceil') | int }} pts to {{ profile.progress.next.name }}{% else %}top tier{% endif %}</div>
+    </div>
+  </section>
+</div>
+{% if player.is_deleted %}<p class="muted pf-note">This account was deleted. Its matches stay on the ladder.</p>
+{% elif not profile.rank %}<p class="muted pf-note">{{ [5 - player.matches_played, 0] | max }} more counted {{ 'match' if player.matches_played == 4 else 'matches' }} and {{ player.display_name }} gets a rank.</p>{% endif %}
+
+<section aria-labelledby="chart-h">
+  <h2 class="section-h" id="chart-h">Rating</h2>
+  <div class="ds"><div class="panel chart-panel">{{ rating_chart(profile.history, 640, 240) }}</div></div>
+</section>
+
+<section aria-labelledby="stats-h">
+  <h2 class="section-h" id="stats-h">Record</h2>
+  <div class="stat-grid">
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num">{{ player.wins }}–{{ player.losses }}</div>
+      <div class="stat-label">wins–losses</div>
+      <div class="stat-note">{{ player.matches_played }} counted {{ 'match' if player.matches_played == 1 else 'matches' }}</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num {{ 'win' if player.streak > 0 else 'loss' if player.streak < 0 }}">{{ streak_text(player.streak) }}</div>
+      <div class="stat-label">current streak</div>
+      <div class="stat-note">{{ 'wins in a row' if player.streak > 0 else 'losses in a row' if player.streak < 0 else 'no matches yet' }}</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in">
+      <div class="stat-num">{{ player.best_streak or '–' }}</div>
+      <div class="stat-label">best streak</div>
+      <div class="stat-note">wins in a row</div>
+    </div></div>
+    <div class="ds stat"><div class="stat-in is-ball">
+      <div class="stat-num">{{ ((player.wins * 100 / player.matches_played) | round | int ~ '%') if player.matches_played else '–' }}</div>
+      <div class="stat-label">win rate</div>
+      <div class="stat-note">of counted matches</div>
+    </div></div>
+  </div>
+</section>
+
+<section aria-labelledby="rivals-h">
+  <h2 class="section-h" id="rivals-h">Rivals</h2>
+  {% if profile.nemesis or profile.favourite %}
+  <div class="award-grid">
+    {% if profile.nemesis %}{{ rival('Nemesis', profile.nemesis, ((profile.nemesis.win_rate * 100) | round | int ~ '% won')) }}{% endif %}
+    {% if profile.favourite %}{{ rival('Favourite opponent', profile.favourite, ((profile.favourite.win_rate * 100) | round | int ~ '% won')) }}{% endif %}
+  </div>
+  {% else %}
+  <p class="empty">A nemesis or a favourite opponent shows up after 3 matches against the same player.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="h2h-h">
+  <h2 class="section-h" id="h2h-h">Head to head</h2>
+  {% if profile.head_to_head %}
+  <div class="ds"><div class="panel lb-panel">
+    <div class="lb-scroll">
+    <table class="lb h2h">
+      <thead><tr>
+        <th scope="col">Opponent</th><th class="num" scope="col">Played</th><th class="num" scope="col">W–L</th><th class="num" scope="col">Last played</th>
+      </tr></thead>
+      <tbody>
+        {% for r in profile.head_to_head %}
+        <tr>
+          <td><a class="lb-player" href="{{ url_for('profile', player_id=r.opponent.id) }}">{{ player_avatar(r.opponent, 32) }}<span class="lb-name"><b>{{ r.opponent.display_name }}</b></span></a></td>
+          <td class="num mono">{{ r.played }}</td>
+          <td class="num mono">{{ r.wins }}–{{ r.losses }}</td>
+          <td class="num mono">{{ r.last_played | ago }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div></div>
+  {% else %}
+  <p class="empty">No counted matches yet.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="shelf-h">
+  <h2 class="section-h" id="shelf-h">Awards <span class="h-sub mono">{{ profile.awards | selectattr('earned_at') | list | length }} / {{ profile.awards | length }}</span></h2>
+  <ul class="shelf">
+    {% for slot in profile.awards %}
+    <li class="shelf-item{{ '' if slot.earned_at else ' is-locked' }}">
+      {{ coin(slot.award, 48) }}
+      <div>
+        <div class="shelf-name">{{ slot.award.name }}</div>
+        <div class="shelf-what">{% if slot.earned_at %}<span class="mono">{{ slot.earned_at | local_dt('%d %b %Y') }}</span>{% else %}Locked · {{ (slot.award.description[0] | lower ~ slot.award.description[1:]).rstrip('.') }}{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section aria-labelledby="recent-h">
+  <div class="section-head"><h2 class="section-h" id="recent-h">Recent matches</h2>{% if profile.recent %}<a href="{{ nav_url('matches') }}">All</a>{% endif %}</div>
+  {% if profile.recent %}
+  <div class="ds"><ul class="panel match-list">
+    {% for m in profile.recent %}
+    <li class="match-row">
+      <a class="m-phone" href="{{ url_for('match_detail', match_id=m.match.id) }}">
+        <span class="m-avatars">{{ player_avatar(m.winner, 34) }}<span>{{ player_avatar(m.loser, 28) }}</span></span>
+        <span class="m-text"><span><b>{{ m.winner.display_name }}</b> <span class="muted-2">beat</span> {{ m.loser.display_name }}{% if m.match.status != 'active' %} <span class="tag tag-accent">{{ m.match.status }}</span>{% endif %}</span>
+          {% if m.games_text %}<span class="m-games mono">{{ m.games_text }}</span>{% endif %}</span>
+        <span class="m-end"><b class="m-score mono {{ 'win' if m.winner.id == player.id else 'loss' }}">{{ m.games_won }}–{{ m.games_lost }}</b><span class="m-ago">{{ m.match.played_at | ago }}</span></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul></div>
+  {% else %}
+  <p class="empty">No matches yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

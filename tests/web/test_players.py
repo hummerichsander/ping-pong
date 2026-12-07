@@ -1,0 +1,192 @@
+"""Profile page, settings and deleting an account."""
+
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.models import LoginToken, Match, Player
+from app.services.ledger import rebuild
+from app.timeutil import utcnow
+from tests.conftest import login
+from tests.factories import make_match, make_player
+
+ADA = "ada@uni-heidelberg.de"
+
+
+def rating_of(db, player_id):
+    db.expire_all()
+    return db.get(Player, player_id).rating
+
+
+@pytest.fixture
+def ada(client):
+    return login(client, ADA, "Ada")
+
+
+def test_profile_shows_everything(client, db, settings, ada):
+    bob = make_player(db, "Bob")
+    for i in range(3):
+        make_match(db, ada, bob, games=[(11, 5), (11, 7)], played_at=utcnow() - timedelta(days=2, hours=-i))
+    rebuild(db, settings)
+    db.commit()
+    page = client.get(f"/players/{ada.id}")
+    assert page.status_code == 200
+    html = page.text
+    assert "Ada" in html
+    assert 'class="rating-chart"' in html and "<polyline" in html
+    assert "view-transition-name: player-" + str(ada.id) in html
+    assert "3–0" in html  # record
+    assert "Favourite opponent" in html and "Bob" in html  # 3 wins against Bob
+    assert "Head to head" in html and "First Contact" in html
+    assert "Locked" in html  # awards not earned yet
+    assert ADA not in html  # no email on the page
+    assert "/matches/" in html  # recent matches link
+
+
+def test_profile_is_public_and_unknown_id_is_404(client, db):
+    bob = make_player(db, "Bob")
+    db.commit()
+    assert client.get(f"/players/{bob.id}").status_code == 200
+    assert client.get("/players/9999").status_code == 404
+    assert 'href="/me"' not in client.get(f"/players/{bob.id}").text
+
+
+def test_own_profile_links_to_settings(client, ada):
+    assert 'href="/me"' in client.get(f"/players/{ada.id}").text
+
+
+def test_chart_degenerate(app):
+    env = app.state.templates.env
+    template = env.from_string(
+        '{% from "macros/charts.html" import rating_chart %}{{ rating_chart(points, 640, 240) }}'
+    )
+    empty = template.render(points=[])
+    assert "No rating history yet" in empty and "<polyline" not in empty
+    one = template.render(points=[1000.0])
+    assert "<circle" in one and "<polyline" not in one and "nan" not in one and "inf" not in one
+    flat = template.render(points=[1000.0, 1000.0, 1000.0])
+    assert "<polyline" in flat and "nan" not in flat
+    many = template.render(points=[1000.0, 1016.0, 1031.5, 1020.0])
+    assert "<polyline" in many and "Postdoc" in many and "match 3" in many
+
+
+def test_profile_of_a_fresh_player_renders(client, ada):
+    page = client.get(f"/players/{ada.id}")
+    assert page.status_code == 200 and "No rating history yet" in page.text
+    assert "3 matches against the same player" in page.text
+
+
+def test_settings_needs_sign_in(client):
+    response = client.get("/me", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"].startswith("/auth/login?next=/me")
+    assert client.post("/me", data={"name": "X"}, follow_redirects=False).status_code == 303
+
+
+def test_settings_change_name_colour_face(client, db, ada):
+    page = client.get("/me")
+    assert page.status_code == 200 and 'value="Ada"' in page.text and ADA in page.text
+    response = client.post(
+        "/me", data={"name": "  Ada   L ", "color": "mint", "face": "cool"}, follow_redirects=False
+    )
+    assert response.status_code == 303 and response.headers["location"] == "/me?saved=1"
+    db.expire_all()
+    me = db.get(Player, ada.id)
+    assert (me.display_name, me.name_key, me.avatar_color, me.avatar_face) == (
+        "Ada L",
+        "ada l",
+        "mint",
+        "cool",
+    )
+    assert "Saved." in client.get("/me?saved=1").text
+
+
+def test_rename_to_other_case_of_own_name(client, db, ada):
+    response = client.post(
+        "/me", data={"name": "ADA", "color": "sky", "face": "wink"}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    db.expire_all()
+    assert db.get(Player, ada.id).display_name == "ADA"
+
+
+def test_rename_conflict(client, db, ada):
+    make_player(db, "Bob")
+    db.commit()
+    response = client.post("/me", data={"name": "BOB", "color": "mint", "face": "cool"})
+    assert response.status_code == 422 and "That name is taken" in response.text
+    assert 'value="BOB"' in response.text
+    db.expire_all()
+    me = db.get(Player, ada.id)
+    assert (me.display_name, me.avatar_color) == ("Ada", "orange")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"name": "A", "color": "mint", "face": "cool"},
+        {"name": "x" * 25, "color": "mint", "face": "cool"},
+        {"name": "Fine", "color": "chartreuse", "face": "cool"},
+        {"name": "Fine", "color": "mint", "face": "grumpy"},
+        {"name": "former player", "color": "mint", "face": "cool"},
+    ],
+)
+def test_settings_refuses_bad_input(client, db, ada, data):
+    assert client.post("/me", data=data).status_code == 422
+    db.expire_all()
+    assert db.get(Player, ada.id).display_name == "Ada"
+
+
+def test_delete_account_anonymises_and_signs_out(client, db, settings, ada):
+    bob = make_player(db, "Bob")
+    for i in range(5):
+        make_match(db, ada, bob, played_at=utcnow() - timedelta(days=2, hours=-i))
+    rebuild(db, settings)
+    db.commit()
+    before = rating_of(db, bob.id)
+    response = client.post("/me/delete", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/"
+    db.expire_all()
+    gone = db.get(Player, ada.id)
+    assert gone.deleted_at is not None and gone.email is None
+    assert gone.display_name == "Former player" and gone.name_key == f"former-{ada.id}"
+    assert not db.scalars(select(LoginToken).where(LoginToken.email == ADA)).all()
+    assert db.scalar(select(Match).where(Match.reporter_id == ada.id)) is not None  # matches stay
+    assert rating_of(db, bob.id) == before
+    # Signed out: the old cookie is ignored.
+    assert client.get("/me", follow_redirects=False).status_code == 303
+
+
+def test_deleted_profile_shows_former_player(client, db, settings):
+    ada = login(client, ADA, "Ada")
+    bob = make_player(db, "Bob", email="bob.private@uni-heidelberg.de")
+    make_match(db, ada, bob, games=[(11, 3), (11, 4)], played_at=utcnow() - timedelta(days=1))
+    rebuild(db, settings)
+    db.commit()
+    client.post("/me/delete")
+    page = client.get(f"/players/{ada.id}")
+    assert page.status_code == 200
+    assert "Former player" in page.text and "Ada" not in page.text
+    assert "Bob" in page.text  # the match with its opponent
+    assert ADA not in page.text and "uni-heidelberg" not in page.text
+    assert 'href="/me"' not in page.text
+    # The other player's profile shows the former player as the opponent, without an email.
+    other = client.get(f"/players/{bob.id}")
+    assert "Former player" in other.text and ADA not in other.text
+
+
+def test_delete_two_accounts(client, db):
+    first = login(client, ADA, "Ada")
+    assert client.post("/me/delete", follow_redirects=False).status_code == 303
+    second = login(client, "cy@uni-heidelberg.de", "Cy")
+    assert client.post("/me/delete", follow_redirects=False).status_code == 303
+    db.expire_all()
+    keys = {db.get(Player, first.id).name_key, db.get(Player, second.id).name_key}
+    assert keys == {f"former-{first.id}", f"former-{second.id}"}
+    # The freed name can be taken again.
+    assert login(client, "ada2@uni-heidelberg.de", "Ada").display_name == "Ada"
+
+
+def test_delete_needs_post_from_this_site(client, ada):
+    assert client.post("/me/delete", headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.get("/me/delete").status_code == 405
