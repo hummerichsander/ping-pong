@@ -99,7 +99,8 @@ so they work without JS. The `+`/`-` buttons are `hidden` until `app.js` shows t
 `change` so htmx refreshes the preview). Opponent chips are radios inside `label.opp`; htmx swaps `#opponents` for
 the search. No mockup exists for `matches/detail.html` and `matches/list.html`: the detail page is a `.ds` result card
 (avatars, big score), a `.panel` game list, the same `.rec-cards` rating callouts (with count-up) and a withdraw/dispute
-block whose `<dialog class="confirm">` forms are also given as `<noscript>` forms. The list reuses the Home match rows as
+block whose `<dialog class="confirm">` forms are also given as `<noscript>` forms; the buttons that open the dialogs
+are `hidden` until `app.js` shows them, so without JS only the `<noscript>` forms appear. The list reuses the Home match rows as
 links with a status tag and a Newer/Older pager. The ball burst is `canvas[data-burst]` drawn by `app.js`: 24 orange
 and white balls under gravity for about 1.2 s; it removes itself, is dropped under reduced motion, and `?new=1` is
 removed from the address so a reload doesn't replay it.

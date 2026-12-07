@@ -810,6 +810,7 @@ fieldset.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px
 .step-minus { border-radius: 8px 0 0 8px; }
 .step-plus { border-radius: 0 8px 8px 0; }
 .step[hidden] { display: none; }
+.btn[data-confirm][hidden] { display: none; }
 
 .quick-toggle { display: inline-block; margin-top: 14px; padding: 8px 0; color: var(--table); font-weight: 600; cursor: pointer; text-decoration: underline; }
 .quick-toggle:hover { color: var(--table-dark); }

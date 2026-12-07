@@ -70,7 +70,7 @@
   <h2 class="section-h" id="act-h">Something wrong?</h2>
   <p class="muted">This can be changed until {{ deadline | local_dt }}.</p>
   {% if can_withdraw %}
-  <button type="button" class="btn" data-confirm="withdraw-dialog">Withdraw match</button>
+  <button type="button" class="btn" data-confirm="withdraw-dialog" hidden>Withdraw match</button>
   <dialog id="withdraw-dialog" class="confirm" aria-labelledby="withdraw-title">
     <form method="post" action="{{ url_for('match_withdraw', match_id=match.id) }}">
       <h2 id="withdraw-title" class="section-h">Withdraw this match?</h2>
@@ -86,7 +86,7 @@
   </noscript>
   {% endif %}
   {% if can_dispute %}
-  <button type="button" class="btn" data-confirm="dispute-dialog">Dispute match</button>
+  <button type="button" class="btn" data-confirm="dispute-dialog" hidden>Dispute match</button>
   <dialog id="dispute-dialog" class="confirm" aria-labelledby="dispute-title">
     <form method="post" action="{{ url_for('match_dispute', match_id=match.id) }}">
       <h2 id="dispute-title" class="section-h">Dispute this match?</h2>

@@ -304,9 +304,11 @@ def test_withdraw_and_dispute_buttons(client, db, players):
     match = only_match(db)
     page = client.get(f"/matches/{match.id}").text
     assert "withdraw-dialog" in page and "dispute-dialog" not in page  # Ada is the reporter
+    assert 'data-confirm="withdraw-dialog" hidden>' in page  # shown by app.js; <noscript> form otherwise
     bob_client = second_client(client, BOB, "Bobby")
     page = bob_client.get(f"/matches/{match.id}").text
     assert "dispute-dialog" in page and "withdraw-dialog" not in page
+    assert 'data-confirm="dispute-dialog" hidden>' in page
 
 
 def test_withdraw(client, db, players):

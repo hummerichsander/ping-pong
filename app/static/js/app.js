@@ -109,6 +109,14 @@
     });
   }
 
+  // Confirm buttons that open a <dialog> are `hidden` until this script runs; without it the page shows only
+  // its <noscript> forms.
+  function initConfirms(root) {
+    select(root, 'button[data-confirm][hidden]').forEach(function (button) {
+      button.hidden = false;
+    });
+  }
+
   document.addEventListener('click', function (event) {
     var button = event.target.closest('button[data-step]');
     if (!button) return;
@@ -212,6 +220,7 @@
 
   function init(root) {
     initSteppers(root);
+    initConfirms(root);
     initBursts(root);
     initBlinks(root);
     initParrots(root);
