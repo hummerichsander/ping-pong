@@ -1,0 +1,96 @@
+import os
+import subprocess
+import sys
+from datetime import date, datetime
+
+import pytest
+from pydantic import ValidationError
+
+from app.config import Settings
+from app.db import make_engine
+from app.timeutil import from_local, local_today, to_local, utcnow
+
+
+def make(**kwargs) -> Settings:
+    return Settings(_env_file=None, **kwargs)
+
+
+def test_missing_secret_key_raises_without_debug(monkeypatch):
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.delenv("DEBUG", raising=False)
+    with pytest.raises(ValidationError):
+        make()
+
+
+def test_debug_falls_back_to_dev_key(monkeypatch):
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    assert make(debug=True).secret_key == "dev-insecure-key"
+    assert make(secret_key="abc").secret_key == "abc"
+
+
+def test_domain_list_parsing():
+    s = make(debug=True, allowed_email_domains=" a.de, ,B.de ", admin_emails=" X@a.de,, y@a.de ")
+    assert s.email_domains == ["a.de", "b.de"]
+    assert s.admin_emails == ["x@a.de", "y@a.de"]
+    assert make(debug=True, allowed_email_domains="").email_domains == []
+
+
+def test_admin_emails_from_environment(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "Boss@uni-heidelberg.de")
+    assert make(debug=True).admin_emails == ["boss@uni-heidelberg.de"]
+
+
+def test_derived_properties():
+    s = make(debug=True, base_url="https://example.de/pingpong")
+    assert s.secure_cookies is True
+    assert s.base_origin == "https://example.de"
+    assert make(debug=True, base_url="http://localhost:8000").base_origin == "http://localhost:8000"
+    assert make(debug=True, base_url="http://localhost:8000").secure_cookies is False
+    assert s.summer_start == (4, 1)
+    assert s.winter_start == (10, 1)
+    assert str(s.tzinfo) == "Europe/Berlin"
+
+
+def test_time_helpers(settings):
+    assert utcnow().tzinfo is None
+    local = to_local(datetime(2026, 7, 1, 10, 0), settings)
+    assert local.hour == 12 and local.utcoffset() is not None
+    assert from_local(local, settings) == datetime(2026, 7, 1, 10, 0)
+    assert from_local(datetime(2026, 1, 1, 12, 0), settings) == datetime(2026, 1, 1, 11, 0)
+    assert isinstance(local_today(settings), date)
+
+
+def test_engine_creates_dir(tmp_path):
+    target = tmp_path / "nested" / "dir" / "x.db"
+    engine = make_engine(f"sqlite:///{target}")
+    with engine.connect():
+        pass
+    engine.dispose()
+    assert target.parent.is_dir()
+
+
+def test_sqlite_pragmas(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'p.db'}")
+    for _ in range(2):  # fresh and reused pooled connections
+        with engine.connect() as conn:
+            raw = conn.connection.dbapi_connection
+            assert raw.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+            assert raw.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+            assert raw.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+            assert raw.execute("PRAGMA synchronous").fetchone()[0] == 1
+    engine.dispose()
+    # a second pooled connection gets the pragmas too
+    engine = make_engine(f"sqlite:///{tmp_path / 'q.db'}")
+    with engine.connect() as c1, engine.connect() as c2:
+        assert c2.connection.dbapi_connection is not c1.connection.dbapi_connection
+        assert c2.connection.dbapi_connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    engine.dispose()
+
+
+def test_alembic_current_runs(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k not in ("SECRET_KEY", "DEBUG")}
+    env["DATABASE_URL"] = f"sqlite:///{tmp_path / 'data' / 'check.db'}"
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "current"], env=env, capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr

@@ -162,7 +162,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 
 ## F. Foundation
 
-### F1. Project skeleton: config, database, app factory, Alembic, tests (sonnet)
+### F1. Project skeleton: config, database, app factory, Alembic, tests (sonnet) — **done**
 
 - **Touches:** `pyproject.toml`, `uv.lock`, new `app/__init__.py`, new `app/config.py`, new `app/db.py`,
   new `app/timeutil.py`, new `app/models.py`, new `app/main.py`, new `alembic.ini`, new `migrations/env.py`,
