@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import Match, Player, PlayerAward, RatingChange
 from app.services.ledger import rebuild
@@ -46,6 +46,11 @@ def snapshot(db) -> tuple[list, list, list]:
     return [tuple(r) for r in changes], [tuple(r) for r in awards], [tuple(r) for r in players]
 
 
+def count_changes(db, *where) -> int:
+    """Number of `RatingChange` rows matching `where`."""
+    return db.scalar(select(func.count()).select_from(RatingChange).where(*where))
+
+
 def test_empty_database(db, settings):
     rebuild(db, settings)
     assert db.scalars(select(RatingChange)).all() == []
@@ -55,7 +60,7 @@ def test_single_match_values(db, settings):
     a, b = make_player(db, "Ada"), make_player(db, "Bob")
     match = make_match(db, a, b, quick=(2, 0), played_at=T0)
     rebuild(db, settings)
-    # Both new (K 40), equal ratings: E = 0.5, margin 1.3 for 2-0.
+    # Both new (K 40), equal ratings: E = 0.5, margin 1.15 for 2-0.
     assert a.rating == pytest.approx(1000 + 40 * 1.15 * 0.5)
     assert b.rating == pytest.approx(1000 - 40 * 1.15 * 0.5)
     assert (a.matches_played, a.wins, a.losses, a.streak, a.best_streak) == (1, 1, 0, 1, 1)
@@ -123,8 +128,8 @@ def test_void_and_reinstate_roundtrip(db, settings):
     for status in ("void", "disputed"):
         middle.status = status
         rebuild(db, settings)
-        assert db.query(RatingChange).count() == 4
-        assert db.query(RatingChange).filter_by(match_id=middle.id).count() == 0
+        assert count_changes(db) == 4
+        assert count_changes(db, RatingChange.match_id == middle.id) == 0
         assert snapshot(db) != full
         middle.status = "active"
         rebuild(db, settings)
@@ -207,7 +212,7 @@ def test_does_not_commit(db, settings):
     db.commit()
     rebuild(db, settings)
     db.rollback()
-    assert db.query(RatingChange).count() == 0
+    assert count_changes(db) == 0
     assert a.rating == 1000.0
 
 
@@ -236,4 +241,4 @@ def test_two_thousand_matches_under_three_seconds(db, settings):
     elapsed = time.perf_counter() - start
     db.commit()
     assert elapsed < 3
-    assert db.query(RatingChange).count() == 4000
+    assert count_changes(db) == 4000
