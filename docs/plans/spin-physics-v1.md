@@ -320,7 +320,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    - `make_match(db, a, b, games=[(11, 5), ...] | quick=(2, 0), best_of=3, played_at=..., status="active")`.
      Both flush only.
 
-### D4. Ledger rebuild (sonnet + review)
+### D4. Ledger rebuild (sonnet + review) — **done**
 
 - **Touches:** new `app/services/__init__.py`, new `app/services/ledger.py`, new `tests/services/__init__.py`,
   new `tests/services/test_ledger.py`.
