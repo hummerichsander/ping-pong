@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spin Physics – Home (phone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&amp;family=Instrument+Sans:wdth,wght@75..100,400..700&amp;family=JetBrains+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#1f5aa6}a:hover{color:#123d75}
+.grain{background-image:url(/static/img/paper-grain.png)}
+.ht{background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.ds{position:relative;isolation:isolate;display:block}.ds::after{content:"";position:absolute;inset:0;translate:6px 6px;z-index:-1;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.shade{position:absolute;inset:0;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:5px 5px;-webkit-mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);pointer-events:none}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;min-height:48px;justify-content:center;color:#3d4757;text-decoration:none;font-size:11px;font-weight:600}
+@media (prefers-reduced-motion:no-preference){
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.row-in{animation:rowin .6s ease-out both}
+}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes rowin{from{opacity:0;translate:0 10px}}
+</style>
+</helmet>
+<div class="grain" style="width:390px;min-height:1600px;box-sizing:border-box;position:relative;background-color:#f4efe6;color:#1b2433;font-family:'Instrument Sans',system-ui,sans-serif;display:flex;flex-direction:column">
+
+<header style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px">
+<a href="MobileHome.dc.html" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:#1b2433">
+<dc-import name="Avatar" color="orange" face="happy" size="30" hint-size="30px,30px"></dc-import>
+<span style="font-family:Fraunces,serif;font-style:italic;font-weight:700;font-size:21px;font-variation-settings:'SOFT' 100,'WONK' 1">Spin Physics</span>
+</a>
+<a href="#" aria-label="Your profile: Mateo R." style="display:block;padding:4px;border-radius:50%"><dc-import name="Avatar" color="sky" face="cool" size="36" hint-size="36px,36px"></dc-import></a>
+</header>
+
+<main style="flex:1;padding:6px 18px 0">
+<h1 style="margin:0;font-family:Fraunces,serif;font-size:40px;line-height:1.1;font-weight:650;letter-spacing:-0.02em;font-variation-settings:'opsz' 144,'SOFT' 100">Who rules the table on <span style="position:relative;isolation:isolate;display:inline-block;font-style:italic">Philosophenweg<span aria-hidden="true" style="position:absolute;left:-3px;right:-3px;bottom:.08em;height:.36em;z-index:-1;background-image:radial-gradient(#ff7a1a 1.5px,transparent 1.9px);background-size:5px 5px"></span></span>?</h1>
+
+<div style="position:relative;width:100%;aspect-ratio:500/440;margin-top:18px">
+<svg viewBox="0 0 500 440" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">
+<defs><pattern id="m-dots-a" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.6" fill="#1b2433"></circle></pattern><clipPath id="m-ball-a"><circle cx="340" cy="150" r="128"></circle></clipPath></defs>
+<g stroke="#1f5aa6" stroke-opacity=".38" stroke-width="1.3" fill="none"><path d="M0 404 H500"></path><path d="M340 0 V300" stroke-dasharray="7 6"></path><path d="M180 150 H500" stroke-dasharray="7 6"></path></g>
+<ellipse cx="318" cy="404" rx="118" ry="11" fill="url(#m-dots-a)"></ellipse>
+<g clip-path="url(#m-ball-a)"><rect x="200" y="10" width="280" height="280" fill="url(#m-dots-a)"></rect><circle cx="318" cy="126" r="128" fill="#ff7a1a"></circle></g>
+<circle cx="340" cy="150" r="128" fill="none" stroke="#1b2433" stroke-width="3.2"></circle>
+<ellipse cx="282" cy="82" rx="24" ry="12" fill="#fffdf8" transform="rotate(-38 282 82)"></ellipse>
+</svg>
+<img src="{{leftSrc}}" alt="A party parrot swinging a red paddle" style="position:absolute;left:13.2%;top:30%;width:30%;height:auto;display:block">
+<img src="{{rightSrc}}" alt="A party parrot returning with a blue paddle" style="position:absolute;left:43.2%;top:30%;width:30%;height:auto;display:block">
+<svg viewBox="0 0 500 440" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">
+<defs><pattern id="m-dots-b" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.35" fill="#1b2433"></circle></pattern></defs>
+<rect x="64" y="282" width="12" height="122" fill="#1b2433"></rect><rect x="380" y="282" width="12" height="122" fill="#1b2433"></rect>
+<rect x="139" y="236" width="7" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="2"></rect><rect x="289" y="236" width="7" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="2"></rect>
+<rect x="143" y="240" width="150" height="22" fill="url(#m-dots-b)" opacity=".55"></rect>
+<rect x="20" y="262" width="420" height="24" fill="#1f5aa6" stroke="#1b2433" stroke-width="3.2"></rect>
+<rect x="22" y="276" width="416" height="8.5" fill="url(#m-dots-b)"></rect>
+<path d="M22 267 H438" stroke="#fffdf8" stroke-width="2.5"></path>
+</svg>
+</div>
+<div style="display:flex;justify-content:flex-end;margin-top:-8px">
+<button type="button" onClick="{{togglePause}}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 2px;background:none;border:0;font:600 14px 'Instrument Sans',sans-serif;color:#3d4757;cursor:pointer">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="{{pauseIcon}}" fill="#3d4757"></path></svg>{{pauseLabel}}</button>
+</div>
+
+<div class="ds" style="margin-top:10px;border-radius:12px">
+<div style="background-color:#fffdf8;border:2px solid #1b2433;border-radius:12px;padding:16px">
+<div style="display:flex;align-items:center;gap:12px">
+<dc-import name="Avatar" color="sky" face="cool" size="48" hint-size="48px,48px"></dc-import>
+<div style="flex:1;min-width:0"><div style="font-size:13px;color:#4a5466">You're ranked</div><div style="font-family:Fraunces,serif;font-size:24px;font-weight:700;line-height:1.1">#2 · Junior Professor</div></div>
+<div style="text-align:right"><div style="font:700 24px 'JetBrains Mono',monospace">1244</div><div style="font:600 13px 'JetBrains Mono',monospace;color:#17694a">+41 this week</div></div>
+</div>
+<div style="margin-top:14px;display:flex;justify-content:space-between;font-size:13px;color:#3d4757"><span>Junior Professor · <span style="font-family:'JetBrains Mono',monospace">1150</span></span><span>Professor · <span style="font-family:'JetBrains Mono',monospace">1250</span></span></div>
+<div style="margin-top:6px;height:14px;border:2px solid #1b2433;border-radius:999px;overflow:hidden;background:#fffdf8"><div style="width:94%;height:100%;background-color:#ff7a1a;border-right:2px solid #1b2433;position:relative"><div class="ht" style="position:absolute;inset:0;opacity:.35"></div></div></div>
+<div aria-hidden="true" style="position:relative;height:22px">
+<span style="position:absolute;left:94%;top:2px;width:1.5px;height:14px;background:#1b2433"></span><span style="position:absolute;right:0;top:2px;width:1.5px;height:14px;background:#1b2433"></span>
+<span style="position:absolute;left:94%;right:0;top:8px;height:1.5px;background:#1b2433"></span>
+<span style="position:absolute;right:calc(6% + 8px);top:1px;font:600 12px 'JetBrains Mono',monospace;color:#1b2433;white-space:nowrap">Δ 6 pts to promotion</span>
+</div>
+</div>
+</div>
+
+<h2 style="margin:32px 0 14px;font-family:Fraunces,serif;font-size:24px;font-weight:650;font-variation-settings:'SOFT' 100">This semester so far</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<sc-for list="{{counters}}" as="c" hint-placeholder-count="4">
+<div class="ds" style="border-radius:10px">
+<div style="height:100%;box-sizing:border-box;background-color:{{c.bg}};border:2px solid #1b2433;border-radius:10px;padding:14px 14px 12px">
+<div style="font-family:Fraunces,serif;font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;font-variation-settings:'opsz' 144,'SOFT' 100">{{c.value}}</div>
+<div style="margin-top:6px;font-size:14px;font-weight:600">{{c.label}}</div>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display:flex;align-items:baseline;justify-content:space-between;margin:32px 0 14px"><h2 style="margin:0;font-family:Fraunces,serif;font-size:24px;font-weight:650;font-variation-settings:'SOFT' 100">Latest matches</h2><a href="#" style="font-weight:600;font-size:15px;padding:10px 0">All</a></div>
+<div class="ds" style="border-radius:12px">
+<div style="background-color:#fffdf8;border:2px solid #1b2433;border-radius:12px;padding:0 14px">
+<sc-for list="{{matches}}" as="m" hint-placeholder-count="4">
+<div class="row-in" style="animation-delay:{{m.delay}};display:flex;align-items:center;gap:10px;padding:12px 0;border-top:{{m.rule}}">
+<div style="position:relative;width:52px;height:40px;flex:none"><span style="position:absolute;left:0;top:0;z-index:1"><dc-import name="Avatar" color="{{m.wColor}}" face="{{m.wFace}}" size="34" delay="{{m.delay}}" hint-size="34px,34px"></dc-import></span><span style="position:absolute;left:22px;top:10px"><dc-import name="Avatar" color="{{m.lColor}}" face="{{m.lFace}}" size="28" hint-size="28px,28px"></dc-import></span></div>
+<div style="flex:1;min-width:0"><div style="font-size:15px"><b>{{m.winner}}</b> <span style="color:#4a5466">beat</span> {{m.loser}}</div><div style="font:500 12px 'JetBrains Mono',monospace;color:#4a5466;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{m.games}}</div></div>
+<div style="text-align:right;flex:none"><div style="font:700 19px 'JetBrains Mono',monospace">{{m.score}}</div><div style="font-size:12px;color:#4a5466">{{m.ago}}</div></div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<h2 style="margin:32px 0 14px;font-family:Fraunces,serif;font-size:24px;font-weight:650;font-variation-settings:'SOFT' 100">Recently unlocked</h2>
+<div style="display:flex;flex-direction:column;gap:14px">
+<sc-for list="{{awards}}" as="a" hint-placeholder-count="2">
+<div class="ds" style="border-radius:10px">
+<div style="display:flex;align-items:center;gap:14px;padding:12px 14px;background-color:#fffdf8;border:2px solid #1b2433;border-radius:10px">
+<div style="flex:none;position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background-color:{{a.bg}};color:{{a.fg}};border:2px solid #1b2433;font-family:Fraunces,serif;font-size:20px;font-weight:700;font-style:italic"><span class="shade"></span><span style="position:relative">{{a.symbol}}</span></div>
+<div style="min-width:0"><div style="font-family:Fraunces,serif;font-size:17px;font-weight:650">{{a.title}}</div><div style="font-size:14px;color:#3d4757">{{a.who}} · {{a.what}}</div></div>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="height:28px"></div>
+</main>
+
+<nav aria-label="Main" style="position:sticky;bottom:0;display:flex;justify-content:space-around;align-items:flex-end;padding:8px 6px 14px;background-color:#fffdf8;border-top:2px solid #1b2433">
+<a class="tab" href="MobileHome.dc.html" aria-current="page" style="color:#1b2433"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></svg>Home</a>
+<a class="tab" href="MobileLeaderboard.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"></path></svg>Ranking</a>
+<a href="MobileRecord.dc.html" aria-label="Record a match" style="position:relative;display:grid;place-items:center;width:62px;height:62px;margin-top:-30px;border-radius:50%;background-color:#ff7a1a;border:2.5px solid #1b2433;text-decoration:none"><span class="shade"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="position:relative"><path d="M12 4v16M4 12h16" stroke="#1b2433" stroke-width="3" stroke-linecap="round"></path></svg></a>
+<a class="tab" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9"></path><path d="M3 21h18"></path></svg>Stats</a>
+<a class="tab" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="6"></circle><path d="M8 3l2 5M16 3l-2 5"></path></svg>Awards</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { paused: false }; }
+  renderVals() {
+    const paused = this.state.paused;
+    return {
+      togglePause: () => this.setState({ paused: !paused }),
+      pauseLabel: paused ? 'Resume rally' : 'Pause rally',
+      pauseIcon: paused ? 'M2 1 L11 6 L2 11 Z' : 'M1 1 H4.5 V11 H1 Z M7.5 1 H11 V11 H7.5 Z',
+      leftSrc: paused ? '/static/img/pingpong_parrot_still.png' : '/static/img/pingpong_parrot.gif',
+      rightSrc: paused ? '/static/img/pingpong_parrot_opponent_still.png' : '/static/img/pingpong_parrot_opponent.gif',
+      counters: [
+        { value: '142', label: 'matches', bg: '#fffdf8' },
+        { value: '23', label: 'players', bg: '#fffdf8' },
+        { value: '4,812', label: 'points played', bg: '#fffdf8' },
+        { value: '37', label: 'awards unlocked', bg: '#ff7a1a' }
+      ],
+      matches: [
+        { winner: 'Mateo R.', wColor: 'sky', wFace: 'cool', loser: 'Lena K.', lColor: 'rose', lFace: 'grin', score: '3–2', games: '11–9 8–11 11–7 9–11 13–11', ago: '24 min' },
+        { winner: 'Aiko T.', wColor: 'mint', wFace: 'focused', loser: 'Jonas M.', lColor: 'orange', lFace: 'happy', score: '3–1', games: '11–6 9–11 11–8 11–4', ago: '1 h' },
+        { winner: 'Ravi N.', wColor: 'ink', wFace: 'smug', loser: 'Aiko T.', lColor: 'mint', lFace: 'focused', score: '3–1', games: '11–8 7–11 12–10 11–9', ago: '3 h' },
+        { winner: 'Priya S.', wColor: 'lilac', wFace: 'wink', loser: 'Felix W.', lColor: 'lemon', lFace: 'sleepy', score: '2–0', games: '11–7 11–9', ago: '5 h' }
+      ].map((m, i) => ({ ...m, delay: (i * 0.06).toFixed(2) + 's', rule: i === 0 ? '0' : '1px solid rgba(27,36,51,.16)' })),
+      awards: [
+        { symbol: '5σ', title: 'Five Sigma', who: 'Lena K.', what: '5 wins in a row', bg: '#ff7a1a', fg: '#1b2433' },
+        { symbol: 'ℏ', title: 'Quantum Tunneling', who: 'Ravi N.', what: 'beat a +257 rating', bg: '#1f5aa6', fg: '#fffdf8' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spin Physics – Leaderboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&amp;family=Instrument+Sans:wdth,wght@75..100,400..700&amp;family=JetBrains+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#1f5aa6}a:hover{color:#123d75}
+.grain{background-image:url(/static/img/paper-grain.png)}
+.ht{background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.ds{position:relative;isolation:isolate;display:block}.ds::after{content:"";position:absolute;inset:0;translate:7px 7px;z-index:-1;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.shade{position:absolute;inset:0;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:5px 5px;-webkit-mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);pointer-events:none}
+.nav a{color:#1b2433;text-decoration:none;padding:10px 0;font-weight:600}.nav a:hover{color:#c2530a}
+.btn{transition:translate .12s ease}.btn:hover{translate:-2px -2px}.btn:active{translate:3px 3px}
+@media (prefers-reduced-motion:no-preference){
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.row-in{animation:rowin .6s ease-out both}
+.spark{stroke-dasharray:300;animation:draw 1.4s .2s ease-out both}
+}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes rowin{from{opacity:0;translate:0 10px}}
+@keyframes draw{from{stroke-dashoffset:300}}
+.lb th{font:600 12px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.1em;color:#3d4757;text-align:left;padding:14px 10px 12px;border-bottom:2px solid #1b2433;white-space:nowrap}
+.lb td{padding:11px 10px;border-bottom:1px solid rgba(27,36,51,.14);vertical-align:middle}.lb tbody tr:hover{background-color:rgba(255,122,26,.08)}
+</style>
+</helmet>
+<div class="grain" style="min-height:100vh;background-color:#f4efe6;color:#1b2433;font-family:'Instrument Sans',system-ui,sans-serif;overflow-x:clip">
+
+<header style="max-width:1180px;margin:0 auto;padding:18px 32px;display:flex;align-items:center;gap:36px;flex-wrap:wrap">
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#1b2433">
+<dc-import name="Avatar" color="orange" face="happy" size="36" hint-size="36px,36px"></dc-import>
+<span style="font-family:Fraunces,serif;font-style:italic;font-weight:700;font-size:24px;font-variation-settings:'SOFT' 100,'WONK' 1">Spin Physics</span>
+</a>
+<nav class="nav" aria-label="Main" style="display:flex;gap:24px;flex-wrap:wrap;font-size:16px">
+<a href="Leaderboard.dc.html" aria-current="page" style="box-shadow:inset 0 -3px 0 #ff7a1a">Leaderboard</a><a href="#">Matches</a><a href="#">Stats</a><a href="#">Awards</a><a href="#">About</a>
+</nav>
+<div style="margin-left:auto;display:flex;align-items:center;gap:20px">
+<span class="ds" style="border-radius:6px"><a class="btn" href="#" style="display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:10px 20px;background-color:#ff7a1a;color:#1b2433;border:2px solid #1b2433;border-radius:6px;font-weight:700;font-size:16px;text-decoration:none">Record match</a></span>
+<a href="#" aria-label="Your profile: Mateo R." style="display:block;border-radius:50%"><dc-import name="Avatar" color="sky" face="cool" size="42" hint-size="42px,42px"></dc-import></a>
+</div>
+</header>
+
+<section style="max-width:1180px;margin:0 auto;padding:36px 32px 0">
+<h1 style="margin:0;font-family:Fraunces,serif;font-size:56px;line-height:1.05;font-weight:650;letter-spacing:-0.02em;font-variation-settings:'opsz' 144,'SOFT' 100">Leaderboard</h1>
+<p style="margin:12px 0 0;max-width:40em;font-size:18px;line-height:1.55;color:#2f3948">Elo ratings, updated after every match. Players with fewer than 5 matches are provisional and don't get a rank yet.</p>
+</section>
+
+<section style="max-width:1180px;margin:0 auto;padding:32px 32px 0;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<div style="flex:999 1 640px;min-width:0">
+<div class="ds" style="border-radius:12px">
+<div style="background-color:#fffdf8;border:2px solid #1b2433;border-radius:12px;padding:0 12px 6px;overflow-x:auto">
+<table class="lb" style="width:100%;min-width:680px;border-collapse:collapse;font-size:15px">
+<thead><tr><th style="width:34px">#</th><th>Player</th><th style="text-align:right">Rating</th><th style="text-align:right">7 days</th><th>Form</th><th style="text-align:right">W–L</th><th style="text-align:right">Streak</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<tr class="row-in" style="animation-delay:{{r.delay}};background-color:{{r.rowBg}}">
+<td><span style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font:700 14px 'JetBrains Mono',monospace;background-color:{{r.rankBg}};border:{{r.rankBorder}}">{{r.rank}}</span></td>
+<td><div style="display:flex;align-items:center;gap:12px">
+<dc-import name="Avatar" color="{{r.color}}" face="{{r.face}}" size="40" delay="{{r.blink}}" hint-size="40px,40px"></dc-import>
+<div><div style="font-weight:700;font-size:16px;white-space:nowrap">{{r.who}}<span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#b0480a;margin-left:8px">{{r.youTag}}</span></div><div style="font-size:13px;color:#4a5466;white-space:nowrap">{{r.tier}}</div></div>
+</div></td>
+<td style="text-align:right;font:700 18px 'JetBrains Mono',monospace">{{r.rating}}</td>
+<td style="text-align:right;font:600 14px 'JetBrains Mono',monospace;color:{{r.trendColor}};white-space:nowrap">{{r.trend}}</td>
+<td><svg width="100" height="30" viewBox="0 0 112 34" role="img" aria-label="{{r.sparkLabel}}"><defs><pattern id="lb-dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#1f5aa6"></circle></pattern></defs><polygon points="{{r.area}}" fill="url(#lb-dots)" opacity=".7"></polygon><polyline class="spark" points="{{r.spark}}" fill="none" stroke="#1b2433" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></polyline></svg></td>
+<td style="text-align:right;font:500 14px 'JetBrains Mono',monospace;color:#2f3948;white-space:nowrap">{{r.wl}}</td>
+<td style="text-align:right;font:700 14px 'JetBrains Mono',monospace;color:{{r.streakColor}}">{{r.streak}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+<div style="margin-top:28px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;font-size:15px;color:#2f3948">
+<span style="font-weight:700;color:#1b2433">No matches yet:</span>
+<span style="display:flex;align-items:center;gap:8px"><dc-import name="Avatar" color="cream" face="sleepy" size="32" hint-size="32px,32px"></dc-import>Tom H.</span>
+<span style="display:flex;align-items:center;gap:8px"><dc-import name="Avatar" color="lemon" face="happy" size="32" delay="2s" hint-size="32px,32px"></dc-import>Clara V.</span>
+</div>
+</div>
+
+<aside style="flex:1 1 300px;min-width:0">
+<div class="ds" style="border-radius:12px">
+<div style="background-color:#fffdf8;border:2px solid #1b2433;border-radius:12px;padding:18px 20px 18px">
+<h2 style="margin:0 0 10px;font-family:Fraunces,serif;font-size:24px;font-weight:650;font-variation-settings:'SOFT' 100">Tiers</h2>
+<sc-for list="{{levels}}" as="l" hint-placeholder-count="7">
+<div style="display:flex;align-items:flex-end;gap:6px;min-height:44px;padding-bottom:4px;border-bottom:{{l.line}}">
+<span style="font-family:Fraunces,serif;font-size:15px;font-weight:600;white-space:nowrap">{{l.title}}</span>
+<span style="flex:1"></span>
+<sc-for list="{{l.people}}" as="o" hint-placeholder-count="1"><dc-import name="Avatar" color="{{o.color}}" face="{{o.face}}" size="22" hint-size="22px,22px"></dc-import></sc-for>
+<span style="width:42px;text-align:right;font:500 12px 'JetBrains Mono',monospace;color:#2f3948">{{l.min}}</span>
+</div>
+</sc-for>
+<p style="margin:12px 0 0;font-size:13px;color:#3d4757">Everyone starts as a PhD Student at 1000.</p>
+</div>
+</div>
+</aside>
+</section>
+
+<footer style="max-width:1180px;margin:64px auto 0;padding:22px 32px 40px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;border-top:2px solid #1b2433;font-size:14px;color:#4a5466">
+<span>Spin Physics · table tennis at the ITP Heidelberg</span>
+<span>Sample data, not real results</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const spark = (vals) => {
+      const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(max - min, 1);
+      const pts = vals.map((v, i) => [4 + (i * 104) / (vals.length - 1), 30 - ((v - min) * 24) / span]);
+      const line = pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      return { spark: line, area: '4,34 ' + line + ' 108,34' };
+    };
+    const data = [
+      ['1', 'Lena K.', 'rose', 'grin', 1312, 'Professor', 23, [1230, 1248, 1262, 1255, 1270, 1281, 1276, 1290, 1301, 1289, 1312], '31–9', 'W5'],
+      ['2', 'Mateo R.', 'sky', 'cool', 1244, 'Junior Professor', 41, [1150, 1162, 1158, 1175, 1190, 1184, 1201, 1215, 1209, 1226, 1244], '24–12', 'W3'],
+      ['3', 'Aiko T.', 'mint', 'focused', 1198, 'Junior Professor', -31, [1205, 1214, 1222, 1230, 1219, 1236, 1241, 1229, 1238, 1229, 1198], '22–13', 'L2'],
+      ['4', 'Jonas M.', 'orange', 'happy', 1121, 'Postdoc', -12, [1090, 1102, 1110, 1098, 1115, 1126, 1131, 1120, 1139, 1133, 1121], '18–16', 'L1'],
+      ['5', 'Priya S.', 'lilac', 'wink', 1087, 'Postdoc', 6, [1040, 1052, 1049, 1061, 1058, 1070, 1066, 1079, 1081, 1072, 1087], '15–14', 'W1'],
+      ['6', 'Felix W.', 'lemon', 'sleepy', 1032, 'PhD Student', -9, [1000, 1012, 1004, 1019, 1025, 1016, 1030, 1038, 1029, 1041, 1032], '12–13', 'L1'],
+      ['–', 'Sophie B.', 'cream', 'surprised', 1004, 'PhD Student · provisional', 4, [1000, 1016, 980, 1004], '2–1', 'W1'],
+      ['7', 'Ravi N.', 'ink', 'smug', 941, 'Master Student', 31, [1000, 984, 969, 958, 947, 931, 925, 936, 920, 910, 941], '9–17', 'W1']
+    ];
+    const rows = data.map((d, i) => ({
+      rank: d[0], who: d[1], color: d[2], face: d[3], rating: String(d[4]), tier: d[5],
+      trend: (d[6] > 0 ? '+' : '−') + Math.abs(d[6]), trendColor: d[6] > 0 ? '#17694a' : '#a8321f',
+      ...spark(d[7]), sparkLabel: 'Rating trend, last ' + d[7].length + ' matches',
+      wl: d[8], streak: d[9], streakColor: d[9][0] === 'W' ? '#17694a' : '#a8321f',
+      youTag: d[1] === 'Mateo R.' ? 'you' : '', rowBg: d[1] === 'Mateo R.' ? 'rgba(255,122,26,.1)' : 'transparent',
+      rankBg: i === 0 ? '#ff7a1a' : 'transparent', rankBorder: i === 0 ? '2px solid #1b2433' : '2px solid transparent',
+      delay: (i * 0.05).toFixed(2) + 's', blink: (i * 0.7).toFixed(1) + 's'
+    }));
+    const solid = '2px solid #1b2433', dashed = '2px dashed rgba(27,36,51,.4)';
+    const levels = [
+      { title: 'Nobel Laureate', min: '1400+', line: dashed, people: [] },
+      { title: 'Professor', min: '1250', line: solid, people: [{ color: 'rose', face: 'grin' }] },
+      { title: 'Junior Professor', min: '1150', line: solid, people: [{ color: 'sky', face: 'cool' }, { color: 'mint', face: 'focused' }] },
+      { title: 'Postdoc', min: '1050', line: solid, people: [{ color: 'orange', face: 'happy' }, { color: 'lilac', face: 'wink' }] },
+      { title: 'PhD Student', min: '950', line: solid, people: [{ color: 'lemon', face: 'sleepy' }, { color: 'cream', face: 'surprised' }] },
+      { title: 'Master Student', min: '850', line: solid, people: [{ color: 'ink', face: 'smug' }] },
+      { title: 'Bachelor Student', min: '< 850', line: dashed, people: [] }
+    ];
+    return { rows, levels };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spin Physics – Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&amp;family=Instrument+Sans:wdth,wght@75..100,400..700&amp;family=JetBrains+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#1f5aa6}a:hover{color:#123d75}
+.grain{background-image:url(/static/img/paper-grain.png)}
+.ht{background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.ds{position:relative;isolation:isolate;display:block}.ds::after{content:"";position:absolute;inset:0;translate:7px 7px;z-index:-1;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:6px 6px}
+.shade{position:absolute;inset:0;border-radius:inherit;background-image:radial-gradient(#1b2433 1.1px,transparent 1.5px);background-size:5px 5px;-webkit-mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);mask-image:radial-gradient(circle at 34% 30%,transparent 58%,#000 59%);pointer-events:none}
+.nav a{color:#1b2433;text-decoration:none;padding:10px 0;font-weight:600}.nav a:hover{color:#c2530a}
+.btn{transition:translate .12s ease}.btn:hover{translate:-2px -2px}.btn:active{translate:3px 3px}
+@media (prefers-reduced-motion:no-preference){
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.row-in{animation:rowin .6s ease-out both}
+}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes rowin{from{opacity:0;translate:0 10px}}
+</style>
+</helmet>
+<div class="grain" style="min-height:100vh;background-color:#f4efe6;color:#1b2433;font-family:'Instrument Sans',system-ui,sans-serif;overflow-x:clip">
+
+<header style="max-width:1180px;margin:0 auto;padding:18px 32px;display:flex;align-items:center;gap:36px;flex-wrap:wrap">
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#1b2433">
+<dc-import name="Avatar" color="orange" face="happy" size="36" hint-size="36px,36px"></dc-import>
+<span style="font-family:Fraunces,serif;font-style:italic;font-weight:700;font-size:24px;font-variation-settings:'SOFT' 100,'WONK' 1">Spin Physics</span>
+</a>
+<nav class="nav" aria-label="Main" style="display:flex;gap:24px;flex-wrap:wrap;font-size:16px">
+<a href="Leaderboard.dc.html">Leaderboard</a><a href="#">Matches</a><a href="#">Stats</a><a href="#">Awards</a><a href="#">About</a>
+</nav>
+<div style="margin-left:auto;display:flex;align-items:center;gap:20px">
+<span class="ds" style="border-radius:6px"><a class="btn" href="#" style="display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:10px 20px;background-color:#ff7a1a;color:#1b2433;border:2px solid #1b2433;border-radius:6px;font-weight:700;font-size:16px;text-decoration:none">Record match</a></span>
+<a href="#" aria-label="Your profile: Mateo R." style="display:block;border-radius:50%"><dc-import name="Avatar" color="sky" face="cool" size="42" hint-size="42px,42px"></dc-import></a>
+</div>
+</header>
+
+<section style="max-width:1180px;margin:0 auto;padding:36px 32px 0;display:flex;flex-wrap:wrap;gap:40px;align-items:center">
+<div style="flex:1 1 470px;min-width:0">
+<h1 style="margin:0;font-family:Fraunces,serif;font-size:64px;line-height:1.08;font-weight:650;letter-spacing:-0.02em;font-variation-settings:'opsz' 144,'SOFT' 100">Who rules the table on <span style="position:relative;isolation:isolate;display:inline-block;font-style:italic">Philosophenweg<span aria-hidden="true" style="position:absolute;left:-4px;right:-4px;bottom:.08em;height:.36em;z-index:-1;background-image:radial-gradient(#ff7a1a 1.7px,transparent 2.1px);background-size:6px 6px"></span></span>?</h1>
+<p style="margin:26px 0 0;max-width:31em;font-size:19px;line-height:1.55;color:#2f3948">An Elo ladder for the institute's new table tennis table. Record your matches, climb from PhD Student to Nobel Laureate, and pick up a few awards on the way.</p>
+<div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:30px">
+<span class="ds" style="border-radius:6px"><a class="btn" href="#" style="display:inline-flex;align-items:center;min-height:50px;box-sizing:border-box;padding:12px 24px;background-color:#ff7a1a;color:#1b2433;border:2px solid #1b2433;border-radius:6px;font-weight:700;font-size:17px;text-decoration:none">Record a match</a></span>
+<span class="ds" style="border-radius:6px"><a class="btn" href="Leaderboard.dc.html" style="display:inline-flex;align-items:center;min-height:50px;box-sizing:border-box;padding:12px 24px;background-color:#fffdf8;color:#1b2433;border:2px solid #1b2433;border-radius:6px;font-weight:700;font-size:17px;text-decoration:none">See the leaderboard</a></span>
+</div>
+</div>
+
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;align-items:flex-end">
+<div style="position:relative;width:500px;max-width:100%;height:440px">
+<svg viewBox="0 0 500 440" width="500" height="440" aria-hidden="true" style="position:absolute;inset:0;overflow:visible">
+<defs><pattern id="dots-a" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.25" fill="#1b2433"></circle></pattern><clipPath id="ball-a"><circle cx="340" cy="150" r="128"></circle></clipPath></defs>
+<g stroke="#1f5aa6" stroke-opacity=".38" stroke-width="1" fill="none"><path d="M0 404 H500"></path><path d="M340 0 V300" stroke-dasharray="6 5"></path><path d="M180 150 H500" stroke-dasharray="6 5"></path></g>
+<ellipse cx="318" cy="404" rx="118" ry="11" fill="url(#dots-a)"></ellipse>
+<g clip-path="url(#ball-a)"><rect x="200" y="10" width="280" height="280" fill="url(#dots-a)"></rect><circle cx="318" cy="126" r="128" fill="#ff7a1a"></circle></g>
+<circle cx="340" cy="150" r="128" fill="none" stroke="#1b2433" stroke-width="2.5"></circle>
+<ellipse cx="282" cy="82" rx="24" ry="12" fill="#fffdf8" transform="rotate(-38 282 82)"></ellipse>
+<path d="M430 58 L470 26 H500" fill="none" stroke="#1b2433" stroke-width="1.2"></path><circle cx="430" cy="58" r="2.5" fill="#1b2433"></circle>
+<text x="472" y="20" font-family="JetBrains Mono, monospace" font-size="11" fill="#1b2433">Ø 40 mm</text>
+</svg>
+<div style="position:absolute;left:66px;top:132px;display:flex">
+<img src="{{leftSrc}}" width="150" height="150" alt="A party parrot swinging a red paddle" style="display:block">
+<img src="{{rightSrc}}" width="150" height="150" alt="A party parrot returning with a blue paddle" style="display:block">
+</div>
+<svg viewBox="0 0 500 440" width="500" height="440" aria-hidden="true" style="position:absolute;inset:0;overflow:visible;pointer-events:none">
+<defs><pattern id="dots-b" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.05" fill="#1b2433"></circle></pattern></defs>
+<rect x="64" y="282" width="11" height="122" fill="#1b2433"></rect><rect x="380" y="282" width="11" height="122" fill="#1b2433"></rect>
+<rect x="139" y="236" width="6" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="1.6"></rect>
+<rect x="290" y="236" width="6" height="26" fill="#fffdf8" stroke="#1b2433" stroke-width="1.6"></rect>
+<rect x="142" y="240" width="151" height="22" fill="url(#dots-b)" opacity=".55"></rect>
+<rect x="20" y="262" width="420" height="22" fill="#1f5aa6" stroke="#1b2433" stroke-width="2.5"></rect>
+<rect x="21.5" y="275" width="417" height="7.5" fill="url(#dots-b)"></rect>
+<path d="M22 266.5 H438" stroke="#fffdf8" stroke-width="2"></path>
+<g stroke="#1b2433" stroke-width="1.1" fill="none"><path d="M20 290 V432 M440 290 V432"></path><path d="M20 424 H440"></path><path d="M20 424 l8 -4 v8 z M440 424 l-8 -4 v8 z" fill="#1b2433"></path></g>
+<rect x="196" y="415" width="68" height="18" fill="#f4efe6"></rect>
+<text x="230" y="428" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#1b2433">2 740 mm</text>
+</svg>
+</div>
+<button type="button" onClick="{{togglePause}}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;padding:8px 4px;background:none;border:0;font:600 14px 'Instrument Sans',sans-serif;color:#3d4757;cursor:pointer">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="{{pauseIcon}}" fill="#3d4757"></path></svg>{{pauseLabel}}</button>
+</div>
+</section>
+
+<section style="max-width:1180px;margin:0 auto;padding:48px 32px 0">
+<h2 style="margin:0 0 22px;font-family:Fraunces,serif;font-size:30px;font-weight:650;font-variation-settings:'SOFT' 100">This semester so far</h2>
+<div style="display:flex;flex-wrap:wrap;gap:24px">
+<sc-for list="{{counters}}" as="c" hint-placeholder-count="4">
+<div class="ds" style="flex:1 1 220px;border-radius:10px">
+<div style="height:100%;box-sizing:border-box;background-color:{{c.bg}};border:2px solid #1b2433;border-radius:10px;padding:20px 22px 18px">
+<div style="font-family:Fraunces,serif;font-size:50px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;font-variation-settings:'opsz' 144,'SOFT' 100">{{c.value}}</div>
+<div style="margin-top:8px;font-size:15px;font-weight:600">{{c.label}}</div>
+<div style="margin-top:2px;font-size:14px;color:#3d4757">{{c.note}}</div>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="max-width:1180px;margin:0 auto;padding:56px 32px 0;display:flex;flex-wrap:wrap;gap:48px;align-items:flex-start">
+<div style="flex:1 1 360px;min-width:0">
+<h2 style="margin:0 0 26px;font-family:Fraunces,serif;font-size:30px;font-weight:650;font-variation-settings:'SOFT' 100">Top of the table</h2>
+<div style="display:flex;align-items:flex-end;gap:10px;border-bottom:2px solid #1b2433">
+<sc-for list="{{podium}}" as="p" hint-placeholder-count="3">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
+<dc-import name="Avatar" color="{{p.color}}" face="{{p.face}}" size="{{p.size}}" delay="{{p.delay}}" hint-size="64px,64px"></dc-import>
+<div style="font-weight:700;font-size:15px">{{p.who}}</div>
+<div style="align-self:stretch;position:relative;height:{{p.h}};display:grid;place-items:center;background-color:{{p.bg}};border:2px solid #1b2433;border-bottom:0;border-radius:6px 6px 0 0;overflow:hidden"><div class="ht" style="position:absolute;top:0;bottom:0;right:0;width:32%;border-left:1.5px solid #1b2433;opacity:.55"></div><span style="position:relative;font-family:Fraunces,serif;font-size:42px;font-weight:700">{{p.rank}}</span></div>
+</div>
+</sc-for>
+</div>
+<div style="margin-top:12px;display:flex;flex-direction:column">
+<sc-for list="{{chasers}}" as="p" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(27,36,51,.16)">
+<span style="width:20px;font:600 14px 'JetBrains Mono',monospace;color:#4a5466">{{p.rank}}</span>
+<dc-import name="Avatar" color="{{p.color}}" face="{{p.face}}" size="30" delay="{{p.delay}}" hint-size="30px,30px"></dc-import>
+<span style="flex:1;font-weight:600">{{p.who}}</span>
+<span style="font-size:13px;color:#4a5466">{{p.tier}}</span>
+<span style="width:46px;text-align:right;font:600 15px 'JetBrains Mono',monospace">{{p.rating}}</span>
+</div>
+</sc-for>
+</div>
+<a href="Leaderboard.dc.html" style="display:inline-block;margin-top:12px;padding:10px 0;font-weight:600">Full leaderboard →</a>
+</div>
+
+<div style="flex:1.4 1 520px;min-width:0">
+<h2 style="margin:0 0 26px;font-family:Fraunces,serif;font-size:30px;font-weight:650;font-variation-settings:'SOFT' 100">Latest matches</h2>
+<div class="ds" style="border-radius:10px">
+<div style="background-color:#fffdf8;border:2px solid #1b2433;border-radius:10px;padding:4px 18px">
+<sc-for list="{{matches}}" as="m" hint-placeholder-count="6">
+<div class="row-in" style="animation-delay:{{m.delay}};display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 0;border-top:{{m.rule}}">
+<div style="flex:1 1 300px;min-width:0;display:flex;align-items:center;gap:10px">
+<dc-import name="Avatar" color="{{m.wColor}}" face="{{m.wFace}}" size="36" delay="{{m.delay}}" hint-size="36px,36px"></dc-import>
+<div style="display:flex;flex-direction:column"><span style="font-weight:700">{{m.winner}}</span><span style="font:600 13px 'JetBrains Mono',monospace;color:#17694a">{{m.wDelta}}</span></div>
+<span style="font-size:14px;color:#4a5466;padding:0 4px">beat</span>
+<dc-import name="Avatar" color="{{m.lColor}}" face="{{m.lFace}}" size="36" hint-size="36px,36px"></dc-import>
+<div style="display:flex;flex-direction:column"><span style="font-weight:500;color:#2f3948">{{m.loser}}</span><span style="font:600 13px 'JetBrains Mono',monospace;color:#a8321f">{{m.lDelta}}</span></div>
+</div>
+<div style="text-align:right"><div style="display:flex;align-items:baseline;justify-content:flex-end;gap:8px"><sc-if value="{{m.upset}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#b0480a">upset</span></sc-if><span style="font:700 22px 'JetBrains Mono',monospace">{{m.score}}</span></div><div style="font:500 12px 'JetBrains Mono',monospace;color:#4a5466">{{m.games}}</div></div>
+<span style="width:62px;text-align:right;font-size:13px;color:#4a5466">{{m.ago}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</section>
+
+<section style="max-width:1180px;margin:0 auto;padding:56px 32px 0">
+<h2 style="margin:0 0 22px;font-family:Fraunces,serif;font-size:30px;font-weight:650;font-variation-settings:'SOFT' 100">Recently unlocked</h2>
+<div style="display:flex;flex-wrap:wrap;gap:24px">
+<sc-for list="{{awards}}" as="a" hint-placeholder-count="5">
+<div class="ds" style="flex:1 1 300px;border-radius:10px">
+<div style="height:100%;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:14px 16px;background-color:#fffdf8;border:2px solid #1b2433;border-radius:10px">
+<div style="flex:none;position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background-color:{{a.bg}};color:{{a.fg}};border:2px solid #1b2433;font-family:Fraunces,serif;font-size:22px;font-weight:700;font-style:italic"><span class="shade"></span><span style="position:relative">{{a.symbol}}</span></div>
+<div style="min-width:0"><div style="font-family:Fraunces,serif;font-size:18px;font-weight:650;line-height:1.2">{{a.title}}</div><div style="font-size:14px;color:#3d4757;margin-top:2px">{{a.who}} · {{a.what}}</div></div>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<footer style="max-width:1180px;margin:64px auto 0;padding:22px 32px 40px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;border-top:2px solid #1b2433;font-size:14px;color:#4a5466">
+<span>Spin Physics · table tennis at the ITP Heidelberg</span>
+<span>Sample data, not real results</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1950}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { paused: false }; }
+  renderVals() {
+    const paused = this.state.paused;
+    return {
+      togglePause: () => this.setState({ paused: !paused }),
+      pauseLabel: paused ? 'Resume rally' : 'Pause rally',
+      pauseIcon: paused ? 'M2 1 L11 6 L2 11 Z' : 'M1 1 H4.5 V11 H1 Z M7.5 1 H11 V11 H7.5 Z',
+      leftSrc: paused ? '/static/img/pingpong_parrot_still.png' : '/static/img/pingpong_parrot.gif',
+      rightSrc: paused ? '/static/img/pingpong_parrot_opponent_still.png' : '/static/img/pingpong_parrot_opponent.gif',
+      counters: [
+        { value: '142', label: 'matches recorded', note: '9 this week', bg: '#fffdf8' },
+        { value: '23', label: 'players', note: '2 still waiting for a first match', bg: '#fffdf8' },
+        { value: '4,812', label: 'points played', note: 'longest game 17–15', bg: '#fffdf8' },
+        { value: '37', label: 'awards unlocked', note: 'of 18 kinds', bg: '#ff7a1a' }
+      ],
+      podium: [
+        { rank: '2', who: 'Mateo R.', color: 'sky', face: 'cool', size: 60, delay: '1.3s', h: '96px', bg: '#dfe6ee' },
+        { rank: '1', who: 'Lena K.', color: 'rose', face: 'grin', size: 72, delay: '0s', h: '132px', bg: '#ff7a1a' },
+        { rank: '3', who: 'Aiko T.', color: 'mint', face: 'focused', size: 56, delay: '2.2s', h: '68px', bg: '#f0d7b8' }
+      ],
+      chasers: [
+        { rank: '4', who: 'Jonas M.', tier: 'Postdoc', rating: '1121', color: 'orange', face: 'happy', delay: '0.4s' },
+        { rank: '5', who: 'Priya S.', tier: 'Postdoc', rating: '1087', color: 'lilac', face: 'wink', delay: '2.9s' },
+        { rank: '6', who: 'Felix W.', tier: 'PhD Student', rating: '1032', color: 'lemon', face: 'sleepy', delay: '1.7s' }
+      ],
+      matches: [
+        { winner: 'Mateo R.', wColor: 'sky', wFace: 'cool', wDelta: '+18', loser: 'Lena K.', lColor: 'rose', lFace: 'grin', lDelta: '−18', score: '3–2', games: '11–9 8–11 11–7 9–11 13–11', ago: '24 min', upset: false },
+        { winner: 'Aiko T.', wColor: 'mint', wFace: 'focused', wDelta: '+11', loser: 'Jonas M.', lColor: 'orange', lFace: 'happy', lDelta: '−11', score: '3–1', games: '11–6 9–11 11–8 11–4', ago: '1 h', upset: false },
+        { winner: 'Ravi N.', wColor: 'ink', wFace: 'smug', wDelta: '+31', loser: 'Aiko T.', lColor: 'mint', lFace: 'focused', lDelta: '−31', score: '3–1', games: '11–8 7–11 12–10 11–9', ago: '3 h', upset: true },
+        { winner: 'Priya S.', wColor: 'lilac', wFace: 'wink', wDelta: '+9', loser: 'Felix W.', lColor: 'lemon', lFace: 'sleepy', lDelta: '−9', score: '2–0', games: '11–7 11–9', ago: '5 h', upset: false },
+        { winner: 'Sophie B.', wColor: 'cream', wFace: 'surprised', wDelta: '+24', loser: 'Jonas M.', lColor: 'orange', lFace: 'happy', lDelta: '−16', score: '2–1', games: '11–9 6–11 11–8', ago: 'yesterday', upset: true },
+        { winner: 'Lena K.', wColor: 'rose', wFace: 'grin', wDelta: '+12', loser: 'Priya S.', lColor: 'lilac', lFace: 'wink', lDelta: '−12', score: '3–0', games: '11–3 11–5 11–0', ago: 'yesterday', upset: false }
+      ].map((m, i) => ({ ...m, delay: (i * 0.06).toFixed(2) + 's', rule: i === 0 ? '0' : '1px solid rgba(27,36,51,.16)' })),
+      awards: [
+        { symbol: '5σ', title: 'Five Sigma', who: 'Lena K.', what: '5 wins in a row', bg: '#ff7a1a', fg: '#1b2433' },
+        { symbol: 'ℏ', title: 'Quantum Tunneling', who: 'Ravi N.', what: 'beat someone 257 points higher', bg: '#1f5aa6', fg: '#fffdf8' },
+        { symbol: '∅', title: 'Perfect Vacuum', who: 'Lena K.', what: 'won a game 11–0', bg: '#1f5aa6', fg: '#fffdf8' },
+        { symbol: 'ψ', title: 'Superposition', who: 'Mateo R.', what: 'won a game 13–11', bg: '#fffdf8', fg: '#1b2433' },
+        { symbol: '☾', title: 'Dark Matter', who: 'Felix W.', what: 'played at 22:14', bg: '#fffdf8', fg: '#1b2433' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

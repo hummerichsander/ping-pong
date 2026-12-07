@@ -1,0 +1,162 @@
+# Spin Physics — product spec
+
+The table-tennis ladder of the Institute for Theoretical Physics Heidelberg. English only. This document says what
+the app does; `docs/design/README.md` says how it looks. Code that deviates updates this file in the same commit.
+
+## Players and sign-in
+
+- Sign-in is by emailed magic link only; there are no passwords.
+- Registration is open to email addresses whose domain is in `ALLOWED_EMAIL_DOMAINS` (default `uni-heidelberg.de`)
+  or a subdomain of one (`thphys.uni-heidelberg.de`). An empty setting allows any address. Emails are stored
+  lower-cased and trimmed.
+- Requesting a link always answers "check your inbox", whether or not an account exists. A domain that isn't
+  allowed is rejected openly.
+- Rate limits: 3 link requests per email and 10 per client IP per 15 minutes, in memory.
+- A link token is 32 random bytes (URL-safe); only its SHA-256 is stored. It expires after 30 minutes and can be
+  used once. `GET /auth/confirm?token=…` shows a page with a "Sign in" button; only the `POST` consumes the token,
+  so mail scanners that follow links don't use it up.
+- An admin, or the CLI (`python -m app.cli login-link <email>`), can create a sign-in link valid for 7 days. This is
+  the way in while no mail server is configured, and how the first admin signs in.
+- The session is a signed cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https) that holds the
+  player id and lasts `SESSION_DAYS` (90).
+- On first sign-in with a new email, onboarding asks for a display name (2–24 characters, unique ignoring case),
+  a ball colour and a face. Only then is the player created.
+- A player can edit name, colour and face, and delete their account. Deleting anonymises it: the email is removed,
+  the name becomes "Former player", and the matches stay, so nobody else's rating changes.
+- Admins are the players whose email is in `ADMIN_EMAILS` (comma-separated). Nothing about admin status is stored.
+
+## Matches
+
+- Singles only. A match is entered by one of the two players (the reporter) against an opponent.
+- Formats: best of 1, 3 or 5. Scores are entered per game (detailed), or as games won only (quick).
+- A valid game: the winner has at least 11 points and leads by at least 2. When the loser has 10 or more points,
+  the lead is exactly 2. Points are 0–99.
+- A valid match: the winner has exactly `(format + 1) / 2` games, and no game is played after the match was decided.
+- `played_at` defaults to now. It can be set up to 7 days back and never in the future. It is stored in UTC and
+  shown in `TIMEZONE` (Europe/Berlin).
+- A match counts as soon as it is saved. The opponent is emailed and can dispute it for 48 hours after it was saved.
+  The reporter can withdraw it in the same 48 hours.
+- Status: `active` (counts), `disputed` (doesn't count until an admin decides), `void` (withdrawn or rejected; kept
+  for the record, never counts). Admins can set a disputed match back to active, void any match, or correct its
+  scores and date.
+- A dispute emails every admin.
+
+## Ratings
+
+Ratings are never edited directly. After every change to matches, the whole history of `active` matches is replayed
+in `played_at` order (ties broken by id), and every derived value is written again: rating changes, player ratings
+and counters, and awards.
+
+- Everyone starts at 1000.
+- Expected score of A against B: `E_A = 1 / (1 + 10 ** ((R_B - R_A) / 400))`.
+- K is per player: 40 for a player's first 10 matches (matches played before this one < 10), 24 after that.
+- Margin multiplier from games: `M = 1 + 0.15 * (games_winner - games_loser - 1)`. Best of 1 gives 1.0; a 3–0
+  gives 1.3.
+- Change for each player: `Δ = K * M * (S - E)`, where S is 1 for a win and 0 for a loss. Because each player has
+  their own K, the two changes don't have to cancel out.
+- Ratings are stored as floats and shown rounded to whole numbers.
+- A player with fewer than 5 counted matches is **provisional**. They are listed under the ranked players, as
+  "Visiting researchers", and have no rank number.
+
+### Tiers
+
+| Tier | From rating |
+|---|---|
+| Bachelor Student | below 850 |
+| Master Student | 850 |
+| PhD Student | 950 (everyone starts here) |
+| Postdoc | 1050 |
+| Junior Professor | 1150 |
+| Professor | 1250 |
+| Nobel Laureate | 1400 |
+
+## Semesters
+
+Heidelberg's official semesters. The summer semester runs from `SEMESTER_SUMMER_START` (`04-01`), and the winter
+semester runs from `SEMESTER_WINTER_START` (`10-01`) to the day before the next summer start. Boundaries are local
+dates in `TIMEZONE`. Labels: `SoSe 27`, `WiSe 26/27`; the key is `2027S` or `2026W`.
+
+Ratings carry on across semesters. Semesters are only a view:
+
+- **This semester leaderboard:** players with at least one counted match in the semester, ordered by the sum of
+  their rating changes in it (ties broken by the rating at the end), with matches and W–L.
+- **Archive:** for each past semester, the final table: everyone's rating after their last match before the
+  semester ended, ranked, plus that semester's gain leaderboard. It is computed from the rating changes, not
+  stored, so it stays correct after a rebuild.
+- The counters on Home ("This semester so far") count the current semester.
+
+## Awards
+
+Each player can earn each award once. The awards are checked for both players after every match in the replay, and
+`earned_at` is that match's `played_at`. Awards that need per-game scores ignore quick-entry matches. Local times
+are in `TIMEZONE`.
+
+| Code | Symbol | Name | Rarity | Earned when |
+|---|---|---|---|---|
+| `first_contact` | α | First Contact | paper | plays their first match |
+| `critical_mass` | κ | Critical Mass | paper | has played 25 matches |
+| `avogadro` | Nₐ | Avogadro | gold | has played 100 matches |
+| `five_sigma` | 5σ | Five Sigma | blue | wins 5 matches in a row |
+| `perpetual_motion` | ∞ | Perpetual Motion | gold | wins 10 matches in a row |
+| `gravitational_collapse` | ↓ | Gravitational Collapse | paper | loses 5 matches in a row |
+| `quantum_tunneling` | ℏ | Quantum Tunneling | blue | beats an opponent rated at least 150 higher before the match |
+| `perfect_vacuum` | ∅ | Perfect Vacuum | gold | wins a game 11–0 |
+| `superposition` | ψ | Superposition | paper | wins a game with 13 or more points |
+| `phase_transition` | T꜀ | Phase Transition | blue | wins a best-of-3 or best-of-5 after losing the first game |
+| `maximum_entropy` | S | Maximum Entropy | blue | has played 8 different opponents |
+| `entanglement` | ⊗ | Entanglement | blue | has played the same opponent 10 times |
+| `noether` | ∂ | Noether's Theorem | gold | has an exactly even record of at least 5–5 against one opponent |
+| `uncertainty` | Δx | Uncertainty Principle | blue | their last 6 results alternate win and loss |
+| `brownian_motion` | ξ | Brownian Motion | blue | plays 5 matches on one local day |
+| `dark_matter` | ☾ | Dark Matter | paper | plays a match at 20:00 or later, local time |
+| `cosmic_dawn` | ☼ | Cosmic Dawn | paper | plays a match before 09:00, local time |
+| `escape_velocity` | vₑ | Escape Velocity | blue | reaches a rating of 1150 |
+
+## Pages
+
+All pages are server-rendered and work without JavaScript; htmx and small scripts improve them. Home, Leaderboard,
+player profiles, Stats, Awards, Archive, About and Privacy are public and read-only. Recording, disputing and
+settings need a sign-in; admin pages need an admin.
+
+| Page | Path | Contents |
+|---|---|---|
+| Home | `/` | parrot hero with pause; your rank card (signed in); This semester counters; podium top 3 + 4–6; latest matches; recently unlocked awards |
+| Leaderboard | `/leaderboard?view=all\|semester` | rank, avatar, name, tier, form sparkline (last 10 rating points), rating, 7-day change, W–L, streak; visiting researchers; tier ladder. Refreshes itself every 30 s |
+| Record match | `/matches/new` | opponent search with avatar chips, format, games (steppers) or quick entry, live rating-change preview, date, save |
+| Match | `/matches/{id}` | result, games, rating changes (with a ball burst right after saving), withdraw or dispute while allowed |
+| Matches | `/matches` | all matches, newest first, paginated by 30 |
+| Profile | `/players/{id}` | avatar, tier, rating chart, W–L, streaks, nemesis and favourite opponent, head-to-head table, award shelf, recent matches |
+| Settings | `/me` | name, colour, face, delete account |
+| Stats | `/stats` | matches per week (16 weeks), activity heatmap by weekday and hour, biggest upsets, longest games, top rivalries |
+| Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
+| Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
+| About | `/about` | how the Elo maths works, tiers, awards |
+| Privacy | `/privacy` | what is stored and why; the responsible person from `PRIVACY_CONTACT` |
+| Sign in | `/auth/login`, `/auth/confirm`, `/auth/welcome` | email form, check-your-inbox, confirm button, onboarding |
+| Admin | `/admin` | disputed matches, all matches with void/correct, sign-in link generator, merge two players |
+
+Nemesis: the opponent with the most wins against the player (at least 3 matches played together). Favourite
+opponent: most matches played together. Upset: a win over an opponent rated at least 100 higher before the match.
+
+## Configuration
+
+Environment variables, read by `app/config.py`:
+
+| Name | Default | Meaning |
+|---|---|---|
+| `BASE_URL` | `http://localhost:8000` | full public URL including any sub-path, e.g. `https://example.de/pingpong`; used in emailed links and for the Origin check |
+| `ROOT_PATH` | empty | the sub-path the proxy strips, e.g. `/pingpong`; FastAPI uses it to build links |
+| `SECRET_KEY` | none; required unless `DEBUG` | signs session cookies |
+| `DATABASE_URL` | `sqlite:///./data/spin.db` | `sqlite:////data/spin.db` in the container |
+| `DEBUG` | `false` | dev mode: a fixed secret key, the style-guide page |
+| `ALLOWED_EMAIL_DOMAINS` | `uni-heidelberg.de` | comma-separated; empty allows all |
+| `ADMIN_EMAILS` | empty | comma-separated |
+| `SMTP_HOST` | empty | empty: emails are written to the log instead of sent |
+| `SMTP_PORT` | `587` | |
+| `SMTP_SECURITY` | `starttls` | `starttls`, `ssl` or `none` |
+| `SMTP_USER`, `SMTP_PASSWORD` | empty | |
+| `MAIL_FROM` | `Spin Physics <noreply@localhost>` | |
+| `TIMEZONE` | `Europe/Berlin` | |
+| `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
+| `SESSION_DAYS` | `90` | |
+| `PRIVACY_CONTACT` | `the institute's table-tennis organisers` | shown on the privacy page |
