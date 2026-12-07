@@ -419,6 +419,13 @@ main { flex: 1; padding-bottom: 28px; }
 .swatch i { display: block; height: 44px; border-bottom: 2px solid var(--ink); }
 .swatch span { display: block; padding: 6px 8px; font-family: var(--font-mono); }
 .row-wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 6px 6px 12px 0; }
+.sg-narrow { max-width: 420px; }
+.sg-gap { margin-top: 28px; }
+.sg-type p { margin: 8px 0; }
+.sg-sub { margin: 6px 0 0; }
+.sg-name { flex: 1; font-weight: 700; }
+.sg-ht { width: 120px; height: 60px; border: 2px solid var(--ink); border-radius: 8px; }
+.sg-ball { position: relative; width: 60px; height: 60px; border-radius: 50%; background: var(--ball); border: 2.5px solid var(--ink); }
 
 /* Wider screens */
 
