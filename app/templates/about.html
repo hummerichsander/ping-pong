@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{#- About: how the rating works, written for physicists, with the tiers and every award. The numbers come from
+    app/domain/elo.py through app/web/stats.py, so this page can't drift from the code. -#}
+{% from "macros/avatar.html" import avatar %}
+{% from "macros/ui.html" import coin %}
+
+{% block title %}About · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">About</h1>
+<p class="page-lede">Spin Physics keeps the table-tennis ladder of the institute. Nobody edits a rating: the whole match history is replayed after every change, so the numbers always follow from the matches.</p>
+
+<section class="prose" aria-labelledby="elo-h">
+  <h2 class="section-h" id="elo-h">Elo, for physicists</h2>
+  <p>Think of a rating as a one-dimensional coordinate. Two players with ratings <i>R<sub>A</sub></i> and <i>R<sub>B</sub></i> are modelled by a logistic distribution, a Fermi function of the rating difference with a width of 400 points per factor of ten in the odds:</p>
+  <div class="ds"><div class="formula mono">E<sub>A</sub> = 1 / (1 + 10<sup>(R<sub>B</sub> − R<sub>A</sub>) / 400</sup>)</div></div>
+  <p><i>E<sub>A</sub></i> is the expected score of A: the probability, as the model sees it, that A wins. Equal ratings give ½; a gap of 400 points gives about 91 %.</p>
+  <p>After a match, each rating relaxes towards what the result says. The step is proportional to the surprise <i>S − E</i>, where <i>S</i> is 1 for a win and 0 for a loss:</p>
+  <div class="ds"><div class="formula mono">Δ = K · M · (S − E)</div></div>
+  <ul class="bullets">
+    <li><b>Start.</b> Everyone starts at {{ start | rating }}.</li>
+    <li><b>K, the step size.</b> It is {{ k_new }} for a player's first {{ k_switch }} matches, while the rating is still finding its level, and {{ k_settled }} after that. Each player has their own K, so the two changes of a match don't have to cancel out.</li>
+    <li><b>M, the margin.</b> <span class="mono">M = 1 + {{ '%.2f' | format(margin_step) }} · (games<sub>winner</sub> − games<sub>loser</sub> − 1)</span>. A best-of-1 gives 1.0 and a 3–0 gives 1.3, so a clean win moves the ratings further than a close one.</li>
+    <li><b>Provisional.</b> With fewer than {{ provisional }} counted matches a player is a visiting researcher: listed, but without a rank.</li>
+    <li><b>Floats.</b> Ratings are stored with their decimals and only rounded when shown, so replaying the history never drifts.</li>
+  </ul>
+  <p>Example: a player rated 1000 beats one rated 1100 by 3–1 in their first match. <span class="mono">E = 1 / (1 + 10<sup>0.25</sup>) ≈ 0.36</span> and <span class="mono">M = 1.15</span>, so the winner gains <span class="mono">{{ k_new }} · 1.15 · 0.64 ≈ 29</span> points.</p>
+  <p>Matches count as soon as they are saved. The opponent can dispute one for 48 hours; disputed and withdrawn matches don't count, and the replay takes their effect away again. Semesters, in April and October, only change the view: ratings carry on, and the <a href="{{ url_for('archive') }}">archive</a> shows how each semester ended.</p>
+</section>
+
+<section aria-labelledby="tiers-h">
+  <h2 class="section-h" id="tiers-h">Tiers</h2>
+  <div class="ds"><div class="panel tier-ladder about-tiers">
+    {% for tier in (tiers | reverse | list) %}
+    {% set av = tier_avatars[tiers | length - 1 - loop.index0] %}
+    <div class="tier-row{{ ' is-edge' if loop.first or loop.last }}">
+      {{ avatar(av[0], av[1], 32) }}
+      <span class="tier-name">{{ tier.name }}</span>
+      <span class="tier-floor">{% if loop.last %}&lt; {{ tiers[1].floor | rating }}{% elif loop.first %}{{ tier.floor | rating }}+{% else %}{{ tier.floor | rating }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div></div>
+  <p class="lb-note">A rating exactly on a floor belongs to that tier. Everyone starts as a PhD Student.</p>
+</section>
+
+<section aria-labelledby="awards-h">
+  <h2 class="section-h" id="awards-h">Awards</h2>
+  <p class="prose-p">Each player can earn each award once; voiding a match can take one away. See who holds them on the <a href="{{ url_for('awards') }}">awards page</a>.</p>
+  <ul class="shelf">
+    {% for award in awards %}
+    <li class="shelf-item">
+      {{ coin(award, 48) }}
+      <div>
+        <div class="shelf-name">{{ award.name }}</div>
+        <div class="shelf-what">{{ award.description }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

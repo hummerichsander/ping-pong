@@ -198,6 +198,24 @@ Home and Leaderboard details:
 - An htmx request to `/leaderboard` gets only the board (segmented control, table, visiting researchers); the
   board polls itself every 30 s with `refresh=1`, which keeps the rows from sliding in again.
 
+Stats, Awards, Archive and About details:
+
+- Stats counts active matches only, in `TIMEZONE`. Matches per week: the last 16 weeks, Monday to Sunday, the last
+  one being this week. The heatmap is 7 weekdays (Monday first) by 24 local hours, so a match at 19:30 UTC in
+  winter lands in the 20:00 cell. Biggest upsets: the 5 wins with the largest rating gap, using the ratings
+  before the match, and only when the gap is at least 100 (so there can be fewer than 5). Longest games: the 5
+  games with the most points in detailed matches. Top rivalries: the 5 pairs with the most matches against each
+  other, at least 2; ties go to the closer record, then the lower ids.
+- Awards lists all 18 awards, rarest first: gold, then blue, then paper; within a rarity, fewer holders first, then
+  catalogue order. Holders are listed earliest first, with deleted players left out; an award nobody holds is
+  shown greyed with "Nobody yet".
+- Archive (`/semesters`) lists every semester before the current one, newest first, from the semester of the first
+  counted match, with its match and player counts. `/semesters/{key}` (404 for an unknown, current or future key,
+  or one outside that list) shows the final table of everyone with a counted match before the semester ended,
+  ranked by the rating after their last such match, and the gain leaderboard of those who played in it. Deleted
+  players are left out.
+- About takes K, the margin step and the provisional limit from the code, so it can't disagree with Ratings.
+
 Nemesis: the opponent with the most wins against the player (at least 3 matches played together). Favourite
 opponent: most matches played together. Upset: a win over an opponent rated at least 100 higher before the match.
 

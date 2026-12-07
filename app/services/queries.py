@@ -1,10 +1,10 @@
 """Read-only queries behind Home and the leaderboard, all computed from the replayed ledger tables."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, aliased, selectinload
 
 from app.config import Settings
 from app.domain import elo, semesters, tiers
@@ -716,4 +716,341 @@ def profile(db: Session, settings: Settings, player: Player) -> Profile:
         favourite=favourite(rows),
         awards=player_awards(db, player),
         recent=recent_matches(db, player),
+    )
+
+
+# --- Stats, awards and the semester archive -----------------------------------------------------------------
+
+STAT_ROWS = 5
+_RARITY_ORDER = {"gold": 0, "blue": 1, "paper": 2}
+RIVALRY_MIN_MATCHES = 2
+
+
+@dataclass(frozen=True)
+class WeekCount:
+    """Counted matches played in the local week (Monday to Sunday) that starts on `start`."""
+
+    start: date
+    count: int
+
+
+@dataclass(frozen=True)
+class UpsetRow:
+    """A win over someone rated at least `UPSET_GAP` higher; ratings are those before the match."""
+
+    match_id: int
+    winner: Player
+    loser: Player
+    winner_before: float
+    loser_before: float
+    games_won: int
+    games_lost: int
+    played_at: datetime
+
+    @property
+    def gap(self) -> float:
+        """How many rating points the loser was ahead before the match."""
+        return self.loser_before - self.winner_before
+
+
+@dataclass(frozen=True)
+class LongGame:
+    """One game of a detailed counted match, with the player who won the game first."""
+
+    match_id: int
+    number: int
+    winner: Player
+    loser: Player
+    winner_points: int
+    loser_points: int
+    played_at: datetime
+
+    @property
+    def total(self) -> int:
+        """Points played in the game."""
+        return self.winner_points + self.loser_points
+
+
+@dataclass(frozen=True)
+class Rivalry:
+    """Two players and their counted matches against each other (`first` has the lower id)."""
+
+    first: Player
+    second: Player
+    first_wins: int
+    second_wins: int
+
+    @property
+    def played(self) -> int:
+        """Counted matches between the two."""
+        return self.first_wins + self.second_wins
+
+
+@dataclass(frozen=True)
+class Holder:
+    """A player who earned an award, and when."""
+
+    player: Player
+    earned_at: datetime
+
+
+@dataclass(frozen=True)
+class AwardHolders:
+    """An award with everyone who earned it, earliest first. No holders means it is still locked."""
+
+    award: Award
+    holders: list[Holder]
+
+
+@dataclass(frozen=True)
+class SemesterSummary:
+    """A past semester in the archive index: counted matches and players with a counted match in it."""
+
+    semester: Semester
+    matches: int
+    players: int
+
+
+@dataclass(frozen=True)
+class ArchiveRow:
+    """One player in an archived semester.
+
+    `rating` is the rating after the player's last match before the semester ended; `gain`, `matches`, `wins`
+    and `losses` are the player's own numbers within the semester (zero if they didn't play in it).
+    """
+
+    rank: int
+    player: Player
+    tier: Tier
+    rating: float
+    gain: float
+    matches: int
+    wins: int
+    losses: int
+
+
+@dataclass(frozen=True)
+class Archive:
+    """A past semester: the final table by rating, and the gain leaderboard of those who played in it."""
+
+    semester: Semester
+    table: list[ArchiveRow]
+    gainers: list[ArchiveRow]
+    matches: int
+
+
+def _local_times(db: Session, settings: Settings, since: datetime | None = None) -> list[datetime]:
+    """Local play times of every counted match (optionally from `since`, a naive UTC datetime)."""
+    stmt = select(Match.played_at).where(Match.status == "active")
+    if since is not None:
+        stmt = stmt.where(Match.played_at >= since)
+    return [to_local(played_at, settings) for played_at in db.scalars(stmt)]
+
+
+def weekly_counts(
+    db: Session, settings: Settings, weeks: int = 16, now: datetime | None = None
+) -> list[WeekCount]:
+    """Counted matches per local week for the last `weeks` weeks, oldest first; the last one is this week."""
+    today = to_local(now or utcnow(), settings).date()
+    this_monday = today - timedelta(days=today.weekday())
+    starts = [this_monday - timedelta(weeks=weeks - 1 - i) for i in range(weeks)]
+    counts = dict.fromkeys(starts, 0)
+    # One extra day on each side of the cut keeps the local boundary safe against the UTC offset.
+    since = datetime.combine(starts[0], datetime.min.time()) - timedelta(days=1)
+    for local in _local_times(db, settings, since):
+        monday = local.date() - timedelta(days=local.weekday())
+        if monday in counts:
+            counts[monday] += 1
+    return [WeekCount(start, counts[start]) for start in starts]
+
+
+def heatmap(db: Session, settings: Settings) -> list[list[int]]:
+    """Counted matches by local weekday (0 = Monday) and local hour, as 7 rows of 24 counts."""
+    grid = [[0] * 24 for _ in range(7)]
+    for local in _local_times(db, settings):
+        grid[local.weekday()][local.hour] += 1
+    return grid
+
+
+def biggest_upsets(db: Session, n: int = STAT_ROWS) -> list[UpsetRow]:
+    """The `n` counted wins over the largest rating gap, using the ratings before each match.
+
+    Only wins over someone rated at least `UPSET_GAP` higher qualify, so there can be fewer than `n`.
+    """
+    win, loss = aliased(RatingChange), aliased(RatingChange)
+    gap = loss.rating_before - win.rating_before
+    rows = db.execute(
+        select(win.match_id, win.rating_before, loss.rating_before)
+        .join(loss, (loss.match_id == win.match_id) & (loss.player_id != win.player_id))
+        .where(win.won.is_(True), gap >= UPSET_GAP)
+        .order_by(gap.desc(), win.played_at.desc(), win.match_id.desc())
+        .limit(n)
+    ).all()
+    matches = {
+        m.id: m
+        for m in db.scalars(
+            select(Match)
+            .where(Match.id.in_([r[0] for r in rows]))
+            .options(selectinload(Match.reporter), selectinload(Match.opponent))
+        )
+    }
+    result = []
+    for match_id, winner_before, loser_before in rows:
+        match = matches[match_id]
+        winner, loser = (
+            (match.reporter, match.opponent)
+            if match.winner_id == match.reporter_id
+            else (match.opponent, match.reporter)
+        )
+        won, lost = match.games_for(winner.id)
+        result.append(
+            UpsetRow(match_id, winner, loser, winner_before, loser_before, won, lost, match.played_at)
+        )
+    return result
+
+
+def longest_games(db: Session, n: int = STAT_ROWS) -> list[LongGame]:
+    """The `n` games with the most points in detailed counted matches (quick entries have no games)."""
+    total = Game.reporter_points + Game.opponent_points
+    rows = db.execute(
+        select(Game, Match)
+        .join(Match, Game.match_id == Match.id)
+        .where(Match.status == "active", Match.detailed.is_(True))
+        .options(selectinload(Match.reporter), selectinload(Match.opponent))
+        .order_by(total.desc(), Match.played_at.desc(), Game.id)
+        .limit(n)
+    ).all()
+    result = []
+    for game, match in rows:
+        reporter_won = game.reporter_points > game.opponent_points
+        winner, loser = (match.reporter, match.opponent) if reporter_won else (match.opponent, match.reporter)
+        points = sorted((game.reporter_points, game.opponent_points), reverse=True)
+        result.append(LongGame(match.id, game.number, winner, loser, points[0], points[1], match.played_at))
+    return result
+
+
+def rivalries(db: Session, n: int = STAT_ROWS) -> list[Rivalry]:
+    """The `n` pairs with the most counted matches against each other (at least 2).
+
+    Ties go to the closer record, then to the lower player ids.
+    """
+    tally: dict[tuple[int, int], list[int]] = {}
+    rows = db.execute(
+        select(Match.reporter_id, Match.opponent_id, Match.reporter_games, Match.opponent_games).where(
+            Match.status == "active"
+        )
+    )
+    for reporter_id, opponent_id, reporter_games, opponent_games in rows:
+        low, high = sorted((reporter_id, opponent_id))
+        winner_id = reporter_id if reporter_games > opponent_games else opponent_id
+        tally.setdefault((low, high), [0, 0])[0 if winner_id == low else 1] += 1
+    ranked = sorted(
+        (pair for pair, (a, b) in tally.items() if a + b >= RIVALRY_MIN_MATCHES),
+        key=lambda pair: (-sum(tally[pair]), abs(tally[pair][0] - tally[pair][1]), pair),
+    )[:n]
+    ids = {pid for pair in ranked for pid in pair}
+    players = {p.id: p for p in db.scalars(select(Player).where(Player.id.in_(ids)))}
+    return [Rivalry(players[a], players[b], *tally[(a, b)]) for a, b in ranked]
+
+
+def award_holders(db: Session) -> list[AwardHolders]:
+    """Every award with the players who earned it (earliest first; deleted players left out).
+
+    Rarest first: gold, then blue, then paper; within a rarity the award with fewer holders comes first, then
+    catalogue order. Awards nobody has earned stay in the list, with no holders.
+    """
+    rows = db.execute(
+        select(PlayerAward.code, PlayerAward.earned_at, Player)
+        .join(Player, PlayerAward.player_id == Player.id)
+        .where(Player.deleted_at.is_(None))
+        .order_by(PlayerAward.earned_at, PlayerAward.id)
+    )
+    by_code: dict[str, list[Holder]] = {award.code: [] for award in AWARDS}
+    for code, earned_at, player in rows:
+        if code in by_code:
+            by_code[code].append(Holder(player, earned_at))
+    entries = [AwardHolders(award, by_code[award.code]) for award in AWARDS]
+    order = {award.code: i for i, award in enumerate(AWARDS)}
+    entries.sort(key=lambda e: (_RARITY_ORDER.get(e.award.rarity, 3), len(e.holders), order[e.award.code]))
+    return entries
+
+
+def past_semesters(db: Session, settings: Settings, now: datetime | None = None) -> list[SemesterSummary]:
+    """Every semester before the current one, newest first, from the first counted match onwards."""
+    current = current_semester(settings, now)
+    first = db.scalar(select(func.min(RatingChange.played_at)))
+    if first is None:
+        return []
+    sem = semesters.semester_for(
+        to_local(first, settings).date(), settings.summer_start, settings.winter_start
+    )
+    keys: list[Semester] = []
+    while sem.start < current.start:
+        keys.append(sem)
+        sem = semesters.semester_for(sem.end, settings.summer_start, settings.winter_start)
+    summaries = []
+    for sem in reversed(keys):
+        start, end = _bounds(settings, sem)
+        in_semester = (RatingChange.played_at >= start, RatingChange.played_at < end)
+        changes = db.scalar(select(func.count()).select_from(RatingChange).where(*in_semester)) or 0
+        players = (
+            db.scalar(select(func.count(func.distinct(RatingChange.player_id))).where(*in_semester)) or 0
+        )
+        summaries.append(SemesterSummary(sem, changes // 2, players))
+    return summaries
+
+
+def archive(db: Session, settings: Settings, semester: Semester) -> Archive:
+    """The final tables of `semester`, computed from the rating changes.
+
+    `table` holds everyone who had a counted match before the semester ended, ranked by the rating after
+    their last such match; a player whose first match came later isn't in it. `gainers` holds those who
+    played in the semester, ranked by the rating gained in it (ties by final rating). Deleted players are
+    left out of both.
+    """
+    start, end = _bounds(settings, semester)
+    final: dict[int, float] = {}
+    gain: dict[int, float] = {}
+    played: dict[int, int] = {}
+    wins: dict[int, int] = {}
+    changes = db.execute(
+        select(RatingChange)
+        .where(RatingChange.played_at < end)
+        .order_by(RatingChange.played_at, RatingChange.match_id)
+    ).scalars()
+    for change in changes:
+        pid = change.player_id
+        final[pid] = change.rating_after
+        if change.played_at >= start:
+            gain[pid] = gain.get(pid, 0.0) + change.rating_after - change.rating_before
+            played[pid] = played.get(pid, 0) + 1
+            wins[pid] = wins.get(pid, 0) + int(change.won)
+    players = {p.id: p for p in _live_players(db) if p.id in final}
+
+    def row(rank: int, player: Player) -> ArchiveRow:
+        n = played.get(player.id, 0)
+        won = wins.get(player.id, 0)
+        rating = final[player.id]
+        return ArchiveRow(
+            rank, player, tiers.tier_for(rating), rating, gain.get(player.id, 0.0), n, won, n - won
+        )
+
+    by_rating = sorted(players.values(), key=lambda p: (-final[p.id], p.name_key))
+    by_gain = sorted(
+        (p for p in players.values() if p.id in played),
+        key=lambda p: (-gain[p.id], -final[p.id], p.name_key),
+    )
+    matches = (
+        db.scalar(
+            select(func.count())
+            .select_from(Match)
+            .where(Match.status == "active", Match.played_at >= start, Match.played_at < end)
+        )
+        or 0
+    )
+    return Archive(
+        semester=semester,
+        table=[row(i, p) for i, p in enumerate(by_rating, start=1)],
+        gainers=[row(i, p) for i, p in enumerate(by_gain, start=1)],
+        matches=matches,
     )

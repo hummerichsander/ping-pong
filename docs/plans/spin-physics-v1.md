@@ -633,7 +633,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
    player)`, which sets `deleted_at`, clears the email, sets the name to "Former player" and `name_key` to
    `former-{id}`. Then clear the session.
 
-### W4. Stats, awards, semester archive, about (sonnet)
+### W4. Stats, awards, semester archive, about (sonnet) — **done**
 
 - **Touches:** `app/services/queries.py`, new `app/web/stats.py`, new `app/templates/stats.html`,
   new `app/templates/awards.html`, new `app/templates/semesters/index.html`,

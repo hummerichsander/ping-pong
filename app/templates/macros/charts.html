@@ -63,3 +63,60 @@
 </svg>
 {%- endif %}
 {%- endmacro %}
+
+{#- bar_chart(counts, labels=none, w=640, h=200)
+    Counts as bars: ink outlines and table-blue fill, with a halftone over the latest (last) bar, the count above
+    each non-empty bar and a baseline. `counts` is a list of numbers, oldest first. `labels` is an optional list of
+    short names for the first and last bar's captions (`labels[0]`, `labels[-1]`). Nothing divides by zero when
+    every count is 0. -#}
+{% macro bar_chart(counts, labels=none, w=640, h=200) -%}
+{%- set cs = counts | list -%}
+{%- set pad_l = 8 -%}{%- set pad_r = 8 -%}{%- set pad_t = 22 -%}{%- set pad_b = 24 -%}
+{%- set plot_w = w - pad_l - pad_r -%}
+{%- set plot_h = h - pad_t - pad_b -%}
+{%- set top = [cs | max if cs else 1, 1] | max -%}
+{%- set slot = plot_w / ([cs | length, 1] | max) -%}
+{%- set bar_w = slot * 0.72 -%}
+{%- set base_y = pad_t + plot_h %}
+<svg class="bar-chart" viewBox="0 0 {{ w }} {{ h }}" role="img" aria-label="{{ cs | sum }} {{ 'match' if cs | sum == 1 else 'matches' }} in {{ cs | length }} weeks, at most {{ cs | max if cs else 0 }} in one week" focusable="false">
+{%- for c in cs %}
+{%- set x = pad_l + loop.index0 * slot + (slot - bar_w) / 2 -%}
+{%- set bh = c * plot_h / top -%}
+{%- if c > 0 %}
+<rect x="{{ '%.1f' | format(x) }}" y="{{ '%.1f' | format(base_y - bh) }}" width="{{ '%.1f' | format(bar_w) }}" height="{{ '%.1f' | format(bh) }}" fill="#1f5aa6" stroke="#1b2433" stroke-width="2"/>
+{%- if loop.last %}
+<rect x="{{ '%.1f' | format(x + 1) }}" y="{{ '%.1f' | format(base_y - bh + 1) }}" width="{{ '%.1f' | format(bar_w - 2) }}" height="{{ '%.1f' | format([bh - 2, 0] | max) }}" fill="url(#dots-5)" opacity=".55"/>
+{%- endif %}
+<text x="{{ '%.1f' | format(x + bar_w / 2) }}" y="{{ '%.1f' | format(base_y - bh - 6) }}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#1b2433">{{ c }}</text>
+{%- endif %}
+{%- endfor %}
+<path d="M{{ pad_l }} {{ base_y }} H{{ w - pad_r }}" stroke="#1b2433" stroke-width="1.5" fill="none"/>
+{%- if labels %}
+<text x="{{ pad_l }}" y="{{ h - 6 }}" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">{{ labels[0] }}</text>
+<text x="{{ w - pad_r }}" y="{{ h - 6 }}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">{{ labels[-1] }}</text>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{#- heatmap(grid)
+    Activity by weekday and hour: `grid` is 7 rows (Monday first) of 24 counts. Each cell is an ink dot whose
+    radius grows with the count (an empty cell is a faint speck); every cell has a tooltip. The grid scales to
+    the width of its box. -#}
+{% macro heatmap(grid) -%}
+{%- set days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] -%}
+{%- set cell = 26 -%}{%- set label_w = 40 -%}{%- set head_h = 20 -%}
+{%- set w = label_w + 24 * cell -%}{%- set h = head_h + 7 * cell -%}
+{%- set peak = [grid | map('max') | max, 1] | max -%}
+<svg class="heatmap" viewBox="0 0 {{ w }} {{ h }}" role="img" aria-label="Matches by weekday and hour, {{ grid | map('sum') | sum }} in total" focusable="false">
+{%- for hour in range(0, 24, 3) %}
+<text x="{{ label_w + hour * cell + cell / 2 }}" y="13" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3d4757">{{ '%02d' | format(hour) }}</text>
+{%- endfor %}
+{%- for row in grid %}
+{%- set d = loop.index0 %}
+<text x="{{ label_w - 8 }}" y="{{ head_h + d * cell + cell / 2 + 4 }}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#3d4757">{{ days[d] }}</text>
+{%- for n in row %}
+<circle cx="{{ label_w + loop.index0 * cell + cell / 2 }}" cy="{{ head_h + d * cell + cell / 2 }}" r="{{ '%.1f' | format(1.2 + (cell / 2 - 2.7) * n / peak if n else 1.0) }}" fill="#1b2433"{% if not n %} opacity=".22"{% endif %}><title>{{ days[d] }} {{ '%02d' | format(loop.index0) }}:00, {{ n }} {{ 'match' if n == 1 else 'matches' }}</title></circle>
+{%- endfor %}
+{%- endfor %}
+</svg>
+{%- endmacro %}

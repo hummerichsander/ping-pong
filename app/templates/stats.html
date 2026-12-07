@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{#- Stats: matches per week, the activity heatmap, biggest upsets, longest games and top rivalries. There is no
+    mockup: it is built from the profile's panels and the match-list rows. Data: app/web/stats.py. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/charts.html" import bar_chart, heatmap %}
+{% from "macros/ui.html" import delta %}
+{% set active = 'stats' %}
+{% set weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
+
+{% block title %}Stats · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Stats</h1>
+<p class="page-lede desk-only">What the ladder has been up to: when we play, who surprised whom, and who keeps meeting.</p>
+
+<section aria-labelledby="weeks-h">
+  <h2 class="section-h" id="weeks-h">Matches per week</h2>
+  <div class="ds"><div class="panel chart-panel">
+    {{ bar_chart(weekly | map(attribute='count'), [weekly[0].start.strftime('%-d %b'), 'this week']) }}
+  </div></div>
+  <p class="lb-note">Counted matches in the last 16 weeks, weeks starting on Monday.</p>
+</section>
+
+<section aria-labelledby="heat-h">
+  <h2 class="section-h" id="heat-h">When we play</h2>
+  <div class="ds"><div class="panel chart-panel">{{ heatmap(grid) }}</div></div>
+  <p class="lb-note">
+    {% if busiest %}Busiest slot: {{ weekdays[busiest[0]] }} at {{ '%02d' | format(busiest[1]) }}:00, with {{ busiest[2] }} {{ 'match' if busiest[2] == 1 else 'matches' }}. {% endif %}Local time, counted matches.
+  </p>
+</section>
+
+<section aria-labelledby="upsets-h">
+  <h2 class="section-h" id="upsets-h">Biggest upsets</h2>
+  {% if upsets %}
+  <div class="ds"><ol class="panel match-list">
+    {% for u in upsets %}
+    <li class="match-row">
+      <a class="m-phone" href="{{ url_for('match_detail', match_id=u.match_id) }}">
+        <span class="m-avatars">{{ player_avatar(u.winner, 34) }}<span>{{ player_avatar(u.loser, 28) }}</span></span>
+        <span class="m-text"><span><b>{{ u.winner.display_name }}</b> <span class="muted-2">beat</span> {{ u.loser.display_name }}</span>
+          <span class="m-games mono">{{ u.winner_before | rating }} vs {{ u.loser_before | rating }} before the match</span></span>
+        <span class="m-end"><b class="m-score mono">{{ u.games_won }}–{{ u.games_lost }}</b><span class="m-ago"><span class="tag tag-accent">+{{ u.gap | round | int }} pts</span></span></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol></div>
+  {% else %}
+  <p class="empty">No upsets yet. One shows up when someone beats a player rated at least 100 points higher.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="long-h">
+  <h2 class="section-h" id="long-h">Longest games</h2>
+  {% if long_games %}
+  <div class="ds"><ol class="panel match-list">
+    {% for g in long_games %}
+    <li class="match-row">
+      <a class="m-phone" href="{{ url_for('match_detail', match_id=g.match_id) }}">
+        <span class="m-avatars">{{ player_avatar(g.winner, 34) }}<span>{{ player_avatar(g.loser, 28) }}</span></span>
+        <span class="m-text"><span><b>{{ g.winner.display_name }}</b> <span class="muted-2">beat</span> {{ g.loser.display_name }}</span>
+          <span class="m-games mono">game {{ g.number }} · {{ g.played_at | local_dt('%d %b %Y') }}</span></span>
+        <span class="m-end"><b class="m-score mono">{{ g.winner_points }}–{{ g.loser_points }}</b><span class="m-ago">{{ g.total }} points</span></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol></div>
+  <p class="lb-note">Games of detailed matches only; quick entries have no scores.</p>
+  {% else %}
+  <p class="empty">No game scores yet.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="riv-h">
+  <h2 class="section-h" id="riv-h">Top rivalries</h2>
+  {% if rivalries %}
+  <div class="ds"><ol class="panel match-list">
+    {% for r in rivalries %}
+    <li class="match-row">
+      <div class="m-phone">
+        <span class="m-avatars">{{ player_avatar(r.first, 34) }}<span>{{ player_avatar(r.second, 28) }}</span></span>
+        <span class="m-text"><span><a href="{{ url_for('profile', player_id=r.first.id) }}"><b>{{ r.first.display_name }}</b></a> <span class="muted-2">vs</span> <a href="{{ url_for('profile', player_id=r.second.id) }}">{{ r.second.display_name }}</a></span>
+          <span class="m-games mono">{{ r.played }} matches</span></span>
+        <span class="m-end"><b class="m-score mono">{{ r.first_wins }}–{{ r.second_wins }}</b></span>
+      </div>
+    </li>
+    {% endfor %}
+  </ol></div>
+  <p class="lb-note">Pairs with the most counted matches against each other, at least 2.</p>
+  {% else %}
+  <p class="empty">No rivalries yet. Two players need at least 2 matches against each other.</p>
+  {% endif %}
+</section>
+{% endblock %}

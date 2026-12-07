@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{#- Every award with its holders, rarest first; awards nobody has earned are greyed like locked ones on a
+    profile. Data: queries.award_holders(). -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/ui.html" import coin %}
+{% set active = 'awards' %}
+
+{% block title %}Awards · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Awards</h1>
+<p class="page-lede desk-only">Each player can earn each award once. Gold ones are the rarest, then blue, then paper.</p>
+
+<ul class="award-list">
+  {% for e in entries %}
+  <li class="{{ 'ds ' if e.holders }}award-entry{{ '' if e.holders else ' is-locked' }}">
+    <div class="award-card">
+      {{ coin(e.award, 56) }}
+      <div class="award-body">
+        <div class="award-title">{{ e.award.name }} <span class="tag">{{ e.award.rarity }}</span></div>
+        <div class="award-what">{{ e.award.description }}</div>
+        {% if e.holders %}
+        <ul class="holders" aria-label="Holders of {{ e.award.name }}">
+          {% for h in e.holders %}
+          <li><a href="{{ url_for('profile', player_id=h.player.id) }}" title="{{ h.player.display_name }}, {{ h.earned_at | local_dt('%d %b %Y') }}">{{ player_avatar(h.player, 30) }}<span>{{ h.player.display_name }}</span></a></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="award-what">Nobody yet</div>
+        {% endif %}
+      </div>
+      <div class="award-count mono" aria-label="{{ e.holders | length }} {{ 'holder' if e.holders | length == 1 else 'holders' }}">{{ e.holders | length }}</div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

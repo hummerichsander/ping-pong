@@ -897,3 +897,30 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
   .chart-panel { padding: 16px 20px; }
 }
 .auth > .section-h:first-child { margin-top: 0; }
+
+/* Stats, awards, archive, about */
+.bar-chart, .heatmap { display: block; width: 100%; height: auto; }
+.crumb { margin: 0; font-weight: 600; }
+.award-list { display: flex; flex-direction: column; gap: 14px; margin: 22px 0 0; padding: 0; list-style: none; }
+.award-entry { border-radius: 10px; }
+.award-entry .award-card { align-items: flex-start; }
+.award-body { flex: 1; min-width: 0; }
+.award-body .tag { margin-left: 6px; vertical-align: middle; font-family: var(--font-body); }
+.award-count { flex: none; font-size: 26px; font-weight: 700; }
+.award-entry.is-locked .award-card { background: transparent; border-style: dashed; }
+.award-entry.is-locked .coin { filter: grayscale(1); opacity: .4; }
+.award-entry.is-locked .award-count { color: var(--muted-2); }
+.holders { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.holders a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 600; }
+.prose { max-width: 44em; }
+.prose p, .prose-p { margin: 12px 0; font-size: 17px; line-height: 1.6; }
+.prose .bullets { margin: 12px 0; padding-left: 22px; font-size: 17px; line-height: 1.6; }
+.prose .bullets li { margin: 6px 0; }
+.formula { padding: 14px 16px; background: var(--card); border: 2px solid var(--ink); border-radius: 10px; font-size: 17px; overflow-x: auto; }
+.prose .ds { margin: 14px 0; border-radius: 10px; }
+.tier-ladder .tier-row > .avatar { flex: none; align-self: center; }
+.tier-ladder .tier-row > .tier-name { align-self: center; }
+@media (min-width: 900px) {
+  .award-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+}
+.about-tiers .tier-row > .tier-floor { align-self: center; }

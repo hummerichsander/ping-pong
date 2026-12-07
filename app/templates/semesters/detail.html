@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{#- One past semester: the final table by rating, and who gained the most in it. Data: queries.archive(). -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% from "macros/ui.html" import delta %}
+{% set active = 'archive' %}
+{% set sem = data.semester %}
+
+{% macro board(rows, gain_first) -%}
+<div class="ds"><div class="panel lb-panel">
+  <div class="lb-scroll">
+  <table class="lb h2h">
+    <thead><tr>
+      <th class="c-rank" scope="col">#</th><th scope="col">Player</th>
+      {% if gain_first %}<th class="num" scope="col">Gain</th><th class="num" scope="col">Rating</th>{% else %}<th class="num" scope="col">Rating</th><th class="num" scope="col">Gain</th>{% endif %}
+      <th class="num" scope="col">W–L</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr{% if current_user and current_user.id == r.player.id %} class="is-you"{% endif %}>
+        <td><span class="lb-rank mono{{ ' is-first' if r.rank == 1 }}">{{ r.rank }}</span></td>
+        <td><a class="lb-player" href="{{ url_for('profile', player_id=r.player.id) }}">{{ player_avatar(r.player, 32) }}<span class="lb-name"><b>{{ r.player.display_name }}</b><span class="lb-sub">{{ r.tier.name }}</span></span></a></td>
+        {% if gain_first %}
+        <td class="num">{{ delta(r.gain) }}</td><td class="num rating mono">{{ r.rating | rating }}</td>
+        {% else %}
+        <td class="num rating mono">{{ r.rating | rating }}</td><td class="num">{{ delta(r.gain) if r.matches else '–' }}</td>
+        {% endif %}
+        <td class="num mono">{% if r.matches %}{{ r.wins }}–{{ r.losses }}{% else %}–{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div></div>
+{%- endmacro %}
+
+{% block title %}{{ sem.label }} · Archive · Spin Physics{% endblock %}
+
+{% block content %}
+<p class="crumb"><a href="{{ url_for('archive') }}">Archive</a></p>
+<h1 class="page-h">{{ sem.label }}</h1>
+<p class="page-lede">{{ sem.start.strftime('%-d %b %Y') }} to {{ (sem.end - one_day).strftime('%-d %b %Y') }}: {{ data.matches }} counted {{ 'match' if data.matches == 1 else 'matches' }}, {{ data.gainers | length }} {{ 'player' if data.gainers | length == 1 else 'players' }} active.</p>
+
+<section aria-labelledby="final-h">
+  <h2 class="section-h" id="final-h">Final table</h2>
+  {% if data.table %}
+  {{ board(data.table, false) }}
+  <p class="lb-note">Everyone's rating after their last match before the semester ended.</p>
+  {% else %}
+  <p class="empty">Nobody had played by the end of this semester.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="gain-h">
+  <h2 class="section-h" id="gain-h">Biggest gains</h2>
+  {% if data.gainers %}
+  {{ board(data.gainers, true) }}
+  <p class="lb-note">Rating gained within the semester, for players with a counted match in it.</p>
+  {% else %}
+  <p class="empty">Nobody played in this semester.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{#- The archive index: past semesters, newest first. Data: queries.past_semesters(). -#}
+{% set active = 'archive' %}
+
+{% block title %}Archive · Spin Physics{% endblock %}
+
+{% block content %}
+<h1 class="page-h">Archive</h1>
+<p class="page-lede desk-only">Ratings carry on from one semester to the next. Here is how each past semester ended.</p>
+
+{% if past %}
+<div class="ds"><ul class="panel match-list">
+  {% for s in past %}
+  <li class="match-row">
+    <a class="m-phone" href="{{ url_for('semester', key=s.semester.key) }}">
+      <span class="m-text"><span><b>{{ s.semester.label }}</b></span>
+        <span class="m-games mono">{{ s.semester.start.strftime('%-d %b %Y') }} to {{ (s.semester.end - one_day).strftime('%-d %b %Y') }}</span></span>
+      <span class="m-end"><b class="m-score mono">{{ s.matches }}</b><span class="m-ago">{{ 'match' if s.matches == 1 else 'matches' }}, {{ s.players }} {{ 'player' if s.players == 1 else 'players' }}</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul></div>
+{% else %}
+<p class="empty">Nothing to look back on yet. {{ current.label }} is still running; its table is on the <a href="{{ url_for('leaderboard') }}?view=semester">leaderboard</a>.</p>
+{% endif %}
+{% endblock %}

@@ -114,6 +114,19 @@ nemesis and favourite, the `.lb` table for head to head, a `.shelf` of award coi
 greyed) and the Home match rows. `players/settings.html` reuses the onboarding picker and the `<dialog class="confirm">`
 pattern (with a `<noscript>` form) for deleting the account.
 
+## Stats, awards, archive and About
+
+No mockups. `stats.html` stacks `.panel.chart-panel`s and Home-style match rows: `bar_chart` (`macros/charts.html`,
+16 weeks: ink-outlined table-blue bars, the count above each, a halftone over the latest bar) and `heatmap`
+(7 by 24 ink dots whose radius grows linearly with the count; an empty hour is a faint speck; every dot has a
+`<title>`), then three `.match-list` panels (upsets, longest games, rivalries). `awards.html` is a list of
+`.award-card`s (two columns from 900 px) with the coin, rarity tag, holder avatars and a mono holder count; awards
+nobody has earned drop the `.ds` shadow and become dashed with a greyed coin, like a locked profile award.
+`semesters/index.html` is one `.match-list` panel of semesters; `semesters/detail.html` shows two `.lb` tables (final
+table, biggest gains). `about.html` is prose (`.prose`, 44 em wide) with two `.formula` boxes, the tier ladder with
+one sample avatar per tier (`.about-tiers`) and a `.shelf` of every award; its K, margin and provisional numbers
+come from `app/domain/elo.py`.
+
 ## Components and templating
 
 `app/static/css/app.css` holds the tokens and these components: `.card`, `.panel`, `.btn` / `.btn-primary`, `.chip`,
