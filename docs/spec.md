@@ -1,7 +1,10 @@
 # ITP Open — product spec
 
-The table-tennis ladder of the Institute for Theoretical Physics Heidelberg. English only. This document says what
-the app does; `docs/design/README.md` says how it looks. Code that deviates updates this file in the same commit.
+An independent, community-run table-tennis ladder for players at the Institute for Theoretical Physics Heidelberg.
+The institute doesn't run, host or provide it: whoever runs an instance is its operator and is named on the privacy
+page (`PRIVACY_CONTACT`). The name and the ITP logo in the header are the tournament pun and stay. English only.
+This document says what the app does; `docs/design/README.md` says how it looks. Code that deviates updates this
+file in the same commit.
 
 ## Players and sign-in
 
@@ -39,7 +42,8 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
 - **Forgotten password:** an admin creates a reset link for a player on `/admin` (`POST /admin/resets`), or
   `python -m app.cli reset-link <name> [--days 7]` prints one. It is valid 7 days and works once; only its SHA-256
   is stored, and creating one deletes that player's older unused reset links. The admin page shows it once, with
-  a copy button and as a QR code. `GET /auth/reset?t=…` shows a form for the new password (typed twice) and
+  a copy button and as a QR code, in the answer to the `POST` itself rather than after a redirect, so the link
+  never appears in a URL (reloading that page asks the browser to send the form again, which makes a new link). `GET /auth/reset?t=…` shows a form for the new password (typed twice) and
   doesn't use the link up; the `POST` sets the password, uses the link and signs in. An unknown, used or expired
   link, or one for a deleted player, answers 400.
 - After onboarding or a password reset the player is signed in and lands on `/`. `?next=` is carried only by the
@@ -64,7 +68,9 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   least 3 times and beaten more often than lost to; either is absent if nobody qualifies.
 - **Admins** are the players whose stored `is_admin` flag is set. The first admin is made with
   `python -m app.cli make-admin <name>`. On `/admin`, admins make other players admins and revoke admin rights
-  (`POST /admin/admins`), but nobody can revoke their own, so there is always at least one admin.
+  (`POST /admin/admins`), but nobody can revoke their own, so there is always at least one admin. A grant or
+  revoke redirects (303) to `/admin?granted=<id>` or `?revoked=<id>`, which shows the confirmation, so reloading
+  doesn't send the form again; a refusal answers 422 with the form.
 - Admin page (`/admin`; 404 for everyone else, on every route including POSTs): the disputed matches with their
   reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the table poster (print,
   renew), the reset link form, the admins, and the merge form. Void, reinstate, renew and merge sit behind confirm
@@ -79,10 +85,11 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   like a deleted account and the ledger is rebuilt. Refused when it is the same player, when either is deleted,
   or when the two have played each other (their matches would become matches against oneself). Whether an admin
   decided a match is stored on the match (`admin_decided`), so a merge can't turn an admin's decision into a
-  player's own dispute or withdrawal.
+  player's own dispute or withdrawal. A merge redirects (303) to `/admin?merged=<keep id>` ("Merged into <keep>");
+  a refusal answers 422 with the form.
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
   origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
-  403. Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
+  403, the styled "Foul serve" page (plain text for htmx requests and when the page can't be rendered). Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
   request there instead gets 401 with `HX-Redirect` to that URL, whose `next` is the page the browser shows
   (`HX-Current-URL`). Admin pages answer 404 to everyone else.
 
@@ -203,7 +210,8 @@ are in `TIMEZONE`.
 
 All pages are server-rendered and work without JavaScript; htmx and small scripts improve them. Home, Leaderboard,
 player profiles, Stats, Awards, Archive, About and Privacy are public and read-only. Recording, disputing and
-settings need a sign-in; admin pages need an admin.
+settings need a sign-in; admin pages need an admin. The footer of every page says, in one short line, that the
+app is run by players and not by the institute.
 
 | Page | Path | Contents |
 |---|---|---|
@@ -218,14 +226,14 @@ settings need a sign-in; admin pages need an admin.
 | Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
 | Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
 | About | `/about` | how the Elo maths works, tiers, awards |
-| Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links) and why; no email; the cookie; the responsible person from `PRIVACY_CONTACT` |
+| Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links) and why; no email; the cookie; that the app is run independently by players, not by the institute, which processes none of the data; the operator, responsible for the data, from `PRIVACY_CONTACT` |
 | Sign in | `/auth/login`, `/join`, `/auth/welcome`, `/auth/reset` | name and password form; join link from a QR code; onboarding; new password from a reset link |
 | Admin | `/admin`, `/admin/poster` | disputed matches, all matches with void/correct, table poster (print, renew), reset links, admins, merge two players; the printable poster |
 
 Errors: 403 ("Foul serve") and 404 ("Ball out of bounds", a ball rolling off the table edge) are styled pages for
 browsers; so is 500 ("Net cord"), which never shows a traceback unless `DEBUG` is on. htmx requests, `/static`
-and every other status keep the default answers, and `/healthz` stays JSON. A cross-site POST is still stopped by
-the Origin check with a plain-text 403. `/static/manifest.webmanifest` (name "ITP Open", standalone, paper
+and every other status keep the default answers, and `/healthz` stays JSON. A cross-site POST stopped by the
+Origin check gets the same 403 page, in plain text for htmx requests or when templates aren't available. `/static/manifest.webmanifest` (name "ITP Open", standalone, paper
 colours, relative URLs so it works under `ROOT_PATH`) is linked from every page, with the icons from
 `scripts/make_icons.py`.
 
@@ -275,12 +283,12 @@ Environment variables, read by `app/config.py`:
 | `BASE_URL` | `http://localhost:8000` | full public URL including any sub-path, e.g. `https://example.de/pingpong`; used for the links in QR codes and reset links and for the Origin check |
 | `ROOT_PATH` | empty | the sub-path the proxy strips, e.g. `/pingpong`; the container's entrypoint passes it to uvicorn through `--root-path`, and links are built from the request's `root_path` (the app itself doesn't read it) |
 | `SECRET_KEY` | none; required unless `DEBUG` | signs session cookies |
-| `DATABASE_URL` | `sqlite:///./data/spin.db` | `sqlite:////data/spin.db` in the container |
+| `DATABASE_URL` | `sqlite:///./data/itp-open.db` | `sqlite:////data/itp-open.db` in the container |
 | `DEBUG` | `false` | dev mode: a fixed secret key, the style-guide page |
 | `TIMEZONE` | `Europe/Berlin` | |
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
 | `SESSION_DAYS` | `365` | how long a sign-in lasts; every visit renews it |
-| `PRIVACY_CONTACT` | `the institute's table-tennis organisers` | shown on the privacy page |
+| `PRIVACY_CONTACT` | `the players who run this site` | the operator of this instance (a name and how to reach them), shown on the privacy page as responsible for the data |
 
 The container also reads `FORWARDED_ALLOW_IPS` (default `*`; the proxies uvicorn trusts for `X-Forwarded-*`) in its
 entrypoint, not in `app/config.py`. `.env.example` lists every setting with comments. Settings that no longer
@@ -310,15 +318,17 @@ exist (`ADMIN_EMAILS`, `ALLOWED_EMAIL_DOMAINS`, `SMTP_*`, `MAIL_FROM`) are ignor
 `Dockerfile` builds in two stages (`uv sync --locked --no-dev --no-install-project`, then `python:3.14-slim-bookworm`
 with the venv, `app/`, `migrations/` and `alembic.ini`). The project itself is not installed into the venv: the
 image installs only the locked dependencies and runs the app from `/app` (the working directory, so on the import
-path). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/spin.db`, a `/data` volume, port 8000 and a
+path). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/itp-open.db`, a `/data` volume, port 8000 and a
 `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
 writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
-`--root-path`; given a command instead (`docker compose run --rm spin python -m app.cli make-admin …`), it runs that
-after migrating. `docker-compose.example.yml` shows one service with a named volume and `127.0.0.1:8000:8000` for the
-user's proxy; backups run with `docker compose exec spin python -m app.cli backup /data/backups/x.db`.
+`--root-path`; given a command instead (`docker compose run --rm itp-open python -m app.cli make-admin …`), it runs
+that after migrating. `docker-compose.example.yml` shows one service, `itp-open`, with the image
+`ghcr.io/<owner>/itp-open:latest`, a named volume `itp-open-data` and `127.0.0.1:8000:8000` for the user's proxy;
+backups run with `docker compose exec itp-open python -m app.cli backup /data/backups/x.db`.
 
 `.github/workflows/ci.yml` runs ruff and pytest on every push and pull request. `release.yml` runs them again on tags
-`v*.*.*`, then builds `linux/amd64` and `linux/arm64` and pushes to `ghcr.io/<owner>/<repo>` tagged `X.Y.Z`, `X.Y` and
+`v*.*.*`, then builds `linux/amd64` and `linux/arm64` and pushes to `ghcr.io/<owner>/itp-open` (the name set in the
+workflow, not taken from the repository's) tagged `X.Y.Z`, `X.Y` and
 `latest` (the last two only for a release, not a pre-release). A tag that isn't `vX.Y.Z` fails before building.
 
 `README.md` is the operator's guide: local development, configuration, deployment behind a proxy, forgotten passwords,

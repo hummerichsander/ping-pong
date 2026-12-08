@@ -5,6 +5,8 @@ with the user: the mockups in `docs/design/mockups/`, the design system in `docs
 spec in `docs/spec.md`. The repo is new: there's nothing to break, and there are no breaking changes.
 A2–A5 were added at `0c5cb3f`, after the user dropped email for QR-code registration and password sign-in
 (Decisions 25–34); `docs/spec.md` already describes the state after A5.
+P1 and P2 were added at `480b7fa`, after the user's answers to the open questions (Decisions 35–42);
+`docs/spec.md` already describes the state after P2.
 
 Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh session; review tickets marked
 `+ review` with `/review-ticket docs/plans/spin-physics-v1.md <ID>` on a stronger model.
@@ -96,7 +98,7 @@ The work is new. The facts the tickets rely on:
     (Decision 27). The services live in `app/services/auth.py`.
   - New columns: `Player.password_hash`, `is_admin`, `invited_by_id`; `Match.admin_decided`,
     `opponent_seen_at`. Migration `0002` (A3) adds them all and drops `players.email` and `login_tokens`.
-  - `docs/spec.md` already describes the state after A5, so until then it runs ahead of the code; a ticket
+  - `docs/spec.md` already describes the state after P2, so until then it runs ahead of the code; a ticket
     corrects it only where its own part turns out different.
 
 Done, for every ticket: its Done line holds; its Check passes; `docs/spec.md` and `docs/design/README.md` say what
@@ -129,6 +131,7 @@ the code does; its heading is marked done in the ticket's own commit.
 
 ```
 F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ A2 ─ A3 ─ A4 ─ A5 ─ Z1
+─ P1 ─ P2
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
@@ -137,7 +140,9 @@ A2–A5 replace email with QR registration and passwords. They share `app/servic
 settings templates and the tests, so they run in sequence. They are four tickets because dropping `players.email`
 in the one migration forces A3 to switch all of sign-in at once: A2 moves the test churn and the new helpers out
 first, A4 and A5 add the screens.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1
+P1 (rename and the independent-app wording, both text and config sweeps) runs before P2 (polish), since both
+touch `app/main.py`, `tests/web/test_errors.py` and `tests/web/test_auth.py`.
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1 P1 P2
 
 ## Decisions taken; say if you want otherwise
 
@@ -182,9 +187,8 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 23. **Images are public on GHCR** (your decision), tagged `X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and
     linux/arm64.
 24. **The app is called "ITP Open"** (your decision): every user-facing "Spin Physics" goes, and the header shows
-    the institute's ITP logo with the O as the orange ball (R1). The Python package `spin-physics`, the image and
-    GHCR path, the repository, the database file `spin.db` and the compose service `spin` keep their names for
-    now (Questions for you, 3).
+    the institute's ITP logo with the O as the orange ball (R1). The rest of the old working name goes in P1
+    (Decision 35).
 25. **No email at all** (your decision): the magic links, `app/services/mail.py`, the email templates, `SMTP_*`,
     `MAIL_FROM`, `ALLOWED_EMAIL_DOMAINS`, `ADMIN_EMAILS`, `players.email`, `login_tokens` and the email part of
     the privacy page go. One new migration, `0002` (A3), approved by you; nothing is released, so no data moves.
@@ -223,6 +227,35 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     it invited to `keep` (never `keep` inviting itself) and drops `remove`'s reset links.
 34. **Seeded players have no password** (proposed); sign in as one with `reset-link`. Rejected: a shared demo
     password, which `seed --force` could put on a real server.
+35. **ITP Open everywhere, not only on screen** (your decision): nobody runs the app yet, so P1 renames without a
+    migration note: the project `itp-open`, the database file `itp-open.db` (config default, image, `.env.example`,
+    README, tests), the compose service `itp-open` and volume `itp-open-data`, the image
+    `ghcr.io/<owner>/itp-open`, set in `release.yml` rather than taken from the repository's name, the session
+    cookie `itp_open_session`, the OCI labels and stray test values. Kept: the plan's file name, the `app`
+    package, the GitHub repository's name (the owner's job) and "spin" where it means a ball's spin. There are no
+    logger names today (`git grep getLogger` prints nothing). Rejected: keeping the old internal names, which
+    only confuse later.
+36. **An independent, community-run app** (your decision): it will run independently of the institute, not on
+    its server. Nothing says the institute runs, hosts, provides or answers for the app or its data; the privacy
+    page names the operator from `PRIVACY_CONTACT` (default `the players who run this site`) and says the
+    institute processes none of the data. The ITP name and logo stay (the tournament pun), and the institute
+    still appears as where the players and the table are. Proposed: one muted footer line, "Run by players, not
+    by the institute.", because the official logo in the header otherwise suggests an institute service.
+37. **The institute's logo rules aren't pursued** (your decision): the logo stays as R1 shipped it.
+38. **Changing or resetting a password doesn't sign out other devices** (your decision, confirming 11 and 28): no
+    session version column.
+39. **The poster's link has no expiry** (your decision, confirming 26): it works until an admin renews it.
+40. **A cross-site POST gets the styled 403** (your decision): "Foul serve" from `OriginCheckMiddleware`, plain
+    text for htmx and when templates aren't available. Proposed: the middleware takes a `page` callable
+    (`main._error_page`) instead of importing from `main` (a cycle), and runs inside `SessionMiddleware`, so a
+    signed-in player sees their own header.
+41. **Admin forms redirect after success** (your decision for grant and revoke): `POST /admin/admins` and, proposed,
+    `POST /admin/merge` answer 303 to `/admin` with a query flag, like `renewed`. Merge's confirmation names only
+    `keep`, since `remove` is "Former player" by then. The reset link stays a rendered answer: it is shown once
+    and its token must not land in a URL (history, logs, Referer); a reload asks before resending.
+42. **Onboarding errors sit on their field** (your decision): `aria-invalid` and `aria-describedby` on the name,
+    password or repeat field the error concerns. Proposed: `AuthError` carries a `field`. The match page loads
+    its detail once (`_load` uses `db.get`; your decision).
 
 ## F. Foundation
 
@@ -1198,10 +1231,158 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
   - `CLAUDE.md` holds the How-to-execute rules and the layer rules from the Brief, in under 40 lines.
   - Every "Not verified" item is resolved or listed in the README as a known gap.
 
+## P. ITP Open everywhere, an independent app, polish
+
+### P1. ITP Open everywhere, and an independent app (sonnet + review)
+
+- **Touches:**
+  - Rename: `pyproject.toml` (`name` 2, `description` 4), `uv.lock` (847, from `uv lock`), `app/config.py`
+    (`database_url` 26, `privacy_contact` 32), `app/main.py` (`session_cookie` 99), `Dockerfile` (`LABEL` 12–14,
+    `DATABASE_URL` 18), `.env.example` (15–16, 31–32), `docker-compose.example.yml` (4–17), `docker/entrypoint.sh`
+    (15), `.github/workflows/release.yml` (`images` 47), `README.md` (3, 10–11, 52, 60–61, 69, 77, 82), `CLAUDE.md` (1).
+  - Independent app: `app/templates/privacy.html` (7, 33–36), `app/templates/about.html` (11),
+    `app/static/manifest.webmanifest` (4), `app/templates/base.html` (footer 76–84), `app/static/css/app.css`
+    (`.site-footer` 188–198), `docs/design/README.md` (a sentence on the footer line).
+  - Tests: `tests/test_config.py`, `tests/web/test_errors.py` (`test_privacy_page` 121, `…_contact_from_settings`
+    130), `tests/web/test_auth.py` (`test_session_renewed_on_visit` 317), `tests/test_backup.py` (36),
+    `tests/web/test_matches.py` (`test_links_use_root_path` 399–420).
+  - Not touched: the plan's file name, the `app` package, `docs/design/mockups/`, `docs/design/wordmark/`,
+    `app/static/img/itp-logo.svg`, the OCI `source` label (the repository keeps its name), and the user's dev
+    database `data/spin.db`, which the preview on port 8137 has open.
+- **Read:** `docs/spec.md` intro (l. 3–7), the Privacy row of § Pages (l. 229), § Configuration (l. 277),
+  § Container image (l. 316); Decisions 24, 35 and 36.
+- **Check:** `uv lock && uv sync --locked && uv run pytest -q tests/test_config.py tests/web/test_errors.py
+  tests/web/test_auth.py tests/web/test_brand.py tests/test_backup.py tests/web/test_matches.py`, then the full
+  check. Look at `/privacy` and the footer at 390 px and 1440 px (How to execute 4).
+- **Done:**
+  - No product-name "spin" is left: this prints nothing. The allow-list is the CSS `-webkit-*-spin-button`, the
+    design rule "No spin arrows", the plan's path and `test_brand.py`'s `OLD_NAME`; the mockups aren't edited.
+    ```
+    git grep -n -i spin -- . ':!docs/plans/' ':!docs/design/mockups/' \
+      | grep -v -E 'spin-button|No spin arrows|spin-physics-v1\.md|"Spin " \+ "Physics"'
+    ```
+  - Nothing says the institute runs the app or holds its data: this prints nothing.
+    ```
+    git grep -n -i -E "institute's own server|ladder of the institute|of the Institute for Theoretical|institute's table-tennis organisers" -- . ':!docs/plans/'
+    ```
+  - `uv sync --locked` passes and `uv.lock` names the project `itp-open`; the full check is green.
+  - The report tells the user to stop the preview and `mv data/spin.db data/itp-open.db` (with any `-wal` and
+    `-shm` files) or reseed, and that the renamed cookie signs everyone out once.
+- **Risks:**
+  - The config default and the image disagree on the file name (`test_default_database_file` reads the
+    `Dockerfile`'s `ENV` line too).
+  - The privacy page still reads as the institute's, or the default contact makes a broken sentence
+    (`test_privacy_names_the_operator`, with the default and with a custom `PRIVACY_CONTACT`).
+  - The cookie keeps its old name somewhere (`test_session_renewed_on_visit` asserts `itp_open_session=`).
+  - The rewording drops something spec § Pages requires (`test_privacy_page` keeps its needles).
+- **Stop if:** a rename would need a migration or a change to the `app` package; the wording would need dropping
+  the ITP name or logo; anything needs the preview on port 8137 stopped or `data/spin.db` touched.
+
+Nobody runs the app yet, so nothing migrates (Decision 35). The rule for the wording (Decision 36): the institute
+appears only as where the players and the table are, and in the name and logo; nothing says it runs, hosts,
+provides or answers for the app or its data. "The institute's new table tennis table" on Home stays.
+
+1. `pyproject.toml`: `name = "itp-open"`, description "Community-run Elo ladder, match tracker and awards for
+   table-tennis players at ITP Heidelberg"; `uv lock` changes only the project's entry.
+2. Database file `itp-open.db`: `app/config.py` `sqlite:///./data/itp-open.db`, the `Dockerfile`'s
+   `sqlite:////data/itp-open.db`, `.env.example` 15–16, README's restore line. Session cookie `itp_open_session`.
+3. Compose: service `itp-open`, volume `itp-open-data`, image `ghcr.io/hummerichsander/itp-open:latest`, backup
+   example `/data/backups/itp-open-$(date +%F).db`. `release.yml`: `images: ghcr.io/${{ github.repository_owner
+   }}/itp-open`. Entrypoint comment and README commands say `docker compose exec itp-open …` (cron line too).
+   OCI `description` like the project's; `title` stays "ITP Open".
+4. README: the image path; lines 10–11 become one line saying the GitHub repository is still `table-tennis`
+   (renaming it is the owner's job, and GitHub redirects the old URL). `CLAUDE.md` heading `# ITP Open`.
+5. Stray test names: `postgresql://localhost/itp_open`, `"Dr. Elo, room 4.12"`, root path `/pingpong` in
+   `test_links_use_root_path` (base URL `http://testserver/pingpong`; asserts otherwise unchanged).
+6. Wording, matching spec l. 3–7 and the Privacy row:
+   - README line 3 like the spec's first sentence. About lede: "ITP Open is an independent ladder, run by players
+     at the institute and not by the institute itself. Nobody edits a rating: …".
+   - Privacy lede: what's stored; it is run independently by players, not by the institute, which processes none
+     of this data; no tracking, no advertising, nothing passed on. "Who is responsible": this site is run by
+     `{{ settings.privacy_contact }}`, who is responsible for the data on it; questions, corrections or requests
+     go there. The sentence must read well with the default `the players who run this site`.
+   - Manifest description "An independent table-tennis ladder for players at the ITP."
+   - `.env.example` 31–32: a comment that this names whoever runs this copy and answers for its data (a name and
+     how to reach them), with a placeholder value such as `Your name, room and how to reach you`.
+   - Footer (Decision 36): one muted `p.footer-note` under the footer nav, "Run by players, not by the
+     institute."; style under `.site-footer` in `app.css`; one sentence in `docs/design/README.md`.
+7. Tests: `test_default_database_file` (`tests/test_config.py`: `Settings(_env_file=None, debug=True)` and the
+   `Dockerfile` line); `test_privacy_names_the_operator` (`tests/web/test_errors.py`: the contact under "Who is
+   responsible", "not by the institute" on `/privacy` and in the footer, `/about`'s lede, the manifest's
+   description); `test_privacy_page` drops the "table-tennis organisers" needle.
+
+### P2. Polish: styled cross-site 403, admin forms redirect, onboarding errors on their field (sonnet + review)
+
+- **Touches:**
+  - 403: `app/web/deps.py` (`OriginCheckMiddleware` 92–110), `app/main.py` (`_error_page` 28–42, middleware
+    order 96–105).
+  - Admin: `app/web/admin.py` (`index` 81–89, `admins` 119–131, `merge` 204–215),
+    `app/templates/admin/index.html` (144), `app/templates/admin/merge.html` (5).
+  - Onboarding: `app/services/auth.py` (`AuthError` 31, `clean_name` 263, `register` 271–309), `app/web/auth.py`
+    (`_welcome_page` 108–116, `welcome_submit` 128–151), `app/templates/auth/welcome.html`.
+  - Match page: `app/web/matches.py` (`detail` 264–272, `_load` 302–306).
+  - Docs: `docs/design/README.md` (form errors, l. 236); `docs/spec.md` already says it (check l. 42–48, 69–95,
+    233).
+  - Tests: `tests/web/test_auth.py`, `tests/web/test_errors.py`, `tests/web/test_admin.py`
+    (`test_grant_and_revoke_admin` 460, `test_merge_moves_matches_and_rebuilds` 231), `tests/web/test_badges.py`.
+- **Read:** `docs/spec.md` § Players and sign-in, the Forgotten password, Admins, Merge and Origin bullets
+  (l. 42, 69–95), and the Errors paragraph of § Pages (l. 233); Decisions 10, 40, 41 and 42.
+- **Check:** `uv run pytest -q tests/web/test_auth.py tests/web/test_errors.py tests/web/test_admin.py
+  tests/web/test_badges.py tests/web/test_matches.py`, then the full check. Look at the onboarding form with an
+  error and at the 403 page at 390 px (How to execute 4).
+- **Done:**
+  - A cross-site POST from a browser gets 403 with "Foul serve" in the site's layout; with `HX-Request: true`, or
+    when the page can't render, it gets today's plain text.
+  - Granting, revoking and merging on `/admin` answer 303 to `/admin?granted=…`, `?revoked=…` or `?merged=…`,
+    and the page shows the confirmation; the reset link is still shown in the POST's own answer.
+  - On `/auth/welcome` only the field the error concerns has `aria-invalid="true"` and `welcome-error` in its
+    `aria-describedby`.
+  - An opponent's visit to a match page calls `queries.match_detail` once.
+- **Risks:**
+  - The refused request reaches the route (`test_origin_403_page` counts calls of a probe route: 0), and the
+    existing `test_origin_check`, `test_origin_check_covers_auth_posts` and `test_session_renewed_on_visit` stay
+    green after the middleware swap.
+  - A render failure inside the middleware becomes a 500 (`test_origin_403_falls_back`: broken
+    `app.state.templates`, and a bare Starlette app with the middleware and no `page`).
+  - `?granted=x`, `?revoked=999` and `?merged=` of a deleted player show no confirmation and don't fail
+    (`test_admin_flash_ignores_bad_ids`).
+  - The badge still clears when the match page is opened (`test_badge_cleared_on_open`).
+- **Stop if:** swapping the middleware order changes any existing test's result, or tying errors to fields needs
+  more than the `field` attribute below.
+
+1. 403 (Decision 40): `OriginCheckMiddleware(app, settings, page: Callable[[Request, int], Response | None] | None = None)`. On a
+   refusal without `HX-Request: true` it sends `page(Request(scope, receive), 403)`; when there's no `page` or it
+   returns None, today's `PlainTextResponse("Forbidden: cross-site request", 403)`. `create_app` adds it with
+   `page=_error_page` and before `SessionMiddleware`, so it runs inside it (the last added is outermost) and
+   `_error_page` shows the signed-in header. The request body is never read.
+2. Admin (Decision 41): `admins` success redirects to `/admin?granted=<id>#admins-h` or `?revoked=<id>#admins-h`;
+   `merge` success to `/admin?merged=<keep id>#merge-h`. `index` takes `granted`, `revoked`, `merged` (through
+   `deps.form_id`, then the player; nothing for unknown or deleted ids) and passes `admins_done` ("Ada is now an admin." /
+   "Ada is no longer an admin.") and `merged` (keep's name): `merge.html` says "Merged into Keep." (the removed
+   account is "Former player" by then). 422 answers stay rendered. `POST /admin/resets` stays a rendered answer
+   (spec l. 42–48); poster renew, match status and correct already redirect.
+3. Onboarding (Decision 42): `AuthError(message, field: str | None = None)` keeps `.field`: `clean_name` and "That name is taken" use
+   `"name"`, `register`'s password check `"password"`, the mismatch in `welcome_submit` `"password2"`, the
+   avatar error none. `_welcome_page(..., error_field=None)`.
+4. `welcome.html`: the hints get ids (`name-hint`, `password-hint`); each input's `aria-describedby` names its
+   hint, plus `welcome-error` with `aria-invalid="true"` on the field in `error_field` only. The error
+   `p.error#welcome-error[role=alert]` sits in that field's `.field`, or above the button when no field is named.
+5. `_load` in `app/web/matches.py` uses `db.get(Match, match_id)` (404 if None), so `detail` builds the detail
+   once, in `_detail_context`.
+6. Design README l. 236: errors are linked with `aria-describedby` to the field they concern, which gets
+   `aria-invalid`.
+7. Tests: the Risks' tests; `test_welcome_error_on_its_field` (a one-letter name, a 7-character password, two
+   different passwords); `test_grant_and_revoke_admin` and `test_merge_moves_matches_and_rebuilds` check the 303
+   `Location`, then the followed page's text; `test_detail_builds_match_detail_once` (counting wrapper on
+   `app.web.matches.queries.match_detail`).
+
 ## Breaking changes
 
 None; the repository has no released version. For development databases: `0002` (A3) drops every email and old
 sign-in link, and existing players have no password until `reset-link` (A4) gives them one; reseeding is simpler.
+P1 renames the default database file to `data/itp-open.db` and the session cookie to `itp_open_session`: move
+`data/spin.db` (with its `-wal` and `-shm` files) or reseed, and sign in once more. Nobody runs the app yet, so
+there is no migration note for deployments.
 
 ## Not verified
 
@@ -1216,23 +1397,27 @@ sign-in link, and existing players have no password until `reset-link` (A4) give
   A3 does it first and stops if it fails.
 - The cross-page view transitions and the `mask-image` halftone are verified only in Chrome; Safari and Firefox
   get a plain navigation and must still look right.
+- The image has never been pushed as `ghcr.io/<owner>/itp-open` (P1); the first tag push creates that package.
+  `docker compose config` on the example needs an `.env`, so P1 can't validate the compose file that way.
 
 ## Questions for you
 
 1. Who should be the first admin at launch (`make-admin <name>`, Decision 30)? It only matters for deployment,
-   not for the tickets.
-2. The GitHub repository name and owner, for the OCI source label and the GHCR image name. Until then X1 uses
-   `ghcr.io/${{ github.repository }}`, which needs no decision.
-3. Rename beyond the user-facing name (R1)? The Python package `spin-physics` (`pyproject.toml`, `uv.lock`), the
-   image and GHCR path, the repository, `spin.db` and the compose service `spin` keep their names until you
-   decide. Renaming `spin.db` would also need a migration note for running deployments.
-4. The ITP logo is the institute's official logo, used unaltered in the header (`app/static/img/itp-logo.svg`).
-   Whether the institute's rules allow it in this app (and whether someone must approve) isn't settled; R1 ships
-   it, and the logo can be swapped out before launch if the answer is no.
-5. Should changing or resetting a password sign the player out on their other devices? The plan says no: the
-   cookie holds only the player id (Decision 11), so a stolen phone stays signed in until the cookie expires
-   (a year, renewed on use) or the account is deleted. Signing others out needs a stored session version, one
-   more column in `0002`; say so before A3 runs if you want it.
-6. The poster's link works for anyone who has seen or photographed the poster, from anywhere, until an admin
-   renews it (Decisions 26, 27). If outsiders registering becomes a problem, renewing is the only remedy in this
-   plan; is that enough, or should the poster link also expire (say, each semester)?
+   not for the tickets. Still open.
+2. ~~The GitHub repository name and owner~~: answered by 35. The image is `ghcr.io/<owner>/itp-open`, named in
+   `release.yml`; the repository keeps its name until you rename it (below).
+3. ~~Rename beyond the user-facing name?~~ Answered by 35: everything becomes `itp-open` in P1; no migration note,
+   since nobody runs the app yet.
+4. ~~The institute's rules for the ITP logo~~: closed by 37; you're not pursuing them, and the logo stays.
+5. ~~Should changing or resetting a password sign out other devices?~~ Closed by 38: no.
+6. ~~Should the poster link expire?~~ Closed by 39: no; it works until an admin renews it.
+
+Reserved for you, outside the tickets:
+
+- Rename the GitHub repository if you want (`table-tennis` today). GitHub redirects the old URL; afterwards update
+  the OCI `source` label in `Dockerfile` and the repository links in `README.md`.
+- After the first release, make the new `itp-open` package on GHCR public (Decision 23) and delete any old
+  `table-tennis` package if one was pushed.
+- Set `PRIVACY_CONTACT` on your instance to your name and how to reach you (Decision 36).
+- After P1, stop the preview on port 8137 and `mv data/spin.db data/itp-open.db` (with `-wal` and `-shm`), or
+  reseed; the renamed cookie signs you out once.
