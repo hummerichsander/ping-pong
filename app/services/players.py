@@ -6,11 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import write
-from app.models import LoginToken, Player
-from app.services.auth import AVATAR_COLORS, AVATAR_FACES, AuthError, clean_name
+from app.models import Player, Token
+from app.services.auth import AVATAR_COLORS, AVATAR_FACES, FORMER_NAME, AuthError, clean_name, name_key
 from app.timeutil import utcnow
-
-FORMER_NAME = "Former player"
 
 
 def update_profile(db: Session, player: Player, name: str, color: str, face: str) -> Player:
@@ -22,17 +20,17 @@ def update_profile(db: Session, player: Player, name: str, color: str, face: str
     display_name = clean_name(name)
     if color not in AVATAR_COLORS or face not in AVATAR_FACES:
         raise AuthError("Pick a ball colour and a face.")
-    name_key = display_name.lower()
+    key = name_key(display_name)
     taken = AuthError("That name is taken. Pick another one.")
-    if name_key == FORMER_NAME.lower():
+    if key == FORMER_NAME.lower():
         raise taken
     try:
         with write(db):
-            if db.scalar(select(Player.id).where(Player.name_key == name_key, Player.id != player.id)):
+            if db.scalar(select(Player.id).where(Player.name_key == key, Player.id != player.id)):
                 raise taken
             row = db.get(Player, player.id)
             row.display_name = display_name
-            row.name_key = name_key
+            row.name_key = key
             row.avatar_color = color
             row.avatar_face = face
     except IntegrityError as err:
@@ -41,10 +39,10 @@ def update_profile(db: Session, player: Player, name: str, color: str, face: str
 
 
 def delete_account(db: Session, settings: Settings, player: Player) -> None:
-    """Anonymise `player`: `deleted_at` is set, the email is removed (also from unused sign-in links), the
-    name becomes "Former player" and `name_key` the placeholder `former-{id}`, which keeps the unique key
-    free for the next deleted account. Matches stay as they are, so no rating changes and no rebuild is
-    needed.
+    """Anonymise `player`: `deleted_at` is set, the password hash, the admin flag, the player's reset links
+    and the unused invites they made are removed, the name becomes "Former player" and `name_key` the
+    placeholder `former-{id}`, which keeps the unique key free for the next deleted account. Matches stay as
+    they are, so no rating changes and no rebuild is needed.
 
     The caller clears the session. `settings` is unused today and kept for symmetry with the other services.
     """
@@ -59,10 +57,13 @@ def delete_account(db: Session, settings: Settings, player: Player) -> None:
 def anonymise(db: Session, row: Player) -> None:
     """Turn `row` into a deleted "Former player", as `delete_account` describes. The caller holds `write(db)`;
     `merge_players` uses it too."""
-    if row.email:
-        db.execute(delete(LoginToken).where(LoginToken.email == row.email))
+    db.execute(delete(Token).where(Token.kind == "reset", Token.player_id == row.id))
+    db.execute(
+        delete(Token).where(Token.kind == "invite", Token.created_by_id == row.id, Token.used_at.is_(None))
+    )
     row.deleted_at = utcnow()
-    row.email = None
+    row.password_hash = None
+    row.is_admin = False
     row.last_login_at = None
     row.display_name = FORMER_NAME
     row.name_key = f"former-{row.id}"

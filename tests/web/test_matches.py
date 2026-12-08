@@ -1,4 +1,4 @@
-"""Record a match, the preview, match detail and list, dispute and withdraw, and the emails."""
+"""Record a match, the preview, match detail and list, dispute and withdraw."""
 
 from datetime import timedelta
 
@@ -26,9 +26,9 @@ def entry(opponent, best_of=5, **fields):
 
 @pytest.fixture
 def players(client, db):
-    """Ada (signed in on `client`) and Bob, who exists in the database."""
+    """Ada (signed in on `client`) and Bob, who exists in the database with the password `login` uses."""
     ada = login(client, "Ada")
-    bob = make_player(db, "Bob")
+    bob = make_player(db, "Bob", password="correct horse")
     db.commit()
     return ada, bob
 

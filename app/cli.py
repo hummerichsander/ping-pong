@@ -1,10 +1,9 @@
-"""Command line: `seed`, `rebuild`, `login-link` and `backup`; see `python -m app.cli --help`."""
+"""Command line: `seed`, `rebuild` and `backup`; see `python -m app.cli --help`."""
 
 import argparse
 import sqlite3
 import sys
 from collections.abc import Sequence
-from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -14,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import Settings, get_settings
 from app.db import WRITE_LOCK, Base, make_engine
 from app.models import Match
-from app.services import auth, ledger, seed
+from app.services import ledger, seed
 
 
 def main(argv: Sequence[str] | None = None, settings: Settings | None = None) -> int:
@@ -47,11 +46,6 @@ def _parser() -> argparse.ArgumentParser:
 
     p_rebuild = sub.add_parser("rebuild", help="replay all matches and rewrite ratings and awards")
     p_rebuild.set_defaults(run=_rebuild)
-
-    p_link = sub.add_parser("login-link", help="print a sign-in link for an email (skips the domain check)")
-    p_link.add_argument("email")
-    p_link.add_argument("--days", type=int, default=7, help="how long the link works")
-    p_link.set_defaults(run=_login_link)
 
     p_backup = sub.add_parser(
         "backup", help="write a consistent copy of the SQLite database, even while the app runs"
@@ -88,24 +82,6 @@ def _rebuild(args: argparse.Namespace, settings: Settings) -> int:
     finally:
         engine.dispose()
     print(f"Replayed {replayed} matches")
-    return 0
-
-
-def _login_link(args: argparse.Namespace, settings: Settings) -> int:
-    email = auth.normalize_email(args.email)
-    if not auth.valid_email(email):
-        print(f"error: {args.email!r} is not an email address", file=sys.stderr)
-        return 1
-    if args.days < 1:
-        print("error: --days must be at least 1", file=sys.stderr)
-        return 1
-    engine = make_engine(settings.database_url)
-    try:
-        with sessionmaker(engine, expire_on_commit=False)() as db:
-            raw = auth.create_token(db, email, timedelta(days=args.days))
-    finally:
-        engine.dispose()
-    print(auth.login_url(settings, raw))
     return 0
 
 

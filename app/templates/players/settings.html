@@ -35,7 +35,7 @@
 
 <section class="auth auth-wide card" aria-labelledby="account-h">
   <h2 class="section-h" id="account-h">Account</h2>
-  <p class="muted">Signed in as <b>{{ current_user.email }}</b>.</p>
+  <p class="muted">Signed in as <b>{{ current_user.display_name }}</b>.</p>
   <div class="row-wrap">
     <a class="btn" href="{{ url_for('profile', player_id=current_user.id) }}">View profile</a>
     {% if is_admin %}<a class="btn" href="{{ url_for('admin') }}">Admin</a>{% endif %}
@@ -45,13 +45,13 @@
 
 <section class="auth auth-wide card" aria-labelledby="delete-h">
   <h2 class="section-h" id="delete-h">Delete account</h2>
-  <p>This removes your email address and your name. Your matches stay, so nobody else's rating changes; they show
+  <p>This removes your name and your password. Your matches stay, so nobody else's rating changes; they show
     you as "Former player". You can't undo this.</p>
   <button type="button" class="btn" data-confirm="delete-dialog" hidden>Delete my account</button>
   <dialog id="delete-dialog" class="confirm" aria-labelledby="delete-title">
     <form method="post" action="{{ url_for('account_delete') }}">
       <h2 id="delete-title" class="section-h">Delete your account?</h2>
-      <p>Your email and name are removed and you are signed out. Your matches stay as "Former player".</p>
+      <p>Your name and password are removed and you are signed out. Your matches stay as "Former player".</p>
       <div class="row-wrap">
         <button class="btn btn-primary" type="submit">Delete account</button>
         <button class="btn" type="submit" formmethod="dialog" formnovalidate>Keep it</button>

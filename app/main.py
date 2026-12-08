@@ -15,8 +15,7 @@ from starlette.templating import Jinja2Templates
 
 from app.config import Settings, get_settings
 from app.db import make_engine
-from app.services.auth import LINK_WINDOW_S, LINKS_PER_EMAIL, LINKS_PER_IP, RateLimiter
-from app.services.mail import make_mailer
+from app.services.auth import FAIL_WINDOW_S, FAILS_PER_IP, FAILS_PER_NAME, RateLimiter
 from app.web import admin, auth, matches, pages, players, stats
 from app.web.deps import OriginCheckMiddleware, get_current_user
 from app.web.templating import setup_templates
@@ -86,9 +85,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = sessionmaker(engine, expire_on_commit=False)
     app.state.templates = setup_templates(Jinja2Templates(directory=APP_DIR / "templates"), settings)
 
-    app.state.mailer = make_mailer(settings)
-    app.state.email_limiter = RateLimiter(LINKS_PER_EMAIL, LINK_WINDOW_S)
-    app.state.ip_limiter = RateLimiter(LINKS_PER_IP, LINK_WINDOW_S)
+    app.state.name_limiter = RateLimiter(FAILS_PER_NAME, FAIL_WINDOW_S)
+    app.state.ip_limiter = RateLimiter(FAILS_PER_IP, FAIL_WINDOW_S)
 
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _server_error)
@@ -107,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(pages.router)
     app.include_router(auth.router)
+    app.include_router(auth.join_router)
     app.include_router(matches.router)
     app.include_router(players.router)
     app.include_router(stats.router)

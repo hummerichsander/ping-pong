@@ -1,4 +1,4 @@
-"""The admin page: disputes, void and correct, sign-in links and merging players."""
+"""The admin page: disputes, void and correct, and merging players."""
 
 import re
 from datetime import timedelta
@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.db import Base
-from app.models import LoginToken, Match, Player, PlayerAward, RatingChange
+from app.models import Match, Player, PlayerAward, RatingChange, Token
 from app.services import matches as matches_service
 from app.timeutil import utcnow
 from tests.conftest import login
@@ -48,7 +48,7 @@ def admin_routes(app):
 
 
 def test_admin_routes_exist(app):
-    assert len(admin_routes(app)) == 6
+    assert len(admin_routes(app)) == 5  # A4 adds the poster, resets and admins routes
 
 
 def test_admin_routes_hidden(app, client):
@@ -198,34 +198,6 @@ def test_correct_invalid(admin, db):
     assert (rating_of(db, ada.id), rating_of(db, bob.id)) == before
 
 
-def test_admin_link_works_and_is_shown_once(admin, db):
-    page = admin.post("/admin/links", data={"email": "  New.Person@uni-heidelberg.de "})
-    assert page.status_code == 200
-    link = re.search(r'value="(http://testserver/auth/confirm\?token=[^"]+)"', page.text).group(1)
-    assert "new.person@uni-heidelberg.de" in page.text and "data-copy" in page.text
-    assert "not in ALLOWED_EMAIL_DOMAINS" not in page.text
-    assert link.split("token=")[1] not in admin.get("/admin").text  # gone on the next visit
-    token = db.scalar(select(LoginToken).where(LoginToken.email == "new.person@uni-heidelberg.de"))
-    assert token.created_by_id is not None
-    assert timedelta(days=6, hours=23) < token.expires_at - utcnow() <= timedelta(days=7)
-    fresh = anonymous_client(admin)
-    confirm = fresh.get(link.removeprefix("http://testserver"))
-    assert confirm.status_code == 200
-
-
-def test_admin_link_any_domain(admin, db):
-    page = admin.post("/admin/links", data={"email": "visitor@example.org"})
-    assert page.status_code == 200
-    assert "not in ALLOWED_EMAIL_DOMAINS" in page.text
-    assert db.scalar(select(LoginToken).where(LoginToken.email == "visitor@example.org")) is not None
-    link = re.search(r'value="http://testserver(/auth/confirm\?token=[^"]+)"', page.text).group(1)
-    token = link.split("token=")[1]
-    fresh = anonymous_client(admin)
-    assert fresh.get(link).status_code == 200
-    response = fresh.post("/auth/confirm", data={"token": token}, follow_redirects=False)
-    assert response.status_code == 303  # on to onboarding
-
-
 def test_admin_link_in_nav(admin, client):
     html = admin.get("/").text
     assert re.search(r'<nav class="topnav".*?<a href="/admin">Admin</a>', html, re.S)
@@ -249,16 +221,10 @@ def test_merge_confirm_validates_before_the_dialog(admin):
     )  # no JS: server says so
 
 
-def test_admin_link_invalid_email(admin, db):
-    response = admin.post("/admin/links", data={"email": "not an email"})
-    assert response.status_code == 422 and "email address" in response.text
-    assert db.scalar(select(LoginToken).where(LoginToken.created_by_id.is_not(None))) is None
-
-
 def test_merge_moves_matches_and_rebuilds(admin, db, settings):
     keep, dup, carl = (
         make_player(db, "Keep"),
-        make_player(db, "Dup", "dup@uni-heidelberg.de"),
+        make_player(db, "Dup", password="correct horse", admin=True),
         make_player(db, "Carl"),
     )
     make_match(db, dup, carl, games=[(11, 5), (11, 7)], played_at=utcnow() - timedelta(hours=3))
@@ -268,11 +234,12 @@ def test_merge_moves_matches_and_rebuilds(admin, db, settings):
     assert page.status_code == 200 and "Merged Dup into Keep" in page.text
     db.expire_all()
     removed = db.get(Player, dup.id)
-    assert removed.is_deleted and removed.email is None and removed.display_name == "Former player"
+    assert removed.is_deleted and removed.display_name == "Former player"
+    assert removed.password_hash is None and not removed.is_admin
     assert removed.matches_played == 0 and removed.rating == 1000
     kept = db.get(Player, keep.id)
     assert kept.matches_played == 2 and (kept.wins, kept.losses) == (1, 1)
-    assert db.scalar(select(Player.id).where(Player.id == keep.id, Player.email.is_not(None))) == keep.id
+    assert kept.is_admin  # a merge joins two accounts of one person, so the admin rights stay
 
 
 def test_merge_refused(admin, db):
@@ -282,7 +249,7 @@ def test_merge_refused(admin, db):
     response = admin.post("/admin/merge", data={"keep": ada.id, "remove": bob.id})
     assert response.status_code == 422 and "played each other" in response.text
     db.expire_all()
-    assert not db.get(Player, bob.id).is_deleted and db.get(Player, bob.id).email is not None
+    assert not db.get(Player, bob.id).is_deleted and db.get(Player, bob.id).display_name == "Bob"
     assert admin.post("/admin/merge", data={"keep": ada.id, "remove": ada.id}).status_code == 422
     assert admin.post("/admin/merge", data={"keep": ada.id}).status_code == 422
     assert admin.post("/admin/merge", data={"keep": ada.id, "remove": 999}).status_code == 422
@@ -298,7 +265,7 @@ def test_merge_moves_every_reference(admin, db, settings):
     admin's decision."""
     keep, dup, carl = (
         make_player(db, "Keep"),
-        make_player(db, "Dup", "dup@uni-heidelberg.de"),
+        make_player(db, "Dup", password="correct horse", admin=True),
         make_player(db, "Carl"),
     )
     disputed = make_match(db, carl, dup, games=[(11, 5), (11, 7)])
@@ -307,8 +274,14 @@ def test_merge_moves_every_reference(admin, db, settings):
     db.commit()
     matches_service.dispute(db, settings, disputed, dup, "Wrong score")
     matches_service.withdraw(db, settings, withdrawn, dup)
-    admin.post("/admin/links", data={"email": "someone@uni-heidelberg.de"})
-    db.execute(LoginToken.__table__.update().values(created_by_id=dup.id))
+    invited = make_player(db, "Invited")
+    invited.invited_by_id = dup.id
+    db.add_all(
+        [
+            Token(kind="invite", token_hash="a" * 64, created_by_id=dup.id),
+            Token(kind="reset", token_hash="b" * 64, player_id=dup.id, created_by_id=dup.id),
+        ]
+    )
     db.commit()
     assert db.scalar(select(PlayerAward.id).where(PlayerAward.player_id == dup.id)) is not None
     assert db.scalar(select(RatingChange.id).where(RatingChange.player_id == dup.id)) is not None
@@ -329,3 +302,42 @@ def test_merge_moves_every_reference(admin, db, settings):
     assert not matches_service.decided_by_admin(db.get(Match, withdrawn.id))
     assert db.get(Match, counted.id).reporter_id == keep.id
     assert db.get(Match, disputed.id).status_changed_by_id == keep.id
+
+
+def test_merge_clears_self_invite(admin, db, settings):
+    """`keep` was invited by `dup`; after the merge `keep` can't be its own inviter."""
+    keep, dup = make_player(db, "Keep"), make_player(db, "Dup")
+    keep.invited_by_id = dup.id
+    other = make_player(db, "Other")
+    other.invited_by_id = dup.id
+    db.commit()
+    admin.post("/admin/merge", data={"keep": keep.id, "remove": dup.id})
+    db.expire_all()
+    assert db.get(Player, keep.id).invited_by_id is None
+    assert db.get(Player, other.id).invited_by_id == keep.id
+
+
+def test_merge_keeps_admin_rights(admin, db):
+    keep, dup = make_player(db, "Keep"), make_player(db, "Dup", admin=True)
+    plain, other = make_player(db, "Plain"), make_player(db, "Other")
+    db.commit()
+    admin.post("/admin/merge", data={"keep": keep.id, "remove": dup.id})
+    admin.post("/admin/merge", data={"keep": plain.id, "remove": other.id})
+    db.expire_all()
+    assert db.get(Player, keep.id).is_admin and not db.get(Player, dup.id).is_admin
+    assert not db.get(Player, plain.id).is_admin
+
+
+def test_merge_moves_tokens_and_drops_reset_links(admin, db):
+    keep, dup = make_player(db, "Keep"), make_player(db, "Dup")
+    db.add_all(
+        [
+            Token(kind="invite", token_hash="a" * 64, created_by_id=dup.id),
+            Token(kind="reset", token_hash="b" * 64, player_id=dup.id, created_by_id=dup.id),
+        ]
+    )
+    db.commit()
+    admin.post("/admin/merge", data={"keep": keep.id, "remove": dup.id})
+    db.expire_all()
+    left = db.scalars(select(Token).where(Token.kind != "poster")).all()
+    assert [(t.kind, t.created_by_id) for t in left] == [("invite", keep.id)]  # the invite lives on

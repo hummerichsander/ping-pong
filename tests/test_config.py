@@ -37,20 +37,16 @@ def test_env_example_parses_but_needs_a_secret_key(monkeypatch):
     with pytest.raises(ValidationError, match="SECRET_KEY"):
         Settings(_env_file=example)
     settings = Settings(_env_file=example, secret_key="k")
-    assert settings.email_domains == ["uni-heidelberg.de"]
     assert settings.base_url == "https://example.de/pingpong"
 
 
-def test_domain_list_parsing():
-    s = make(debug=True, allowed_email_domains=" a.de, ,B.de ", admin_emails=" X@a.de,, y@a.de ")
-    assert s.email_domains == ["a.de", "b.de"]
-    assert s.admin_emails == ["x@a.de", "y@a.de"]
-    assert make(debug=True, allowed_email_domains="").email_domains == []
-
-
-def test_admin_emails_from_environment(monkeypatch):
-    monkeypatch.setenv("ADMIN_EMAILS", "Boss@uni-heidelberg.de")
-    assert make(debug=True).admin_emails == ["boss@uni-heidelberg.de"]
+def test_old_email_settings_are_ignored(monkeypatch):
+    """Nothing is emailed any more; leftover variables in an old `.env` don't stop the app."""
+    for name in ("ADMIN_EMAILS", "ALLOWED_EMAIL_DOMAINS", "SMTP_HOST", "MAIL_FROM"):
+        monkeypatch.setenv(name, "x")
+    s = make(debug=True)
+    assert not hasattr(s, "admin_emails") and not hasattr(s, "smtp_host")
+    assert s.session_days == 365
 
 
 def test_derived_properties():

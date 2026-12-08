@@ -13,13 +13,14 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.timeutil import utcnow
 
-__all__ = ["Base", "Game", "LoginToken", "Match", "Player", "PlayerAward", "RatingChange"]
+__all__ = ["Base", "Game", "Match", "Player", "PlayerAward", "RatingChange", "Token"]
 
 
 class Player(Base):
@@ -28,11 +29,13 @@ class Player(Base):
     __tablename__ = "players"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str | None] = mapped_column(String(254), unique=True)
     display_name: Mapped[str] = mapped_column(String(24))
     name_key: Mapped[str] = mapped_column(String(24), unique=True)
     avatar_color: Mapped[str] = mapped_column(String(10))
     avatar_face: Mapped[str] = mapped_column(String(10))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    invited_by_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -50,18 +53,25 @@ class Player(Base):
         return self.deleted_at is not None
 
 
-class LoginToken(Base):
-    """A single-use sign-in link; only the SHA-256 of the token is stored."""
+class Token(Base):
+    """A poster, invite or reset link. Only the SHA-256 is stored, plus the poster's readable token."""
 
-    __tablename__ = "login_tokens"
+    __tablename__ = "tokens"
+    # AUTOINCREMENT, so a renewed poster never gets the id of the one it replaces: the session keeps that id.
+    __table_args__ = (
+        CheckConstraint("kind IN ('poster', 'invite', 'reset')", name="ck_tokens_kind"),
+        {"sqlite_autoincrement": True},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    email: Mapped[str] = mapped_column(String(254))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    expires_at: Mapped[datetime] = mapped_column(DateTime)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    plain: Mapped[str | None] = mapped_column(String(64))
+    player_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class Match(Base):
@@ -87,6 +97,8 @@ class Match(Base):
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
     dispute_reason: Mapped[str | None] = mapped_column(Text)
     status_changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
+    admin_decided: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    opponent_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     reporter: Mapped[Player] = relationship(foreign_keys=[reporter_id])
     opponent: Mapped[Player] = relationship(foreign_keys=[opponent_id])

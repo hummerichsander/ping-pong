@@ -1,56 +1,38 @@
-"""Sign-in: email checks, rate limiting, one-time link tokens and onboarding."""
+"""Sign-in: names and passwords, rate limiting, join tokens (poster and invites) and registration."""
 
 import hashlib
-import re
 import secrets
 import threading
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
-from datetime import timedelta
-from urllib.parse import quote
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import db as appdb
 from app.config import Settings
-from app.models import LoginToken, Player
+from app.models import Player, Token
+from app.services import passwords
 from app.timeutil import utcnow
 
 AVATAR_COLORS = ("orange", "cream", "mint", "sky", "lilac", "rose", "lemon", "ink")
 AVATAR_FACES = ("happy", "grin", "wink", "cool", "focused", "sleepy", "surprised", "smug")
 NAME_MIN, NAME_MAX = 2, 24
-LINK_MINUTES = 30
-LINK_TTL = timedelta(minutes=LINK_MINUTES)
-LINK_WINDOW_S = 15 * 60
-LINKS_PER_EMAIL = 3
-LINKS_PER_IP = 10
-
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+FORMER_NAME = "Former player"
+FAILS_PER_NAME, FAILS_PER_IP, FAIL_WINDOW_S = 5, 20, 900
+INVITE_TTL = timedelta(minutes=15)
+JOIN_PENDING_S = 3600
 
 
 class AuthError(ValueError):
     """A refused sign-in step; the message is meant for the person who asked."""
 
 
-def normalize_email(email: str) -> str:
-    """Trim and lower-case an email address."""
-    return email.strip().lower()
-
-
-def valid_email(email: str) -> bool:
-    """Whether `email` (already normalised) looks like an address and fits the column."""
-    return len(email) <= 254 and _EMAIL_RE.match(email) is not None
-
-
-def email_allowed(email: str, domains: list[str]) -> bool:
-    """Whether the address's domain is one of `domains` or a subdomain of one; no domains allows all."""
-    if not domains:
-        return True
-    domain = normalize_email(email).rpartition("@")[2]
-    return any(domain == d or domain.endswith("." + d) for d in domains)
+class JoinLinkError(AuthError):
+    """The join link used for registration is gone (renewed poster, used invite)."""
 
 
 def safe_next(value: str | None) -> str:
@@ -101,60 +83,106 @@ def _hash(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def create_token(db: Session, email: str, ttl: timedelta, created_by: Player | None = None) -> str:
-    """Store a sign-in token for `email` (only its SHA-256) and return the raw token for the link."""
-    raw = secrets.token_urlsafe(32)
+def is_admin(player: Player | None) -> bool:
+    """Whether `player` is a live admin (the stored `is_admin` flag; a deleted player never is)."""
+    return bool(player and player.is_admin and player.deleted_at is None)
+
+
+def name_key(name: str) -> str:
+    """The sign-in and uniqueness key of a name: spaces trimmed and collapsed, case ignored."""
+    return " ".join(name.split()).lower()
+
+
+def find_by_name(db: Session, name: str) -> Player | None:
+    """The live (not deleted) player whose name matches `name` like `name_key`."""
+    return db.scalar(select(Player).where(Player.name_key == name_key(name), Player.deleted_at.is_(None)))
+
+
+def authenticate(db: Session, name: str, password: str) -> Player | None:
+    """The player for this name and password, or None; no player, no password and a wrong one look alike.
+
+    A good sign-in stamps `last_login_at` and upgrades an outdated hash, in one write.
+    """
+    player = find_by_name(db, name)
+    if player is None or not passwords.verify(player.password_hash, password):
+        return None
     with appdb.write(db):
-        db.add(
-            LoginToken(
-                token_hash=_hash(raw),
-                email=normalize_email(email),
-                expires_at=utcnow() + ttl,
-                created_by_id=created_by.id if created_by else None,
-            )
+        player.last_login_at = utcnow()
+        if passwords.needs_rehash(player.password_hash):
+            player.password_hash = passwords.hash_password(password)
+    return player
+
+
+def _new_token(
+    db: Session,
+    kind: str,
+    *,
+    expires_at: datetime | None = None,
+    created_by: Player | None = None,
+    player: Player | None = None,
+    keep_plain: bool = False,
+) -> str:
+    """Store a token of `kind` (call inside `appdb.write`) and return the raw value."""
+    raw = secrets.token_urlsafe(32)
+    db.add(
+        Token(
+            kind=kind,
+            token_hash=_hash(raw),
+            plain=raw if keep_plain else None,
+            player_id=player.id if player else None,
+            created_by_id=created_by.id if created_by else None,
+            expires_at=expires_at,
         )
+    )
     return raw
 
 
-def peek_token(db: Session, raw: str) -> str | None:
-    """The email a token would sign in, without using it up; None when unknown, used or expired."""
-    token = db.scalar(select(LoginToken).where(LoginToken.token_hash == _hash(raw)))
-    if token is None or token.used_at is not None or token.expires_at <= utcnow():
+def poster_token(db: Session, created_by: Player | None = None) -> str:
+    """The table poster's token (readable, Decision 27); one is made when there is none."""
+    with appdb.write(db):
+        existing = db.scalar(select(Token.plain).where(Token.kind == "poster"))
+        if existing:
+            return existing
+        return _new_token(db, "poster", created_by=created_by, keep_plain=True)
+
+
+def renew_poster(db: Session, created_by: Player | None = None) -> str:
+    """Replace the poster's token; the old poster stops working at once."""
+    with appdb.write(db):
+        db.execute(delete(Token).where(Token.kind == "poster"))
+        return _new_token(db, "poster", created_by=created_by, keep_plain=True)
+
+
+def create_invite(db: Session, inviter: Player) -> str:
+    """A single-use invite from `inviter`, valid for `INVITE_TTL` from the scan (only its hash is kept)."""
+    with appdb.write(db):
+        return _new_token(db, "invite", expires_at=utcnow() + INVITE_TTL, created_by=inviter)
+
+
+def _joinable(token: Token | None) -> Token | None:
+    """`token` if it is a poster or an unused, unexpired invite."""
+    if token is None or token.kind not in ("poster", "invite"):
         return None
-    return token.email
+    if token.kind == "invite" and (token.used_at is not None or token.expires_at <= utcnow()):
+        return None
+    return token
 
 
-def consume_token(db: Session, raw: str) -> str | None:
-    """Use a token up and return its email; None when it is unknown, already used or expired."""
-    with appdb.write(db):
-        token = db.scalar(select(LoginToken).where(LoginToken.token_hash == _hash(raw)))
-        now = utcnow()
-        if token is None or token.used_at is not None or token.expires_at <= now:
-            return None
-        token.used_at = now
-        return token.email
+def join_token(db: Session, raw: str) -> Token | None:
+    """The poster or the unused, unexpired invite for this raw token; nothing is used up."""
+    if not raw:
+        return None
+    return _joinable(db.scalar(select(Token).where(Token.token_hash == _hash(raw))))
 
 
-def login_url(settings: Settings, raw: str, next_url: str | None = None) -> str:
-    """The emailed link: `BASE_URL` (with any sub-path) plus the confirm page and the token."""
-    url = f"{settings.base_url.rstrip('/')}/auth/confirm?token={raw}"
-    target = safe_next(next_url)
-    if target != "/":
-        url += f"&next={quote(target, safe='/')}"
-    return url
+def join_token_by_id(db: Session, token_id: int) -> Token | None:
+    """Like `join_token`, for the id kept in the session after the scan."""
+    return _joinable(db.get(Token, token_id))
 
 
-def find_player(db: Session, email: str) -> Player | None:
-    """The live (not deleted) player with this email, if any."""
-    return db.scalar(
-        select(Player).where(Player.email == normalize_email(email), Player.deleted_at.is_(None))
-    )
-
-
-def record_login(db: Session, player: Player) -> None:
-    """Stamp the player's last sign-in."""
-    with appdb.write(db):
-        player.last_login_at = utcnow()
+def join_url(settings: Settings, raw: str) -> str:
+    """The absolute link a QR code holds: `BASE_URL` (with any sub-path) plus `/join?t=…`."""
+    return f"{settings.base_url.rstrip('/')}/join?t={raw}"
 
 
 def clean_name(name: str) -> str:
@@ -165,29 +193,43 @@ def clean_name(name: str) -> str:
     return cleaned
 
 
-def onboard(db: Session, email: str, name: str, color: str, face: str) -> Player:
-    """Create the player for a first sign-in; names are unique ignoring case."""
+def register(db: Session, token_id: int, name: str, password: str, color: str, face: str) -> Player:
+    """Create the player for a join link, in one write; an invite is used up in the same transaction.
+
+    The token must still exist (a renewed poster is gone) and an invite must be unused; its 15 minutes were
+    checked when it was scanned. Raises `JoinLinkError` for a dead token and `AuthError` for a refused name,
+    password, colour or face; nothing changes then.
+    """
     display_name = clean_name(name)
+    key = name_key(display_name)
     if color not in AVATAR_COLORS or face not in AVATAR_FACES:
         raise AuthError("Pick a ball colour and a face.")
-    email = normalize_email(email)
-    name_key = display_name.lower()
+    try:
+        passwords.check_new(password)
+    except passwords.PasswordError as err:
+        raise AuthError(str(err)) from err
+    taken = AuthError("That name is taken. Pick another one.")
     try:
         with appdb.write(db):
-            if db.scalar(select(Player.id).where(Player.name_key == name_key)):
-                raise AuthError("That name is taken. Pick another one.")
-            if db.scalar(select(Player.id).where(Player.email == email)):
-                raise AuthError("This email already has an account. Sign in instead.")
+            token = db.get(Token, token_id)
+            if token is None or token.kind not in ("poster", "invite") or token.used_at is not None:
+                raise JoinLinkError("This link doesn't work any more.")
+            if key == FORMER_NAME.lower() or db.scalar(select(Player.id).where(Player.name_key == key)):
+                raise taken
+            now = utcnow()
             player = Player(
-                email=email,
                 display_name=display_name,
-                name_key=name_key,
+                name_key=key,
                 avatar_color=color,
                 avatar_face=face,
-                last_login_at=utcnow(),
+                password_hash=passwords.hash_password(password),
+                invited_by_id=token.created_by_id if token.kind == "invite" else None,
+                last_login_at=now,
             )
             db.add(player)
+            if token.kind == "invite":
+                token.used_at = now
             db.flush()
     except IntegrityError as err:
-        raise AuthError("That name or email is already taken.") from err
+        raise taken from err
     return player

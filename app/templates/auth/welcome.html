@@ -4,15 +4,13 @@
 {% block content %}
 <section class="auth auth-wide card">
   <h1>Welcome to ITP Open</h1>
-  <p class="muted">Pick a name, a ball colour and a face. Others see them on the leaderboard.</p>
+  <p class="muted">Pick a name, a ball colour and a face. Others see them on the leaderboard. You sign in with your name and password.</p>
   <form method="post" action="{{ url_for('welcome_submit') }}">
-    <input type="hidden" name="next" value="{{ next_url }}">
     <div class="field">
       <label for="name">Display name</label>
       <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required autofocus
-        value="{{ name }}"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+        value="{{ name }}"{% if error %} aria-describedby="welcome-error"{% endif %}>
       <p class="hint">2 to 24 characters, unique.</p>
-      {% if error %}<p class="error" id="name-error" role="alert">{{ error }}</p>{% endif %}
     </div>
     <fieldset class="choice-row" aria-label="Ball colour">
       <legend>Ball colour</legend>
@@ -26,7 +24,18 @@
       {% endfor %}
     </fieldset>
     {% include "auth/_picker.html" %}
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" minlength="8" maxlength="256" autocomplete="new-password" required>
+      <p class="hint">8 to 256 characters.</p>
+    </div>
+    <div class="field">
+      <label for="password2">Password again</label>
+      <input id="password2" name="password2" type="password" minlength="8" maxlength="256" autocomplete="new-password" required>
+    </div>
+    {% if error %}<p class="error" id="welcome-error" role="alert">{{ error }}</p>{% endif %}
     <button class="btn btn-primary" type="submit">Join the ladder</button>
   </form>
+  <p class="hint">An app added to the iPhone home screen keeps its own cookies, so you sign in there once more with your name and password.</p>
 </section>
 {% endblock %}

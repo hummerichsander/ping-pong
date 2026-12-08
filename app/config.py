@@ -4,15 +4,10 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET_KEY = "dev-insecure-key"
-
-
-def _split_list(value: str) -> list[str]:
-    """Split a comma list, trimming spaces and dropping empty items."""
-    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 def _month_day(value: str) -> tuple[int, int]:
@@ -30,19 +25,10 @@ class Settings(BaseSettings):
     secret_key: str = ""
     database_url: str = "sqlite:///./data/spin.db"
     debug: bool = False
-    allowed_email_domains: str = "uni-heidelberg.de"
-    # Stored raw so the `admin_emails` property can hold the parsed list; both spellings are accepted.
-    admin_emails_raw: str = Field("", validation_alias=AliasChoices("ADMIN_EMAILS", "admin_emails"))
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_security: str = "starttls"
-    smtp_user: str = ""
-    smtp_password: str = ""
-    mail_from: str = "ITP Open <noreply@localhost>"
     timezone: str = "Europe/Berlin"
     semester_summer_start: str = "04-01"
     semester_winter_start: str = "10-01"
-    session_days: int = 90
+    session_days: int = 365
     privacy_contact: str = "the institute's table-tennis organisers"
 
     @model_validator(mode="after")
@@ -53,16 +39,6 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY is required unless DEBUG is set")
             self.secret_key = DEV_SECRET_KEY
         return self
-
-    @property
-    def email_domains(self) -> list[str]:
-        """Allowed sign-in email domains, lower-cased; empty means all are allowed."""
-        return [d.lower() for d in _split_list(self.allowed_email_domains)]
-
-    @property
-    def admin_emails(self) -> list[str]:
-        """Admin email addresses, lower-cased."""
-        return [e.lower() for e in _split_list(self.admin_emails_raw)]
 
     @property
     def secure_cookies(self) -> bool:

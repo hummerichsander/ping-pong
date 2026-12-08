@@ -90,7 +90,7 @@
   <dialog id="dispute-dialog" class="confirm" aria-labelledby="dispute-title">
     <form method="post" action="{{ url_for('match_dispute', match_id=match.id) }}">
       <h2 id="dispute-title" class="section-h">Dispute this match?</h2>
-      <p>It stops counting until an admin decides. The admins get your reason by email.</p>
+      <p>It stops counting until an admin decides. The admins see your reason.</p>
       <div class="field">
         <label for="reason">Why is it wrong?</label>
         <textarea id="reason" name="reason" maxlength="{{ dispute_max }}" required>{{ reason | default('') }}</textarea>

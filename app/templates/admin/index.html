@@ -90,30 +90,5 @@
   {% endif %}
 </section>
 
-<section aria-labelledby="link-h">
-  <h2 class="section-h" id="link-h">Sign-in link</h2>
-  <p class="muted">A link for any email address, valid for {{ link_days }} days and for one use. Send it yourself; the domain check is skipped.</p>
-  {% if link %}
-  <div class="flash flash-success" role="status">
-    <p>Link for {{ link.email }}, valid until {{ link.expires_at | local_dt }}. It is shown only now.</p>
-    {% if link.warning %}<p class="flash flash-error">{{ link.warning }}</p>{% endif %}
-    <div class="field">
-      <label for="link-url">Sign-in link</label>
-      <input id="link-url" type="text" readonly value="{{ link.url }}">
-    </div>
-    <button type="button" class="btn" data-copy="link-url" hidden>Copy link</button>
-  </div>
-  {% endif %}
-  <form class="rec" method="post" action="{{ url_for('admin_link') }}">
-    <div class="field">
-      <label for="link-email">Email</label>
-      <input id="link-email" name="email" type="email" inputmode="email" autocapitalize="none" required value="{{ link_email or '' }}"
-        {%- if link_error %} aria-invalid="true" aria-describedby="link-error"{% endif %}>
-      {% if link_error %}<p class="error" id="link-error" role="alert">{{ link_error }}</p>{% endif %}
-    </div>
-    <button class="btn btn-primary" type="submit">Create link</button>
-  </form>
-</section>
-
 {% include "admin/merge.html" %}
 {% endblock %}

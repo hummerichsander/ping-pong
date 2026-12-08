@@ -254,7 +254,7 @@ def _detail_context(db: Session, user: Player | None, match_id: int, settings, *
         "can_dispute": user is not None and service.can_dispute(match, user, now),
         "may_sign_in_to_act": user is None and match.status == "active" and now <= deadline,
         "deadline": deadline,
-        "show_reason": is_player or is_admin(user, settings),
+        "show_reason": is_player or is_admin(user),
         "next_path": f"/matches/{match_id}",
         "dispute_max": service.MAX_REASON,
         **extra,
@@ -283,7 +283,7 @@ def withdraw(request: Request, db: Db, user: User, match_id: int) -> Response:
 
 @router.post("/{match_id}/dispute", response_class=HTMLResponse, name="match_dispute")
 def dispute(request: Request, db: Db, user: User, form: Form, match_id: int) -> Response:
-    """Dispute a match (the opponent, within 48 hours); nobody is emailed."""
+    """Dispute a match (the opponent, within 48 hours)."""
     settings = request.app.state.settings
     match = _load(db, match_id)
     reason = str(form.get("reason", ""))

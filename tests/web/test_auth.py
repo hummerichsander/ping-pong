@@ -1,8 +1,7 @@
-"""Sign-in routes: the whole flow, sessions, redirects, rate limit and the Origin check."""
+"""Sign-in routes: join links, onboarding, name-and-password sign-in, sessions and the Origin check."""
 
-import logging
 import re
-from datetime import timedelta
+import time
 from typing import Annotated
 
 import pytest
@@ -10,22 +9,14 @@ from fastapi import Depends, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app import cli
-from app.models import LoginToken, Player
+from app.models import Player, Token
+from app.services import auth
 from app.timeutil import utcnow
 from app.web.deps import get_current_user, require_admin, require_user
 from tests.conftest import login
 from tests.factories import make_player
 
-EMAIL = "ann@uni-heidelberg.de"
-
-
-def token_of(link: str) -> str:
-    return re.search(r"token=([^&]+)", link).group(1)
-
-
-def request_link(client, email=EMAIL, **extra):
-    return client.post("/auth/login", data={"email": email, **extra}, follow_redirects=False)
+PASSWORD = "correct horse"
 
 
 @pytest.fixture
@@ -38,7 +29,7 @@ def probe(app):
 
     @app.get("/_probe/admin")
     def admin_page(user: Annotated[Player, Depends(require_admin)]):
-        return {"admin": user.email}
+        return {"admin": user.display_name}
 
     @app.get("/_probe/maybe")
     def maybe_page(user: Annotated[Player | None, Depends(get_current_user)]):
@@ -49,175 +40,271 @@ def probe(app):
         return {"ok": True}
 
 
-def test_full_flow(client, mailer, db):
-    response = client.get("/auth/login")
-    assert response.status_code == 200 and "Email me a link" in response.text
+def poster(client) -> str:
+    """The poster's join path, as a scanned QR code leads to it."""
+    with client.app.state.sessionmaker() as db:
+        return f"/join?t={auth.poster_token(db)}"
 
-    response = request_link(client)
-    assert response.status_code == 303 and response.headers["location"] == "/auth/sent"
-    assert len(mailer.sent) == 1
-    message = mailer.sent[0]
-    assert message.to == EMAIL and message.link.startswith("/auth/confirm?token=")
-    assert message.body.startswith("Hello,") and "http://testserver/auth/confirm" in message.body
-    assert "check your inbox" in client.get("/auth/sent").text.lower()
 
-    confirm = client.get(message.link)
-    assert confirm.status_code == 200 and "Sign in</button>" in confirm.text
+def invite(client, inviter: str = "Host") -> str:
+    """A fresh invite's join path from a player called `inviter` (made when missing)."""
+    with client.app.state.sessionmaker() as db:
+        host = auth.find_by_name(db, inviter)
+        if host is None:
+            host = make_player(db, inviter)
+            db.commit()
+        return f"/join?t={auth.create_invite(db, host)}"
 
-    response = client.post("/auth/confirm", data={"token": token_of(message.link)}, follow_redirects=False)
+
+def welcome_data(name="Ann", **extra):
+    return {
+        "name": name,
+        "color": "sky",
+        "face": "cool",
+        "password": PASSWORD,
+        "password2": PASSWORD,
+        **extra,
+    }
+
+
+def sign_in(client, name="Ann", password=PASSWORD, **extra):
+    return client.post(
+        "/auth/login", data={"name": name, "password": password, **extra}, follow_redirects=False
+    )
+
+
+def test_join_flow_registers_and_signs_in(client, probe, db):
+    response = client.get(poster(client), follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/auth/welcome"
-    assert db.scalar(select(Player)) is None  # not created before onboarding
-    assert "Join the ladder" in client.get("/auth/welcome").text
-
-    response = client.post(
-        "/auth/welcome",
-        data={"name": "Ann", "color": "mint", "face": "wink"},
-        follow_redirects=False,
-    )
+    page = client.get("/auth/welcome")
+    assert page.status_code == 200 and 'autocomplete="new-password"' in page.text
+    assert "home screen" in page.text  # the one-time iPhone note
+    response = client.post("/auth/welcome", data=welcome_data(), follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/"
-    player = db.scalar(select(Player))
-    assert (player.email, player.display_name, player.avatar_color, player.avatar_face) == (
-        EMAIL,
-        "Ann",
-        "mint",
-        "wink",
-    )
-    cookie = response.headers["set-cookie"].lower()
-    assert "spin_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
-    assert "secure" not in cookie.replace("samesite", "")  # BASE_URL is http
-
-
-def test_second_sign_in_goes_straight_home(client, mailer, db):
-    login(client, "Ann", email=EMAIL)
+    assert client.get("/_probe/maybe").json() == {"name": "Ann"}
+    ann = db.scalar(select(Player))
+    assert ann.password_hash and ann.password_hash != PASSWORD and ann.invited_by_id is None
+    # Signed out and back in with name and password.
     client.post("/auth/logout")
-    request_link(client)
-    link = mailer.sent[-1].link
-    response = client.post("/auth/confirm", data={"token": token_of(link)}, follow_redirects=False)
-    assert response.headers["location"] == "/"
-    assert db.scalar(select(Player).where(Player.email == EMAIL)).last_login_at is not None
-    assert db.scalar(select(Player).where(Player.email == EMAIL)).matches_played == 0
+    assert client.get("/_probe/maybe").json() == {"name": None}
+    response = sign_in(client)
+    assert response.status_code == 303 and response.headers["location"] == "/"
+    assert client.get("/_probe/maybe").json() == {"name": "Ann"}
 
 
-def test_log_in_helper_returns_player(client, probe):
-    player = login(client, "bob")
-    assert player.display_name == "bob"
-    assert client.get("/_probe/user").json() == {"name": "bob"}
+def test_login_helper_registers_then_signs_in(client, probe):
+    first = login(client, "Ann")
+    assert first.id and client.get("/_probe/maybe").json() == {"name": "Ann"}
+    again = login(client, "ANN")  # known name: signs in at /auth/login
+    assert again.id == first.id
+    other = login(client, "Bob", admin=True)
+    assert other.is_admin and client.get("/_probe/maybe").json() == {"name": "Bob"}
 
 
-def test_token_single_use(client, mailer):
-    request_link(client)
-    token = token_of(mailer.sent[0].link)
-    first = client.post("/auth/confirm", data={"token": token}, follow_redirects=False)
-    assert first.status_code == 303
-    second = client.post("/auth/confirm", data={"token": token}, follow_redirects=False)
-    assert second.status_code == 400 and "doesn't work" in second.text
-
-
-def test_get_does_not_consume(client, mailer, db):
-    request_link(client)
-    link = mailer.sent[0].link
-    for _ in range(3):
-        assert client.get(link).status_code == 200
-    assert db.scalar(select(LoginToken)).used_at is None
-    response = client.post("/auth/confirm", data={"token": token_of(link)}, follow_redirects=False)
+def test_login_name_ignores_case_and_spaces(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    db.commit()
+    response = sign_in(client, name=" ADA  ")
     assert response.status_code == 303
 
 
-def test_token_expired(client, mailer, db):
-    request_link(client)
-    link = mailer.sent[0].link
-    row = db.scalar(select(LoginToken))
-    row.expires_at = utcnow()
+def test_login_failure_answer_is_the_same(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    make_player(db, "NoPass")
     db.commit()
-    assert client.get(link).status_code == 400
-    response = client.post("/auth/confirm", data={"token": token_of(link)}, follow_redirects=False)
-    assert response.status_code == 400 and "location" not in response.headers
+    answers = [
+        sign_in(client, "Ada", "wrong horse!"),
+        sign_in(client, "Nobody", PASSWORD),
+        sign_in(client, "NoPass", PASSWORD),
+        sign_in(client, "", ""),
+    ]
+    assert {r.status_code for r in answers} == {422}
+    assert all("That name and password don&#39;t match." in r.text for r in answers)
 
 
-def test_bad_or_missing_token(client):
-    assert client.get("/auth/confirm?token=nope").status_code == 400
-    assert client.get("/auth/confirm").status_code == 400
-    assert client.post("/auth/confirm", data={}, follow_redirects=False).status_code == 400
-
-
-def test_domain_rejected_openly(client, mailer):
-    for bad in ("x@evil-uni-heidelberg.de", "x@gmail.com"):
-        response = request_link(client, bad)
-        assert response.status_code == 422 and "uni-heidelberg.de" in response.text
-    assert mailer.sent == []
-    assert request_link(client, "x@thphys.uni-heidelberg.de").status_code == 303
-
-
-def test_invalid_email_rejected(client, mailer):
-    response = request_link(client, "not-an-email")
-    assert response.status_code == 422 and "valid email" in response.text
-    assert mailer.sent == []
-
-
-def test_no_account_enumeration(client, mailer, db):
-    make_player(db, "Ann")
+def test_failed_logins_limited_per_name(client, db):
+    make_player(db, "Ada", password=PASSWORD)
     db.commit()
-    known = request_link(client, "ann@uni-heidelberg.de")
-    known_page = client.get("/auth/sent").text
-    unknown = request_link(client, "zed@uni-heidelberg.de")
-    unknown_page = client.get("/auth/sent").text
-    assert (known.status_code, known.headers["location"]) == (
-        unknown.status_code,
-        unknown.headers["location"],
-    )
-    assert len(mailer.sent) == 2
-    # The page only echoes the address this browser typed; otherwise it reads the same.
-    assert "ann@uni-heidelberg.de" in known_page
-    assert known_page.replace("ann@", "x@") == unknown_page.replace("zed@", "x@")
-    assert "30 minutes" in known_page
+    for _ in range(auth.FAILS_PER_NAME):
+        assert sign_in(client, "Ada", "wrong horse!").status_code == 422
+    blocked = sign_in(client, "ada", PASSWORD)  # even the right password
+    assert blocked.status_code == 429
+    assert sign_in(client, "Other", "x").status_code == 422  # other names are not blocked
+    client.app.state.name_limiter.clear()
+    assert sign_in(client, "Ada", PASSWORD).status_code == 303
 
 
-def test_rate_limit(client, mailer):
-    codes = [request_link(client).status_code for _ in range(4)]
-    assert codes == [303, 303, 303, 429]
-    assert len(mailer.sent) == 3
-    assert "Too many" in request_link(client).text
-    # Another address from the same client is still fine.
-    assert request_link(client, "bob@uni-heidelberg.de").status_code == 303
+def test_failed_logins_limited_per_ip(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    db.commit()
+    for i in range(auth.FAILS_PER_IP):
+        assert sign_in(client, f"Nobody {i}", "x").status_code == 422
+    assert sign_in(client, "Ada", PASSWORD).status_code == 429
 
 
-def test_ip_rate_limit(client, mailer):
-    codes = [request_link(client, f"p{i}@uni-heidelberg.de").status_code for i in range(11)]
-    assert codes == [303] * 10 + [429]
+def test_successful_logins_are_not_counted(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    db.commit()
+    for _ in range(auth.FAILS_PER_NAME + 2):
+        assert sign_in(client, "Ada").status_code == 303
 
 
-def test_next_param_safe(client, mailer):
-    for evil in ("//evil.com", "https://evil.com", "/\\evil.com"):
-        request_link(client, next=evil)
-        link = mailer.sent[-1].link
-        assert "next=" not in link
-        client.app.state.email_limiter.clear()
-        response = client.post(
-            "/auth/confirm", data={"token": token_of(link), "next": evil}, follow_redirects=False
+def test_signed_in_login_page_goes_on(client):
+    login(client, "Ann")
+    response = client.get("/auth/login", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/"
+
+
+def test_login_form_uses_username_and_current_password(client):
+    html = client.get("/auth/login").text
+    assert 'autocomplete="username"' in html and 'autocomplete="current-password"' in html
+    assert "email" not in html.lower()
+
+
+def test_join_get_does_not_consume(client, db):
+    path = invite(client)
+    for _ in range(3):
+        assert client.get(path, follow_redirects=False).status_code == 303
+        client.cookies.clear()
+    assert db.scalar(select(Token.used_at).where(Token.kind == "invite")) is None
+    client.get(path)
+    assert client.post("/auth/welcome", data=welcome_data(), follow_redirects=False).status_code == 303
+
+
+def test_invite_single_use(client, db):
+    path = invite(client)
+    client.get(path)
+    assert client.post("/auth/welcome", data=welcome_data(), follow_redirects=False).status_code == 303
+    ann = auth.find_by_name(db, "Ann")
+    host = auth.find_by_name(db, "Host")
+    assert ann.invited_by_id == host.id
+    client.cookies.clear()
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 400 and "doesn't work" in response.text
+
+
+def test_invite_used_in_another_tab_refused_at_submit(client, db):
+    path = invite(client)
+    client.get(path)
+    other = TestClient(client.app, headers={"Origin": "http://testserver"})
+    other.get(path)
+    assert other.post("/auth/welcome", data=welcome_data("Bob"), follow_redirects=False).status_code == 303
+    response = client.post("/auth/welcome", data=welcome_data(), follow_redirects=False)
+    assert response.status_code == 400 and auth.find_by_name(db, "Ann") is None
+
+
+def test_invite_expired(client, db):
+    path = invite(client)
+    row = db.scalar(select(Token).where(Token.kind == "invite"))
+    row.expires_at = utcnow() - auth.INVITE_TTL
+    db.commit()
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 400 and "QR code" in response.text
+
+
+def test_renewed_poster_refused(client, db):
+    path = poster(client)
+    client.get(path)  # scanned; the form is open
+    auth.renew_poster(db)
+    assert client.get("/auth/welcome").status_code == 400
+    response = client.post("/auth/welcome", data=welcome_data(), follow_redirects=False)
+    assert response.status_code == 400 and auth.find_by_name(db, "Ann") is None
+    assert client.get(path, follow_redirects=False).status_code == 400  # the old poster is dead
+
+
+def test_poster_works_for_many_players(client, db):
+    path = poster(client)
+    for name in ("Ann", "Bob"):
+        client.cookies.clear()
+        client.get(path)
+        assert (
+            client.post("/auth/welcome", data=welcome_data(name), follow_redirects=False).status_code == 303
         )
-        assert response.headers["location"].startswith("/auth/welcome")
-        assert "evil" not in response.headers["location"]
-    # A signed-in player given a hostile next lands on `/`.
-    login(client, "cy")
+    assert db.scalar(select(Token.used_at).where(Token.kind == "poster")) is None
+
+
+@pytest.mark.parametrize("path", ["/join", "/join?t=", "/join?t=nope"])
+def test_bad_or_missing_join_token(client, path):
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 400 and "QR code" in response.text
+
+
+def test_join_when_signed_in_goes_home(client):
+    path = poster(client)
+    login(client, "Ann")
+    response = client.get(path, follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/"
+
+
+def test_welcome_needs_a_recent_scan(client, monkeypatch):
+    assert client.get("/auth/welcome").status_code == 400
+    assert client.post("/auth/welcome", data=welcome_data()).status_code == 400
+    client.get(poster(client))
+    assert client.get("/auth/welcome").status_code == 200
+    now = time.time()
+    monkeypatch.setattr("app.web.auth.time.time", lambda: now + auth.JOIN_PENDING_S + 5)
+    assert client.get("/auth/welcome").status_code == 400
+
+
+def test_welcome_errors_keep_input(client, db):
+    make_player(db, "Taken")
+    db.commit()
+    client.get(poster(client))
+    response = client.post("/auth/welcome", data=welcome_data("taken", color="rose", face="grin"))
+    assert response.status_code == 422 and "That name is taken" in response.text
+    assert 'value="taken"' in response.text
+    assert 'value="rose" checked' in response.text and 'value="grin" checked' in response.text
+    response = client.post("/auth/welcome", data=welcome_data("A"))
+    assert response.status_code == 422 and "2 to 24" in response.text
+    response = client.post("/auth/welcome", data=welcome_data("Former player"))
+    assert response.status_code == 422 and "taken" in response.text
+    response = client.post("/auth/welcome", data=welcome_data(password="short", password2="short"))
+    assert response.status_code == 422 and "8 to 256" in response.text
+    response = client.post("/auth/welcome", data=welcome_data(password2="correct horsf"))
+    assert response.status_code == 422 and "don&#39;t match" in response.text
+    assert db.scalar(select(Player).where(Player.name_key == "ann")) is None
+    assert client.post("/auth/welcome", data=welcome_data("Fine"), follow_redirects=False).status_code == 303
+
+
+def test_welcome_page_wires_htmx_with_url_for(client):
+    client.get(poster(client))
+    html = client.get("/auth/welcome").text
+    assert 'hx-get="/auth/faces"' in html and 'hx-target="#picker"' in html
+    assert 'action="/auth/welcome"' in html
+
+
+def test_next_param_safe(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    db.commit()
+    for evil in ("//evil.com", "https://evil.com", "/\\evil.com"):
+        response = sign_in(client, "Ada", next=evil)
+        assert response.status_code == 303 and response.headers["location"] == "/"
+        client.post("/auth/logout")
+    login(client, "cy")  # a signed-in player given a hostile next lands on `/`
     for evil in ("//evil.com", "https://evil.com"):
         response = client.get("/auth/login", params={"next": evil}, follow_redirects=False)
         assert response.status_code == 303 and response.headers["location"] == "/"
 
 
-def test_next_param_is_kept(client, mailer):
-    request_link(client, next="/record?x=1")
-    link = mailer.sent[0].link
-    assert "next=/record%3Fx%3D1" in link
-    response = client.post(
-        "/auth/confirm", data={"token": token_of(link), "next": "/record?x=1"}, follow_redirects=False
-    )
-    assert response.headers["location"] == "/auth/welcome?next=/record%3Fx%3D1"
-    response = client.post(
-        "/auth/welcome",
-        data={"name": "Ann", "color": "sky", "face": "cool", "next": "/record?x=1"},
-        follow_redirects=False,
-    )
+def test_next_param_is_kept_by_the_sign_in_form_only(client, db):
+    make_player(db, "Ada", password=PASSWORD)
+    db.commit()
+    assert 'name="next" value="/record?x=1"' in client.get("/auth/login", params={"next": "/record?x=1"}).text
+    response = sign_in(client, "Ada", next="/record?x=1")
     assert response.headers["location"] == "/record?x=1"
+    client.post("/auth/logout")
+    client.get(poster(client))  # onboarding has no next: it lands on `/`
+    response = client.post("/auth/welcome", data=welcome_data(next="/record"), follow_redirects=False)
+    assert response.headers["location"] == "/"
+
+
+def test_session_renewed_on_visit(client, probe):
+    login(client, "Ann")
+    response = client.get("/_probe/maybe")
+    cookie = response.headers["set-cookie"]
+    assert "spin_session=" in cookie and "Max-Age=31536000" in cookie
+    anonymous = TestClient(client.app).get("/_probe/maybe")
+    assert "set-cookie" not in anonymous.headers
 
 
 def test_origin_check(client, probe):
@@ -240,7 +327,7 @@ def test_origin_check(client, probe):
 
 def test_origin_check_covers_auth_posts(client):
     bare = TestClient(client.app)
-    for path in ("/auth/login", "/auth/confirm", "/auth/welcome", "/auth/logout"):
+    for path in ("/auth/login", "/auth/welcome", "/auth/logout"):
         assert bare.post(path, data={}).status_code == 403, path
 
 
@@ -289,32 +376,6 @@ def test_origin_check_ignores_case(tmp_path):
     app.state.engine.dispose()
 
 
-def test_welcome_without_pending_goes_to_login(client):
-    response = client.get("/auth/welcome", follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == "/auth/login"
-    response = client.post("/auth/welcome", data={"name": "Ann"}, follow_redirects=False)
-    assert response.headers["location"] == "/auth/login"
-
-
-def test_welcome_errors_keep_input(client, mailer, db):
-    make_player(db, "Taken")
-    db.commit()
-    request_link(client)
-    client.post("/auth/confirm", data={"token": token_of(mailer.sent[0].link)})
-    response = client.post("/auth/welcome", data={"name": "taken", "color": "rose", "face": "grin"})
-    assert response.status_code == 422 and "That name is taken" in response.text
-    assert 'value="taken"' in response.text
-    assert re.search(r'value="rose" checked', response.text) and re.search(
-        r'value="grin" checked', response.text
-    )
-    response = client.post("/auth/welcome", data={"name": "A", "color": "rose", "face": "grin"})
-    assert response.status_code == 422 and "2 to 24" in response.text
-    response = client.post(
-        "/auth/welcome", data={"name": "Fine", "color": "rose", "face": "grin"}, follow_redirects=False
-    )
-    assert response.status_code == 303
-
-
 def test_faces_fragment_follows_colour(client):
     response = client.get("/auth/faces", params={"color": "lilac", "face": "cool"})
     assert response.status_code == 200
@@ -323,14 +384,6 @@ def test_faces_fragment_follows_colour(client):
     assert re.search(r'value="cool" checked', response.text)
     fallback = client.get("/auth/faces", params={"color": "nope"})
     assert fallback.text.count('data-color="orange"') == 9
-
-
-def test_welcome_page_wires_htmx_with_url_for(client, mailer):
-    request_link(client)
-    client.post("/auth/confirm", data={"token": token_of(mailer.sent[0].link)})
-    html = client.get("/auth/welcome").text
-    assert 'hx-get="/auth/faces"' in html and 'hx-target="#picker"' in html
-    assert 'action="/auth/welcome"' in html
 
 
 def test_pages_use_root_path(tmp_path):
@@ -348,10 +401,15 @@ def test_pages_use_root_path(tmp_path):
     )
     Base.metadata.create_all(app.state.engine)
     c = TestClient(app, root_path="/pp", headers={"Origin": "http://testserver"})
-    html = c.get("/auth/login").text
-    assert 'action="/pp/auth/login"' in html
-    response = c.post("/auth/login", data={"email": EMAIL}, follow_redirects=False)
-    assert response.headers["location"] == "/pp/auth/sent"
+    assert 'action="/pp/auth/login"' in c.get("/auth/login").text
+    with app.state.sessionmaker() as db:
+        path = f"/join?t={auth.poster_token(db)}"
+    response = c.get(path, follow_redirects=False)
+    assert response.headers["location"] == "/pp/auth/welcome"
+    assert 'action="/pp/auth/welcome"' in c.get("/auth/welcome").text
+    response = c.post("/auth/welcome", data=welcome_data(), follow_redirects=False)
+    assert response.headers["location"] == "/pp/"
+    app.state.engine.dispose()
 
 
 def test_require_user_redirects_with_next(client, probe):
@@ -402,16 +460,20 @@ def test_require_user_htmx_redirect_uses_root_path(tmp_path):
     app.state.engine.dispose()
 
 
-def test_require_admin_is_404(client, probe, settings):
+def test_require_admin_is_404(client, probe, db):
     assert client.get("/_probe/admin").status_code == 404  # anonymous
-    login(client, "ann")
+    ann = login(client, "ann")
     assert client.get("/_probe/admin").status_code == 404  # not an admin
-    settings.admin_emails_raw = "Ann@uni-heidelberg.de"
-    assert client.get("/_probe/admin").json() == {"admin": "ann@uni-heidelberg.de"}
+    db.get(Player, ann.id).is_admin = True  # the stored flag alone opens it
+    db.commit()
+    assert client.get("/_probe/admin").json() == {"admin": "ann"}
+    db.get(Player, ann.id).deleted_at = utcnow()
+    db.commit()
+    assert client.get("/_probe/admin").status_code == 404
 
 
 def test_deleted_player_cookie_is_ignored(client, probe, db):
-    player = login(client, "Ann", email=EMAIL)
+    player = login(client, "Ann")
     assert client.get("/_probe/maybe").json() == {"name": "Ann"}
     row = db.get(Player, player.id)
     row.deleted_at = utcnow()
@@ -421,7 +483,7 @@ def test_deleted_player_cookie_is_ignored(client, probe, db):
 
 
 def test_logout_ends_session(client, probe):
-    login(client, "Ann", email=EMAIL)
+    login(client, "Ann")
     assert client.get("/_probe/maybe").json() == {"name": "Ann"}
     response = client.post("/auth/logout", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/"
@@ -429,7 +491,7 @@ def test_logout_ends_session(client, probe):
 
 
 def test_signed_in_user_shows_in_header(client, probe):
-    login(client, "Ann", email=EMAIL)
+    login(client, "Ann")
 
     @client.app.get("/_probe/page")
     def page(request: Request, user: Annotated[Player | None, Depends(get_current_user)]):
@@ -437,40 +499,3 @@ def test_signed_in_user_shows_in_header(client, probe):
 
     html = client.get("/_probe/page").text
     assert "Your profile: Ann" in html
-
-
-def test_cli_login_link_works(client, settings, db, capsys):
-    settings.base_url = "http://testserver"
-    code = cli.main(["login-link", "Someone@Example.org"], settings=settings)
-    assert code == 0
-    url = capsys.readouterr().out.strip()
-    assert url.startswith("http://testserver/auth/confirm?token=")
-    row = db.scalar(select(LoginToken))
-    assert row.email == "someone@example.org"  # the domain check is skipped
-    assert (row.expires_at - utcnow()).days >= 6
-    path = url.removeprefix("http://testserver")
-    assert client.get(path).status_code == 200
-    response = client.post("/auth/confirm", data={"token": token_of(url)}, follow_redirects=False)
-    assert response.headers["location"] == "/auth/welcome"
-
-
-def test_cli_login_link_days_and_errors(settings, db, capsys):
-    assert cli.main(["login-link", EMAIL, "--days", "1"], settings=settings) == 0
-    assert db.scalar(select(LoginToken)).expires_at < utcnow() + timedelta(days=2)
-    assert cli.main(["login-link", "nope"], settings=settings) == 1
-    assert cli.main(["login-link", EMAIL, "--days", "0"], settings=settings) == 1
-
-
-def test_no_smtp_link_appears_in_log(settings, tmp_path, caplog):
-    from app.db import Base
-    from app.main import create_app
-
-    app = create_app(settings)  # real mailer: no SMTP_HOST, so the log one
-    Base.metadata.create_all(app.state.engine)
-    with (
-        caplog.at_level(logging.WARNING, logger="app.mail"),
-        TestClient(app, headers={"Origin": "http://testserver"}) as c,
-    ):
-        assert c.post("/auth/login", data={"email": EMAIL}, follow_redirects=False).status_code == 303
-    assert "http://testserver/auth/confirm?token=" in caplog.text
-    assert EMAIL in caplog.text

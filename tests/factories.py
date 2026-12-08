@@ -5,17 +5,27 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import Game, Match, Player
+from app.services import auth, passwords
 from app.timeutil import utcnow
 
 
 def make_player(
-    db: Session, name: str, email: str | None = None, color: str = "orange", face: str = "happy"
+    db: Session,
+    name: str,
+    color: str = "orange",
+    face: str = "happy",
+    *,
+    password: str | None = None,
+    admin: bool = False,
 ) -> Player:
-    """Create a player; the email defaults to `<name>@uni-heidelberg.de` lower-cased, spaces as dots."""
-    if email is None:
-        email = f"{name.lower().replace(' ', '.')}@uni-heidelberg.de"
+    """Create a player; `password` (default none) is stored as a hash, `admin` sets the admin flag."""
     player = Player(
-        email=email, display_name=name, name_key=name.lower(), avatar_color=color, avatar_face=face
+        display_name=name,
+        name_key=auth.name_key(name),
+        avatar_color=color,
+        avatar_face=face,
+        password_hash=passwords.hash_password(password) if password is not None else None,
+        is_admin=admin,
     )
     db.add(player)
     db.flush()

@@ -122,7 +122,7 @@ def test_privacy_page(client, settings):
     response = client.get("/privacy")
     assert response.status_code == 200
     html = response.text
-    for needle in ("Email address", "Display name", "Avatar", "Matches", "Sign-in times"):
+    for needle in ("Display name", "Password", "Avatar", "Matches", "Sign-in times", "Nothing else"):
         assert needle in html, needle
     assert "table-tennis organisers" in html  # the default PRIVACY_CONTACT
 

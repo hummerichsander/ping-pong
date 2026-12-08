@@ -1,4 +1,4 @@
-"""Admin page: decide disputes, void or correct matches, make sign-in links, merge players.
+"""Admin page: decide disputes, void or correct matches, merge players.
 
 Every route answers 404 to anyone who isn't an admin. See docs/spec.md, Matches and Players.
 """
@@ -45,7 +45,7 @@ def _disputed(db: Session) -> list[Match]:
 
 
 def _index(request: Request, db: Session, page: int = 1, status_code: int = 200, **extra) -> HTMLResponse:
-    """The admin page: disputed matches, one page of all matches, the link form and the merge form."""
+    """The admin page: disputed matches, one page of all matches, the merge form."""
     return _render(
         request,
         "admin/index.html",
@@ -53,7 +53,6 @@ def _index(request: Request, db: Session, page: int = 1, status_code: int = 200,
         disputed=_disputed(db),
         board=queries.match_page(db, page),
         players=service.live_players(db),
-        link_days=service.LINK_DAYS,
         **extra,
     )
 
@@ -73,7 +72,7 @@ def _local_minute(request: Request, dt) -> str:
 
 @router.get("", response_class=HTMLResponse, name="admin")
 def index(request: Request, db: Db, admin: Admin, page: int = 1) -> HTMLResponse:
-    """Disputed matches, all matches with void and edit, the sign-in link form and the merge form."""
+    """Disputed matches, all matches with void and edit, the merge form."""
     return _index(request, db, page)
 
 
@@ -145,17 +144,6 @@ def match_correct(request: Request, db: Db, admin: Admin, form: Form, match_id: 
     except matches_service.MatchError as err:
         return _edit_page(request, match, entry, 422, str(err))
     return _redirect(request, f"/matches/{match_id}")
-
-
-@router.post("/links", response_class=HTMLResponse, name="admin_link")
-def make_link(request: Request, db: Db, admin: Admin, form: Form) -> Response:
-    """Make a 7-day sign-in link and show it once, on this response only."""
-    email = str(form.get("email", ""))
-    try:
-        link = service.create_login_link(db, request.app.state.settings, admin, email)
-    except service.AdminError as err:
-        return _index(request, db, status_code=422, link_error=str(err), link_email=email)
-    return _index(request, db, link=link)
 
 
 @router.post("/merge", response_class=HTMLResponse, name="admin_merge")

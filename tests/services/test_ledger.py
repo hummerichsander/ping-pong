@@ -169,7 +169,7 @@ def test_deleted_player_counts(db, settings):
     a, b = make_player(db, "Ada"), make_player(db, "Bob")
     make_match(db, a, b, quick=(2, 0), played_at=T0)
     b.deleted_at = T0 + timedelta(days=1)
-    b.email = None
+    b.password_hash = None
     b.display_name = "Former player"
     rebuild(db, settings)
     assert b.matches_played == 1

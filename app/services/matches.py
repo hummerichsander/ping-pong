@@ -12,6 +12,7 @@ from app.domain import elo, tiers
 from app.domain.scores import GameScore, ScoreError, validate_detailed, validate_quick
 from app.models import Game, Match, Player
 from app.services import ledger
+from app.services.auth import is_admin
 from app.timeutil import from_local, utcnow
 
 DISPUTE_WINDOW = timedelta(hours=48)
@@ -217,13 +218,14 @@ def admin_set_status(db: Session, settings: Settings, match: Match, admin: Playe
     if status not in ("active", "void"):
         raise MatchError("An admin can set a match to active or void")
     with write(db):
-        _require_admin(settings, admin)
+        _require_admin(admin)
         db.refresh(match)
         if status == "active" and match.status != "disputed":
             raise MatchError("Only a disputed match can be set back to active")
         if status == "void" and match.status == "void":
             raise MatchError("This match is already void")
         _set_status(match, status, admin, utcnow())
+        match.admin_decided = True
         ledger.rebuild(db, settings)
 
 
@@ -247,7 +249,7 @@ def admin_correct(
     """
     score = _score(best_of, games, quick)
     with write(db):
-        _require_admin(settings, admin)
+        _require_admin(admin)
         db.refresh(match)
         now = utcnow()
         if played_local is not None:
@@ -258,6 +260,7 @@ def admin_correct(
         _apply_score(match, score)
         match.status_changed_at = now
         match.status_changed_by_id = admin.id
+        match.admin_decided = True
         ledger.rebuild(db, settings)
 
 
@@ -313,6 +316,6 @@ def _set_status(match: Match, status: str, actor: Player, now: datetime) -> None
     match.status_changed_by_id = actor.id
 
 
-def _require_admin(settings: Settings, player: Player) -> None:
-    if not player.email or player.email.lower() not in settings.admin_emails:
+def _require_admin(player: Player) -> None:
+    if not is_admin(player):
         raise MatchError("Only admins can do this")

@@ -5,13 +5,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.models import LoginToken, Match, Player
+from app.models import Match, Player, Token
 from app.services.ledger import rebuild
 from app.timeutil import utcnow
 from tests.conftest import login
 from tests.factories import make_match, make_player
-
-ADA = "ada@uni-heidelberg.de"
 
 
 def rating_of(db, player_id):
@@ -40,7 +38,7 @@ def test_profile_shows_everything(client, db, settings, ada):
     assert "Favourite opponent" in html and "Bob" in html  # 3 wins against Bob
     assert "Head to head" in html and "First Contact" in html
     assert "Locked" in html  # awards not earned yet
-    assert ADA not in html  # no email on the page
+    assert "@" not in html.split("<main", 1)[-1]  # no email or password on the page
     assert "/matches/" in html  # recent matches link
 
 
@@ -85,7 +83,7 @@ def test_settings_needs_sign_in(client):
 
 def test_settings_change_name_colour_face(client, db, ada):
     page = client.get("/me")
-    assert page.status_code == 200 and 'value="Ada"' in page.text and ADA in page.text
+    assert page.status_code == 200 and 'value="Ada"' in page.text and "Signed in as <b>Ada</b>" in page.text
     response = client.post(
         "/me", data={"name": "  Ada   L ", "color": "mint", "face": "cool"}, follow_redirects=False
     )
@@ -148,18 +146,36 @@ def test_delete_account_anonymises_and_signs_out(client, db, settings, ada):
     assert response.status_code == 303 and response.headers["location"] == "/"
     db.expire_all()
     gone = db.get(Player, ada.id)
-    assert gone.deleted_at is not None and gone.email is None
+    assert gone.deleted_at is not None
     assert gone.display_name == "Former player" and gone.name_key == f"former-{ada.id}"
-    assert not db.scalars(select(LoginToken).where(LoginToken.email == ADA)).all()
     assert db.scalar(select(Match).where(Match.reporter_id == ada.id)) is not None  # matches stay
     assert rating_of(db, bob.id) == before
     # Signed out: the old cookie is ignored.
     assert client.get("/me", follow_redirects=False).status_code == 303
 
 
+def test_delete_removes_password_and_tokens(client, db, ada):
+    bob = make_player(db, "Bob")
+    db.get(Player, ada.id).is_admin = True
+    db.add_all(
+        [
+            Token(kind="invite", token_hash="a" * 64, created_by_id=ada.id),
+            Token(kind="invite", token_hash="b" * 64, created_by_id=ada.id, used_at=utcnow()),
+            Token(kind="reset", token_hash="c" * 64, player_id=ada.id, created_by_id=bob.id),
+        ]
+    )
+    db.commit()
+    client.post("/me/delete")
+    db.expire_all()
+    gone = db.get(Player, ada.id)
+    assert gone.password_hash is None and not gone.is_admin
+    left = db.scalars(select(Token).where(Token.kind != "poster")).all()
+    assert [t.token_hash for t in left] == ["b" * 64]  # unused invites and reset links are gone
+
+
 def test_deleted_profile_shows_former_player(client, db, settings):
     ada = login(client, "Ada")
-    bob = make_player(db, "Bob", email="bob.private@uni-heidelberg.de")
+    bob = make_player(db, "Bob")
     make_match(db, ada, bob, games=[(11, 3), (11, 4)], played_at=utcnow() - timedelta(days=1))
     rebuild(db, settings)
     db.commit()
@@ -168,11 +184,10 @@ def test_deleted_profile_shows_former_player(client, db, settings):
     assert page.status_code == 200
     assert "Former player" in page.text and "Ada" not in page.text
     assert "Bob" in page.text  # the match with its opponent
-    assert ADA not in page.text and "uni-heidelberg" not in page.text
     assert 'href="/me"' not in page.text
-    # The other player's profile shows the former player as the opponent, without an email.
+    # The other player's profile shows the former player as the opponent.
     other = client.get(f"/players/{bob.id}")
-    assert "Former player" in other.text and ADA not in other.text
+    assert "Former player" in other.text and "Ada" not in other.text
 
 
 def test_delete_two_accounts(client, db):

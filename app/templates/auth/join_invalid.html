@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Join link · ITP Open{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>This link doesn't work</h1>
+  <p class="muted">It may be used up, too old or replaced. Scan the QR code on the table poster, or ask a player to invite you with a new one.</p>
+  <p><a class="btn" href="{{ url_for('login') }}">Sign in</a></p>
+</section>
+{% endblock %}

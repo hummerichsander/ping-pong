@@ -17,8 +17,8 @@ WIN_2_1 = [(11, 5), (9, 11), (11, 7)]
 @pytest.fixture
 def people(db, settings):
     """Reporter `ann`, opponent `bob`, bystander `cy` and admin `root`, committed."""
-    settings.admin_emails_raw = "root@uni-heidelberg.de"
-    ann, bob, cy, root = (make_player(db, n) for n in ("Ann", "Bob", "Cy", "Root"))
+    ann, bob, cy = (make_player(db, n) for n in ("Ann", "Bob", "Cy"))
+    root = make_player(db, "Root", admin=True)
     db.commit()
     return ann, bob, cy, root
 

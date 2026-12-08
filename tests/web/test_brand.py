@@ -1,4 +1,4 @@
-"""The "ITP Open" name in pages and emails, and the header wordmark."""
+"""The "ITP Open" name in pages, and the header wordmark."""
 
 import re
 
@@ -41,13 +41,6 @@ def test_no_old_name_in_pages(client, seeded):
             assert OLD_NAME not in response.text, url
             title = re.search(r"<title>(.*?)</title>", response.text, re.S).group(1).strip()
             assert title == "ITP Open" or title.endswith("· ITP Open"), (url, title)
-
-
-def test_no_old_name_in_emails(client, mailer):
-    login(client, "Ada")
-    assert "ITP Open" in mailer.sent[0].subject
-    for message in mailer.sent:
-        assert OLD_NAME not in message.subject + message.body
 
 
 def logo_link(html: str) -> str:

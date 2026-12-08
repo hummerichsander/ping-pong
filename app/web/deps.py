@@ -11,20 +11,16 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.config import Settings
 from app.db import get_db
 from app.models import Player
-from app.services.auth import safe_next
+from app.services.auth import is_admin, safe_next
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
-
-
-def is_admin(player: Player | None, settings: Settings) -> bool:
-    """Whether the player's email is listed in `ADMIN_EMAILS`."""
-    return bool(player and player.email and player.email.lower() in settings.admin_emails)
 
 
 def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> Player | None:
     """The signed-in player, or None. A deleted player's old cookie is ignored.
 
     The result is also stored on `request.state` (`user`, `current_user`, `is_admin`) for templates.
+    A signed-in player's cookie is set again, which renews it for `SESSION_DAYS` (Finding 6).
     """
     player = None
     pid = request.session.get("pid")
@@ -32,8 +28,10 @@ def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) 
         player = db.get(Player, pid)
         if player is not None and player.deleted_at is not None:
             player = None
+        if player is not None:
+            request.session["pid"] = pid
     request.state.user = request.state.current_user = player
-    request.state.is_admin = is_admin(player, request.app.state.settings)
+    request.state.is_admin = is_admin(player)
     return player
 
 
@@ -70,7 +68,7 @@ def require_user(request: Request, user: CurrentUser) -> Player:
 
 def require_admin(request: Request, user: CurrentUser) -> Player:
     """The signed-in admin; anyone else gets 404, so the admin pages don't show up."""
-    if user is None or not is_admin(user, request.app.state.settings):
+    if not is_admin(user):
         raise HTTPException(status_code=404)
     return user
 

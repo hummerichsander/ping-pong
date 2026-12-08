@@ -1,19 +1,14 @@
 """Shared fixtures: settings with a temporary SQLite file, the app, a client and a session."""
 
-import re
-from dataclasses import dataclass, field
-from urllib.parse import urlsplit
-
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from app.config import Settings
-from app.db import Base
+from app.db import Base, write
 from app.main import create_app
 from app.models import Player
-from app.services import passwords
+from app.services import auth, passwords
 
 
 @pytest.fixture
@@ -36,42 +31,6 @@ def app(settings):
     application.state.engine.dispose()
 
 
-@dataclass
-class Sent:
-    """One message a `FakeMailer` was asked to send."""
-
-    to: str
-    subject: str
-    body: str
-
-    @property
-    def link(self) -> str:
-        """The first URL in the body, as a path with query (what a test client can request)."""
-        url = re.search(r"https?://\S+", self.body)
-        assert url, "no link in the message"
-        parts = urlsplit(url.group())
-        return parts.path + (f"?{parts.query}" if parts.query else "")
-
-
-@dataclass
-class FakeMailer:
-    """A `Mailer` that keeps messages in `sent` instead of sending them."""
-
-    sent: list[Sent] = field(default_factory=list)
-
-    def send(self, to: str, subject: str, body: str) -> None:
-        """Remember the message."""
-        self.sent.append(Sent(to, subject, body))
-
-
-@pytest.fixture
-def mailer(app) -> FakeMailer:
-    """A `FakeMailer` installed as `app.state.mailer`."""
-    fake = FakeMailer()
-    app.state.mailer = fake
-    return fake
-
-
 @pytest.fixture(autouse=True)
 def cheap_hasher(monkeypatch):
     """Argon2 with minimal cost, so tests that hash passwords stay fast."""
@@ -79,8 +38,8 @@ def cheap_hasher(monkeypatch):
 
 
 @pytest.fixture
-def client(app, mailer):
-    """A test client that sends the Origin header the CSRF check expects; mail goes to `mailer`."""
+def client(app):
+    """A test client that sends the Origin header the CSRF check expects;."""
     with TestClient(app, headers={"Origin": "http://testserver"}) as test_client:
         yield test_client
 
@@ -92,45 +51,43 @@ def db(app):
         yield session
 
 
-def email_for(name: str) -> str:
-    """The address `login` gives a player called `name`: lower case, spaces as dots, at the university."""
-    return f"{name.strip().lower().replace(' ', '.')}@uni-heidelberg.de"
-
-
 def login(
     client: TestClient,
     name: str,
     *,
     admin: bool = False,
-    email: str | None = None,
+    password: str = "correct horse",
     color: str = "orange",
     face: str = "happy",
 ) -> Player:
     """Sign `client` in as the player `name` through the real flow and return the `Player`.
 
-    `email` defaults to `email_for(name)`. `admin=True` makes that address an admin before signing in. Rate
-    limits are reset first, so tests can sign in many players.
+    A name no live player has yet registers through the poster link (`/join`, then `/auth/welcome`); a known
+    name signs in at `/auth/login` with `password`. `admin=True` sets the admin flag in the database. Rate
+    limits are reset first and the cookies cleared, so tests can switch between players.
     """
     app = client.app
-    email = email or email_for(name)
-    if admin:
-        settings = app.state.settings
-        known = [*settings.admin_emails, email.strip().lower()]
-        settings.admin_emails_raw = ",".join(dict.fromkeys(known))
-    app.state.email_limiter.clear()
+    app.state.name_limiter.clear()
     app.state.ip_limiter.clear()
-    mailer = app.state.mailer
-    before = len(mailer.sent)
-    response = client.post("/auth/login", data={"email": email}, follow_redirects=False)
-    assert response.status_code == 303, response.text
-    link = mailer.sent[before].link
-    token = re.search(r"token=([^&]+)", link).group(1)
-    assert client.get(link).status_code == 200
-    response = client.post("/auth/confirm", data={"token": token}, follow_redirects=False)
-    assert response.status_code == 303, response.text
-    if response.headers["location"].startswith("/auth/welcome"):
-        data = {"name": name, "color": color, "face": face}
+    client.cookies.clear()
+    with app.state.sessionmaker() as db:
+        known = auth.find_by_name(db, name) is not None
+        raw = None if known else auth.poster_token(db)
+    if known:
+        response = client.post(
+            "/auth/login", data={"name": name, "password": password}, follow_redirects=False
+        )
+        assert response.status_code == 303, response.text
+    else:
+        response = client.get(f"/join?t={raw}", follow_redirects=False)
+        assert response.status_code == 303 and response.headers["location"] == "/auth/welcome", response.text
+        assert client.get("/auth/welcome").status_code == 200
+        data = {"name": name, "color": color, "face": face, "password": password, "password2": password}
         response = client.post("/auth/welcome", data=data, follow_redirects=False)
         assert response.status_code == 303, response.text
     with app.state.sessionmaker() as db:
-        return db.scalar(select(Player).where(Player.name_key == name.strip().lower()))
+        player = auth.find_by_name(db, name)
+        if admin and not player.is_admin:
+            with write(db):
+                player.is_admin = True
+        return player

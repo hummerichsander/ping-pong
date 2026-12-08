@@ -642,7 +642,7 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
    `test_dispute_emails_admins` into `test_dispute_sets_status_and_shows_reason`; drop the mailer from
    `test_dispute_needs_a_reason`; `test_no_old_name_in_emails` checks only the sign-in email.
 
-### A3. The switch: name-and-password sign-in, join links, stored admins, email gone (sonnet + review)
+### A3. The switch: name-and-password sign-in, join links, stored admins, email gone (sonnet + review) — **done**
 
 - **Touches:**
   - Schema: `app/models.py` (`Player` 25–50, `LoginToken` 53–64 becomes `Token`, `Match` 67–95), new

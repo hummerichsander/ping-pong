@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Game, Match, Player, PlayerAward, RatingChange
+from app.models import Game, Match, Player, PlayerAward, RatingChange, Token
 from app.timeutil import utcnow
 from tests.factories import make_match, make_player
 
@@ -19,21 +19,25 @@ def test_player_defaults(db):
 
 
 def test_name_key_unique(db):
-    make_player(db, "Ada", email="a@x.de")
+    make_player(db, "Ada")
     with pytest.raises(IntegrityError):
-        make_player(db, "ada", email="b@x.de")
+        make_player(db, "ada")
 
 
-def test_email_unique(db):
-    make_player(db, "Ada", email="a@x.de")
+def test_player_defaults_have_no_password_and_no_admin_rights(db):
+    p = make_player(db, "Ada")
+    assert p.password_hash is None and p.is_admin is False and p.invited_by_id is None
+
+
+def test_token_kind_checked(db):
+    db.add(Token(kind="magic", token_hash="x" * 64))
     with pytest.raises(IntegrityError):
-        make_player(db, "Bob", email="a@x.de")
+        db.flush()
 
 
 def test_two_anonymised_players(db):
     a = make_player(db, "Ada")
     b = make_player(db, "Bob")
-    a.email = b.email = None
     a.name_key, b.name_key = "former player 1", "former player 2"
     db.flush()
 

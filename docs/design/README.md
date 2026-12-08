@@ -111,8 +111,8 @@ Leaderboard.
 
 Plain on purpose. `admin/index.html` stacks sections (`.section-h`): disputed matches and all matches as `.panel
 .admin-list` rows (match line, `.tag` status, a `.row-wrap` of `.btn`s; the dispute reason sits in `.admin-reason`
-with a red left edge), the sign-in link form (the link appears once in a `.flash-success` box with a readonly input
-and a copy button, `data-copy` in `app.js`), and the merge form. Void, reinstate and merge confirm in
+with a red left edge) and the merge form. (A4 adds the table poster, the reset-link form and the admin list; the reset
+link appears once in a `.flash-success` box with a readonly input and a copy button, `data-copy` in `app.js`.) Void, reinstate and merge confirm in
 `dialog.confirm`, with `<noscript>` forms as fallback. `admin/match_edit.html` reuses the record form's format,
 games and date blocks without the preview and the steppers.
 
@@ -197,10 +197,11 @@ Import a macro file in the template that uses it (`{% from "macros/avatar.html" 
 
 ## Sign-in pages
 
-`templates/auth/` (login, sent, confirm, welcome) use a centred `.auth` card (440 px, 560 px for onboarding) with
-`.field` inputs and `.btn-primary`, no mockup. `sent.html` draws an envelope in the sketch style (ink outline,
-halftone flap from the sprite's `dots-6`) whose letter flies in; the animation sits inside
-`prefers-reduced-motion: no-preference`. Onboarding picks the colour and face with `.choice` radio rows (the input
+`templates/auth/` (login, welcome, join_invalid) use a centred `.auth` card (440 px, 560 px for onboarding) with
+`.field` inputs and `.btn-primary`, no mockup. Sign-in asks for name and password (`autocomplete` `username` and
+`current-password`) with one error line for a wrong pair and for too many tries; `join_invalid.html` is the 400
+page of a dead join link. Onboarding asks for password and "Password again" (`new-password`) under the picker, with
+the iPhone home-screen note below the form. It picks the colour and face with `.choice` radio rows (the input
 is invisible and stretched over its avatar; `:has(input:checked)` draws the outlined, shadowed box). Colour
 radios re-render the preview and face grid through `hx-get` on `/auth/faces`; face radios refresh only the preview
 (`hx-select`), so focus stays on the grid. Without JavaScript the form still works; the preview then shows the

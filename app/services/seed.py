@@ -85,7 +85,6 @@ def seed(
         raise SeedError("--matches can't be negative")
     now = now or utcnow()
     rng = random.Random(seed)
-    domain = (settings.email_domains or ["uni-heidelberg.de"])[0]
 
     with WRITE_LOCK, db.begin():
         if db.scalar(select(func.count()).select_from(Player)):
@@ -94,7 +93,6 @@ def seed(
         people: list[Player] = []
         for name in rng.sample(NAMES, players):
             person = Player(
-                email=f"{name.lower().replace(' ', '.').rstrip('.')}@{domain}",
                 display_name=name,
                 name_key=name.lower(),
                 avatar_color=rng.choice(AVATAR_COLORS),
