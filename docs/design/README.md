@@ -86,7 +86,9 @@ numerals, `.badge`) in the header before the avatar, inside a link that is the 4
 The round one counts the unseen matches against you and links to the oldest; admins on phones also get a square
 one (`.badge-admin`, paper fill, so the two differ by shape and not only by place) that counts open disputes and
 links to `/admin`. Where the top nav shows (900 px and up) and on the settings page, the disputes are a `.count` pill
-next to "Admin" instead. Nothing is shown at zero. The link carries the meaning in its `aria-label`; the count
+next to "Admin" instead. The board's badge (`.badge-board`) counts new "I'm in" responses on your post and links
+to `/play`, at every width: round like the matches ball but table blue with paper numerals, so it differs from
+the orange ball by fill and from the admin square by shape. Nothing is shown at zero. The link carries the meaning in its `aria-label`; the count
 itself is decoration.
 
 ## Reading the mockups

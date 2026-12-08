@@ -9,6 +9,9 @@ P1 and P2 were added at `480b7fa`, after the user's answers to the open question
 `docs/spec.md` already describes the state after P2.
 G1 was added at `9b46bf9`, after the user's decision on the first admin (Decision 43); `docs/spec.md` already
 describes the state after G1.
+U1–U3 were added at `50220dd`, after the user approved the "Up for a game?" board, the contact line and migration
+`0003` (Decisions 44–52); `docs/spec.md` and the badge paragraph of `docs/design/README.md` already describe the
+state after U3.
 
 Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh session; review tickets marked
 `+ review` with `/review-ticket docs/plans/spin-physics-v1.md <ID>` on a stronger model.
@@ -21,7 +24,8 @@ Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh se
   and a password, record singles matches with a live rating preview, and dispute or withdraw them; badges, not
   emails, tell them about new matches and admins about disputes. Ratings, tiers, awards, semester views and
   statistics come only from replaying the match history. Every page in spec § Pages exists, is mobile first, and
-  looks like the mockups.
+  looks like the mockups. Signed-in players say on an "Up for a game?" board that they want to play today, others
+  say they're in, and a "how to reach me" line on the profile tells them how to meet (U1–U3).
 - **Confirmed by:** `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` is green; the CI
   workflow is green; with `DEBUG=1`, the seeded app renders every page at 390 px and 1440 px wide. A walkthrough
   works: open the link from `python -m app.cli poster-link`, onboard with a password, `make-admin` yourself, invite
@@ -102,6 +106,13 @@ The work is new. The facts the tickets rely on:
     `opponent_seen_at`. Migration `0002` (A3) adds them all and drops `players.email` and `login_tokens`.
   - `docs/spec.md` already describes the state after P2, so until then it runs ahead of the code; a ticket
     corrects it only where its own part turns out different.
+- **Board (U1–U3):**
+  - `GamePost` (`game_posts`, one per player) and `GameResponse` (`game_responses`, one per post and player), and
+    `Player.contact`, all from migration `0003` (U1).
+  - Rules on local time live in the pure `app/domain/board.py`; `app/services/board.py` reads and writes;
+    `app/web/board.py` serves `/play` (U2). Ended posts are filtered on every read and deleted by
+    `board.purge_expired` (Decision 45). The badge is `queries.Badges.new_responses`.
+  - Posts, responses and contact lines reach signed-in players only; `players.anonymise` removes them all.
 
 Done, for every ticket: its Done line holds; its Check passes; `docs/spec.md` and `docs/design/README.md` say what
 the code does; its heading is marked done in the ticket's own commit.
@@ -110,14 +121,14 @@ the code does; its heading is marked done in the ticket's own commit.
 
 1. Checks: `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` (the full suite takes seconds).
    While working, run a subset such as `uv run pytest -q tests/domain -x`. Ignore the pyenv `VIRTUAL_ENV` warning.
-2. Migrations: only D1 and A3 (`0002`, approved by the user) create one. Any other ticket that needs a model
+2. Migrations: only D1, A3 (`0002`) and U1 (`0003`), each approved by the user, create one. Any other ticket that needs a model
    change stops and asks; it doesn't autogenerate a migration on the side.
 3. Rules:
    - Python ≥ 3.12 syntax; type hints on public functions; docstrings on services and domain functions.
    - Dependencies are exactly those in Decision 19. No CDN, no frontend build, no new JS libraries.
    - CSS lives in `app/static/css/app.css`. Inline `style` only for per-item values (widths, colours, delays).
    - Never edit `app/static/js/htmx.min.js`, the fonts or the mockups.
-4. UI tickets (F2, F3, A1, W1–W6, A3–A5):
+4. UI tickets (F2, F3, A1, W1–W6, A3–A5, U2, U3):
    - Seed a dev database with `DEBUG=1 uv run python -m app.cli seed --reset`.
    - Run `DEBUG=1 uv run uvicorn app.main:create_app --factory --reload`.
    - Look at each new page once at 390 px and once at 1440 px wide (a screenshot or the Chrome DevTools MCP if
@@ -133,7 +144,7 @@ the code does; its heading is marked done in the ticket's own commit.
 
 ```
 F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ A2 ─ A3 ─ A4 ─ A5 ─ Z1
-─ P1 ─ P2 ─ G1
+─ P1 ─ P2 ─ G1 ─ U1 ─ U2 ─ U3
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
@@ -146,7 +157,11 @@ P1 (rename and the independent-app wording, both text and config sweeps) runs be
 touch `app/main.py`, `tests/web/test_errors.py` and `tests/web/test_auth.py`.
 G1 (the admin from the environment) comes last; it touches `app/main.py`, the auth, admin and players services
 and their templates, after everything else is done.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1 P1 P2 G1
+U1–U3 (the board) run in sequence after G1: U1 lays the tables and services that U2's pages and U3's contact line
+use, and U2 and U3 share `app/services/seed.py`, `app/static/css/app.css`, `docs/design/README.md` and
+`tests/test_cli.py`.
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1 P1 P2 G1 U1 U2
+U3
 
 ## Decisions taken; say if you want otherwise
 
@@ -276,6 +291,52 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
     which dev runs would miss; an account that may drift from `.env`, which would make the env password a
     one-time seed; renaming the env admin freely, which would create a second admin on the next start.
     `make-admin` and the poster link stay as the alternative for the first admin.
+44. **An "Up for a game?" board and a "how to reach me" line** (your decision): signed-in players post that they
+    want to play today and others say "I'm in"; a player has an optional free-text contact line (about 100
+    characters, e.g. an office or a Mattermost handle), edited on `/me`. Posts, responses and the contact line are
+    shown to signed-in players only. Nothing is emailed or sent anywhere; "no email anywhere" stays true. Proposed:
+    the board is `/play`, a strip on Home, and the badge; one open post per player (`uq_game_posts_player`), "Now" or
+    a window today, a note of up to 140 characters; the poster changes or takes it down.
+45. **Posts end with their day and are deleted, not kept** (your decision). Proposed mechanics: `ends_at` (naive
+    UTC) is the window's end or the next local midnight, computed on the local date in `TIMEZONE`
+    (`domain.board.day_end`), so 23- and 25-hour days come out right. Every read filters `ends_at > now`, so nothing
+    depends on when rows go. `board.purge_expired` deletes ended posts (responses by cascade): an `EXISTS` read
+    first, a write under `WRITE_LOCK` only when something ended; it runs in `deps.get_current_user` on every page and
+    at the start of every board write. Rejected: a scheduler or background thread (one worker, and nothing polls);
+    purging only on board writes, which could keep a post for days.
+46. **The window** (proposed): "Now", or "Later today" with a start (required) and an end (optional; empty means the
+    rest of the day). The end must be after the start and still ahead; a start in the past is fine. Times are
+    today's local wall times; a time the clocks skip or repeat follows `zoneinfo`'s fold 0, without an error.
+    Rejected: posts for other days (the user wants today), a required end (most posts mean "any time today").
+47. **Responses** (proposed): unique per post and player, so "I'm in" twice is one row and "Not anymore" without one
+    is a no-op. The poster can't respond to their own post (no button; a crafted POST answers 422), since the post
+    already says they're in. Responding to an ended or deleted post changes nothing and says "That game is off."
+    Changing a post keeps its responses (responders take theirs back if the new time doesn't suit); taking it down
+    deletes them. Rejected: clearing responses on every edit, which punishes fixing a typo in the note.
+48. **The badge** (proposed): `Badges.new_responses`, the unseen responses on your open post, as a round table-blue
+    `.badge-board` in the header at every width, linking to `/play`. Opening `/play` sets `seen_at` (a write only
+    when something is unseen, like `matches.mark_seen`); Home's strip doesn't, since it shows only 3 posts. A
+    response taken back and given again is new. Rejected: a count on the nav link, which phones don't show.
+49. **Pages and navigation** (proposed): `GET /play` needs a sign-in (redirect, like `/me`); Home's strip shows the
+    first 3 posts. The top nav (900 px and up, where it is shown) gets "Play" after "Home" for signed-in players;
+    the phone tab bar keeps its five places, so phones reach `/play` from Home's strip and the badge. Board forms
+    are plain POSTs answering 303 to `/play`, or to `/` for `back=home` (an allow-listed word, never a URL), at
+    `#post-<id>`; no htmx partials and no confirm dialog for taking your own post down. A post links to
+    `/matches/new?opponent=<id>`: others' posts to the poster, your own to each responder. Rejected: a sixth tab,
+    which doesn't fit 390 px; htmx swaps, more code for a page people open for seconds.
+50. **Deleted and merged players** (proposed): `players.anonymise` clears `contact` and deletes the player's post
+    (its responses by cascade) and their responses elsewhere. Delete and merge share it, so a merge drops
+    `remove`'s post and responses instead of moving them to `keep`: moving could give `keep` two posts, make `keep`
+    "in" on its own post, or duplicate a response. The foreign keys are `ON DELETE CASCADE` as well, though players
+    are never deleted as rows.
+51. **The contact line** (your decision; details proposed): `players.contact`, `String(100)`, NULL when empty;
+    trimmed, runs of whitespace made one space, at most 100 characters after that; its own form on `/me`
+    (`POST /me/contact`). Plain text, escaped, never linked: a link would turn a profile into a place to plant
+    phishing URLs, and an office number or `@handle` needs none. Shown on profiles and post cards to signed-in
+    viewers only, never in a signed-out page. The admin from the environment may set it.
+52. **A normal migration `0003`** (your decision to allow one; proposed to add it rather than edit `0001`/`0002`):
+    the upgrade adds a column and two tables without rebuilding anything, so it is the smaller change even though
+    nothing is deployed; the downgrade drops them, rebuilding `players` with the foreign-key checks off like `0002`.
 
 ## F. Foundation
 
@@ -1478,6 +1539,212 @@ provides or answers for the app or its data. "The institute's new table tennis t
    (`Settings` with `ADMIN_NAME="Root"`, `create_app`, `create_all`, `with TestClient`): sign-in after start; no
    tables → starts, warning in `caplog`; every refusal and the `/me` and `/admin` markup; merge into it as `keep`.
 
+## U. Up for a game?
+
+### U1. Board data: posts, responses, the contact column, expiry and cleanup (sonnet + review)
+
+- **Touches:**
+  - `app/models.py` (`__all__` 23; `Player` 26–53 gets `contact`; new `GamePost`, `GameResponse` at the end),
+    new `migrations/versions/0003_board.py`.
+  - New `app/domain/board.py`, new `app/services/board.py`; `app/services/players.py` (`anonymise` 72–84),
+    `app/services/queries.py` (`Badges` 1060–1069, `badges` 1072–1093).
+  - Tests: new `tests/domain/test_board.py`, new `tests/services/test_board.py`, `tests/test_migrations.py` (new
+    `test_0003_*` after `test_0002_downgrade_restores_email_and_login_tokens` 162).
+  - Not touched: `app/web/` and the templates (U2, U3); `app/services/admin.py` (`merge_players` 102–152 reaches
+    the board only through `players.anonymise`); `migrations/versions/0001_initial.py` and `0002_accounts.py`.
+- **Read:** `docs/spec.md` § Up for a game? (l. 167–206), the How to reach me, Deleting and Merge bullets of
+  § Players and sign-in (l. 63–74, 114–120); Decisions 44–52.
+- **Check:** `uv run pytest -q tests/domain/test_board.py tests/services/test_board.py tests/test_migrations.py
+  tests/web/test_players.py tests/web/test_admin.py tests/web/test_badges.py`, then the full check.
+- **Done:**
+  - `alembic upgrade head` matches the models (`test_upgrade_head_matches_models`); `0003` downgrades to `0002`
+    with every player kept and upgrades again.
+  - The services do what spec § Up for a game? says for data: one post per player, windows in local time, expiry
+    at the window end or local midnight, idempotent responses, unseen counts; deleting or merging a player leaves
+    none of their posts, responses or contact line.
+  - The report tells the user that their dev database needs `uv run alembic upgrade head` (the preview on port 8137
+    fails on `players.contact` until then); the ticket itself never touches `data/itp-open.db` or that preview.
+- **Risks:**
+  - Day end by wall-clock arithmetic: `test_day_end_spring_forward` (2026-03-29 ends 2026-03-29 22:00 UTC),
+    `test_day_end_fall_back` (2026-10-25 ends 23:00 UTC), `test_day_end_ordinary_day`; compare in UTC.
+  - A post outlives its end: `test_post_gone_at_local_midnight` (a "Now" post made 23:30 local on 8 Dec is listed
+    at 23:59:59 and not at 00:00:00 local; `purge_expired` then deletes it and its responses),
+    `test_post_gone_at_window_end`, `test_window_rules` (end before start, end over, `24:00`, `7pm`, blank).
+  - Duplicates: `test_one_open_post_per_player` (a second save keeps the id and one row; a raw second insert raises
+    `IntegrityError`), `test_join_is_idempotent` (in twice: one row; out twice: no error),
+    `test_cannot_join_own_or_ended_post`; `test_purge_skips_the_write_when_nothing_expired` (`board.write`
+    monkeypatched to raise).
+  - Badge and cleanup: `test_badge_counts_new_responses` (2, then 0 after `mark_seen`; out and in again: 1; an
+    ended post: 0), `test_delete_account_drops_board_rows_and_contact`, `test_merge_drops_removed_players_board_rows`
+    (remove's post with keep's response, remove's responses on keep's and a third post: afterwards only the third
+    player's response on keep's post is left); `test_0003_upgrade_downgrade`, `test_0003_cascades_and_unique` (on
+    the migrated file: deleting a post deletes its responses; a second post or response pair raises).
+- **Stop if:** the upgrade needs to rebuild a table; `compare_metadata` reports a difference the model can't fix;
+  anything needs a router or template change.
+
+1. Models: `Player.contact: Mapped[str | None] = mapped_column(String(100))`. `GamePost` (`game_posts`): `player_id`
+   FK `players.id` `ondelete="CASCADE"` with `UniqueConstraint("player_id", name="uq_game_posts_player")`,
+   `starts_at` (None means "Now"), `ends_at` (`index=True`), `note: String(140) | None`, `created_at` and
+   `updated_at` (`default=utcnow`); relationships `player` and `responses` (earliest first, then id;
+   `passive_deletes=True`). `GameResponse` (`game_responses`): `post_id` FK `game_posts.id` and `player_id` FK
+   `players.id`, both `ondelete="CASCADE"`, `UniqueConstraint("post_id", "player_id",
+   name="uq_game_responses_post_player")`, `created_at`, `seen_at`; relationship `player`.
+2. `0003_board.py` (`down_revision = "0002"`): upgrade `op.add_column("players", …contact…)` (a plain `ALTER`) and
+   both tables with the named constraints and `ix_game_posts_ends_at`. Downgrade drops both tables, then the column
+   in `batch_alter_table("players", recreate="always")` between copies of 0002's `_foreign_keys(False)` and
+   `_check_foreign_keys()` (migrations don't import each other).
+3. `app/domain/board.py`, pure, on aware datetimes in the local zone: `NOTE_MAX = 140`, `CONTACT_MAX = 100`;
+   `BoardError(message, field=None)` like `auth.AuthError`; `clean_line(text, limit, field) -> str | None`
+   (`" ".join(text.split())`, empty → None, too long → `BoardError(f"At most {limit} characters.", field)`);
+   `parse_time(text) -> time | None` (exactly `HH:MM`, 00:00–23:59); `day_end(now)` =
+   `datetime.combine(now.date() + timedelta(days=1), time(0), tzinfo=now.tzinfo)`, never `now + timedelta`;
+   `window(now, when, start, until) -> tuple[datetime | None, datetime]`: `"now"` → `(None, day_end(now))`;
+   `"later"`: no start → ("Pick a start time.", "start"); blank end → day end; bad end → ("Pick an end time, or
+   leave it empty.", "until"); end ≤ start → ("The end must be after the start.", "until"); end ≤ now → ("That time
+   is already over today.", "until"); other `when` → ("Pick now or a time.", None). Times combine with `now.date()`
+   and `now.tzinfo` (fold 0 where the clocks jump). `when_text(starts, ends, now)`: the strings of spec "A post
+   shows", with an en dash.
+4. `app/services/board.py` (writes in `with write(db):`; `now` defaults to `utcnow()`; local time only through
+   `timeutil.to_local`/`from_local`): `PostView(post, player, when, responders, mine, joined)` (frozen; responders
+   earliest first, deleted ones left out). `purge_expired(db, now) -> int`: `select(exists()…ends_at <= now)` first,
+   and only then a write that deletes them (responses by cascade). `save_post(db, settings, player, when, start,
+   until, note, now=None)`: domain checks first, then in one write purge and update the player's row (responses
+   kept) or insert one. `delete_post(db, player, now=None)`; `join(db, player, post_id, now=None)`: purge; missing or
+   ended → `BoardError("That game is off.", "gone")`; own → `BoardError("You can't join your own game.")`; already
+   in → nothing. `leave(db, player, post_id)` never raises. `own_post(db, player, now)`; `open_posts(db, settings,
+   viewer, now, limit=None)`: `ends_at > now`, live posters, the viewer's own first, then `coalesce(starts_at,
+   created_at)`, id, responders by `selectinload`. `mark_seen(db, player, now) -> bool`: writes only when there is
+   something unseen.
+5. `players.anonymise`: `row.contact = None`, deletes the player's `GamePost` and `GameResponse` rows (core
+   `delete()`, like the tokens). Merge isn't changed: its reassignment loop must not move board rows.
+6. `queries.Badges` gets `new_responses: int` (docstring too); `badges` counts unseen responses on the player's
+   post with `ends_at > now`.
+
+### U2. The board on /play and Home, the nav entry and the badge (sonnet + review)
+
+- **Touches:**
+  - New `app/web/board.py`; `app/main.py` (router imports 23, `include_router` 131–137), `app/web/deps.py`
+    (`get_current_user` 29–47), `app/web/pages.py` (`home` 18–29).
+  - New `app/templates/board/play.html`, new `app/templates/macros/board.html`, `app/templates/home.html` (after the
+    rank card, 93), `app/templates/base.html` (topnav 39–45, header actions 46–64).
+  - `app/static/css/app.css` (header badges 170–186; a new block after "Profile and settings" 909),
+    `app/services/seed.py` (`seed` 66–124), `docs/design/README.md` (new § Up for a game? after § Home and
+    leaderboard, l. 245).
+  - Tests: new `tests/web/test_board.py`, `tests/web/test_base.py` (`test_active_nav_item` 120),
+    `tests/test_cli.py` (`test_seed_creates_players_and_matches` 39).
+- **Read:** `docs/spec.md` § Up for a game? (l. 167–206), § Pages intro and the Home row (l. 285–293), the Home
+  bullet (l. 318); `docs/design/README.md` § Patterns, Badge (l. 84–91), § Home and leaderboard (l. 245);
+  Decisions 32, 42, 44–50.
+- **Check:** `uv run pytest -q tests/web/test_board.py tests/web/test_base.py tests/web/test_home.py
+  tests/web/test_badges.py tests/web/test_errors.py tests/test_cli.py`, then the full check. Look at `/play` and Home
+  at 390, 900 and 1440 px on a scratch database and port 8141 (as in G1), never 8137 or `data/itp-open.db`.
+- **Done:**
+  - Signed in, Home shows the strip and `/play` the form and every open post; signed out, neither page has a post
+    and `/play` redirects to sign-in. Every board POST needs a sign-in and the Origin check.
+  - The poster's header badge counts unseen "I'm in" responses, links to `/play`, and is gone on the `/play` page
+    that marks them seen. An expired post is deleted by the next request of anyone.
+  - At 900 px an admin with all three badges and "Play" in the nav has no horizontal scroll
+    (`document.documentElement.scrollWidth <= innerWidth`); at 390 px the tab bar is unchanged.
+- **Risks:**
+  - Posts leak: `test_home_hides_posts_when_signed_out` (a note's text absent signed out, present signed in),
+    `test_play_needs_sign_in` (GET → 303 `/auth/login?next=/play`; each POST signed out → 303, rows unchanged).
+  - Forged POSTs: `test_board_posts_need_origin` (the four POSTs with `Origin: https://evil.example` → 403, rows
+    unchanged); `test_back_is_allow_listed` (`back=home` → `/#post-<id>`, `back=//evil.example` → `/play…`).
+  - Badge: `test_board_badge_counts_and_clears` (Ada posts, Bob and Cy are in: Ada's header says "2 players are in
+    for your game" and links to `/play`; Home keeps it; the `/play` answer has none; out and in again → 1);
+    `test_expired_post_deleted_on_next_request` (past `ends_at`, signed-out `GET /about` → row gone).
+  - Pages: `test_join_gone_post_says_game_off`, `test_own_post_has_no_join_button` (and a crafted POST → 422),
+    `test_post_form_error_on_its_field` (end before start: 422, `aria-invalid` on the end field only),
+    `test_record_link_preselects` (`/matches/new?opponent=<Ada's id>` on Bob's `/play`),
+    `test_board_links_use_root_path` (`ROOT_PATH=/pingpong`: every board `href` and `action` starts with it).
+- **Stop if:** it needs a model change; the header can't fit at 900 px without dropping an item; the purge in
+  `get_current_user` changes any existing test's result.
+
+1. `deps.get_current_user`: `board.purge_expired(db, utcnow())` first, for every request (Decision 45).
+2. `app/web/board.py` (`APIRouter(include_in_schema=False)`, `User = require_user`):
+   - `GET /play` (`play`): if `board.mark_seen(...)`, recount `request.state.badges` as `matches.detail` does;
+     render with `posts`, `own`, the form's values (the own post's local `HH:MM`, or `when="now"`), `error`,
+     `error_field`, and `gone` from `?gone=1` (a `.flash` "That game is off.").
+   - `POST /play` (`play_save`: `when`, `start`, `until`, `note`, `back`), `POST /play/delete` (`play_delete`),
+     `POST /play/{post_id}/in` (`play_join`), `POST /play/{post_id}/out` (`play_leave`). A `BoardError` with
+     field `gone` → 303 `/play?gone=1`; any other → 422, the `/play` page with the values and the error.
+   - Success: 303 to `/` when `back == "home"`, else `/play`, plus `#post-<id>` while the post exists; the prefix
+     from `request.scope["root_path"]`, like `players.settings_save`.
+3. `macros/board.html` `post_card(view, back)`: `article.post#post-<id>` in a `.ds` card: avatar 40 and name
+   (profile link), when (mono), note, the poster's contact line when set (escaped), "In:" avatars 28 with names;
+   someone else's post: one form (`hidden back`) with "I'm in" or "Not anymore", and "Record a match"
+   (`url_for('record') ~ '?opponent=' ~ id`); your own: a "Your post" tag and "Record with <name>" per responder.
+4. `board/play.html` (`active = 'play'`): "Up for a game?", a form card `#post-form` (fieldset Now / Later today,
+   `input[type=time]` start and end with the hint "Leave the end empty for the rest of the day", note
+   `input[type=text][maxlength=140]`; errors as in `players/settings.html` with `error_p`, `aria-invalid` and
+   `aria-describedby`; "Post" or "Update"), with a post a separate "Take it down" form (no dialog); then the posts,
+   or "Nobody else is up for a game yet today."
+5. `pages.home`: `posts = board.open_posts(db, settings, user, utcnow(), limit=3) if user else None`; `home.html`
+   after the rank card: `section` "Up for a game?" with a `.section-head` link to `play`, the cards with
+   `back="home"`, or a line with a link to post one; nothing when `posts` is None.
+6. `base.html`: "Play" after "Home" in the top nav for `current_user` only (`aria-current` when `active ==
+   'play'`); after the new-matches badge, `a.badge-link` to `play` with `span.badge.badge-board` and the
+   `aria-label` "1 player is in for your game" / "N players are in for your game". `app.css`: `.badge-board`
+   (`--table` fill, `--paper` numerals) by `.badge-admin`; card, strip and form in the new block. If 900 px
+   overflows, narrow the `.topnav` gap up to 1099 px; nothing else.
+7. Seed: after the rebuild, without `rng` (the matches stay the same), "Now" posts for the first two seeded players
+   with short notes, the third player in on the first; `test_seed_creates_players_and_matches` counts 2 and 1.
+8. Design README § Up for a game?: a few lines on the card, strip, form and badge as built.
+
+### U3. How to reach me, on /me and profiles, and the privacy page (sonnet + review)
+
+- **Touches:**
+  - `app/services/players.py` (new `update_contact` after `update_profile` 22–51), `app/web/players.py`
+    (`_settings_page` 34–48, `profile` 51–60, `settings_form` 63–67, new `contact_save` after `settings_save` 70–92).
+  - `app/templates/players/settings.html` (new section after "Your look", 9–38),
+    `app/templates/players/profile.html` (head card 26–45), `app/templates/privacy.html` (11–31).
+  - `app/services/seed.py` (`seed` 66–124), `app/static/css/app.css` ("Profile and settings" 909–939, if needed),
+    `docs/design/README.md` (§ Profile and settings, l. 149).
+  - Tests: new `tests/services/test_contact.py`, `tests/web/test_players.py`, `tests/web/test_errors.py`
+    (`test_privacy_page` 176), `tests/test_cli.py`.
+- **Read:** `docs/spec.md` the Settings, How to reach me and Profile bullets of § Players and sign-in (l. 54–78),
+  the Privacy row of § Pages (l. 305); Decisions 36, 42, 51.
+- **Check:** `uv run pytest -q tests/services/test_contact.py tests/web/test_players.py tests/web/test_errors.py
+  tests/test_cli.py`, then the full check. Look at `/me` and a profile at 390 px, signed in and out, on a scratch
+  database and port 8141.
+- **Done:**
+  - `/me` saves, changes and clears the line; a refusal is 422 with the error on the field. A profile shows it to
+    signed-in viewers only; the signed-out answer doesn't contain it.
+  - `/privacy` lists the contact line and the board's posts and responses, who sees them and when posts are
+    deleted, and no longer says the app has no way to contact you.
+- **Risks:**
+  - Leak: `test_contact_hidden_when_signed_out` (absent from the profile signed out, present signed in, absent
+    for a deleted player).
+  - Markup or links from the text: `test_contact_is_escaped_and_not_linked` (`<b>x</b> https://evil.example` shows
+    as `&lt;b&gt;x&lt;/b&gt;` and no `href` contains it).
+  - Cleaning: `test_contact_cleaned_and_limited` (`"  Room\n 4.12 "` → `"Room 4.12"`; 101 characters →
+    `AuthError` with field `contact`, nothing saved; `""` → None), `test_contact_form_error_on_its_field` (422,
+    `aria-invalid` on `#contact` only).
+  - `test_contact_needs_origin` (cross-site POST → 403, unchanged); `test_privacy_page` gains the needles "How to
+    reach me", "Up for a game?" and "end of the day".
+- **Stop if:** it needs a model change; the privacy wording would need to promise more than spec § Up for a game?
+  says about deletion.
+
+1. `players.update_contact(db, player, text) -> Player`: `board.clean_line(text, board.CONTACT_MAX, "contact")`,
+   its `BoardError` re-raised as `AuthError(str(err), "contact")`; one write. The env admin may set it too.
+2. `POST /me/contact` (`contact_save`, field `contact`): a refusal renders the settings page with 422; success
+   303 to `/me?saved=contact#contact-h`. `_settings_page` passes `contact` (the stored value, or the one sent) and
+   `contact_error`; `settings_form` sets `contact_saved` for `saved == "contact"`.
+3. `settings.html`: a section "How to reach me" (`aria-labelledby="contact-h"`) after "Your look":
+   `input#contact[name=contact][type=text][maxlength=100][autocomplete=off]`, hint `#contact-hint` "Optional: an
+   office number, a chat handle. Only signed-in players see it, on your profile and your posts. Nothing is sent
+   to it."; the error on the field as in the look form; "Saved." for `contact_saved`; button "Save".
+4. Profile: `profile` passes `show_contact = user is not None and not player.is_deleted and bool(player.contact)`;
+   the head card then has `p.pf-contact` "How to reach me: …", plain `{{ }}` (never `|safe` or `|urlize`).
+5. `privacy.html`: "What is stored" gets "How to reach me" (optional, written by you, shown only to signed-in
+   players, nothing is sent to it) and "Up for a game?" (your post's time and note and who is in; seen only by
+   signed-in players; deleted when the post ends, at the latest at the end of the day); "Nothing else" says ITP
+   Open sends no messages, no email and no notifications. "Who can see it" and "Deleting your data" say the same
+   about posts, responses and the contact line.
+6. Seed: a contact line for the first three seeded players ("Room 4.12", "@ada on Mattermost", "Office 2.07,
+   mornings"), without `rng`; `test_seed_creates_players_and_matches` counts 3.
+7. Design README § Profile and settings: one sentence on the contact line and its settings section.
+
 ## Breaking changes
 
 None; the repository has no released version. For development databases: `0002` (A3) drops every email and old
@@ -1485,6 +1752,8 @@ sign-in link, and existing players have no password until `reset-link` (A4) give
 P1 renames the default database file to `data/itp-open.db` and the session cookie to `itp_open_session`: move
 `data/spin.db` (with its `-wal` and `-shm` files) or reseed, and sign in once more. Nobody runs the app yet, so
 there is no migration note for deployments.
+U1's `0003` only adds a column and two tables: a development database needs `uv run alembic upgrade head` (or a
+reseed) before the app starts on it again, since every query of `players` reads `contact`.
 
 ## Not verified
 
@@ -1504,6 +1773,12 @@ there is no migration note for deployments.
 - G1's lifespan hasn't run under uvicorn or in the container; its Check starts uvicorn once on a scratch database
   and port 8141. Whether FastAPI 0.165 still runs a `lifespan` under `TestClient` used as a context manager is
   assumed from the `client` fixture, not tried; G1 stops if it doesn't.
+- U1's day ends were worked out with `zoneinfo` for Europe/Berlin while planning (2026-03-29 ends at 22:00 UTC,
+  2026-10-25 at 23:00 UTC), not run against the app; U1's domain tests pin them.
+- Whether the header fits at 900 px with "Play", "Admin" and three badges hasn't been measured; U2 measures it and
+  narrows the nav gap if needed (Decision 49).
+- The purge in `get_current_user` adds one indexed `EXISTS` read to every page; its cost is assumed small, not
+  timed. `test_purge_skips_the_write_when_nothing_expired` shows it takes no lock when nothing ended.
 
 ## Questions for you
 
@@ -1518,6 +1793,12 @@ there is no migration note for deployments.
 5. ~~Should changing or resetting a password sign out other devices?~~ Closed by 38: no.
 6. ~~Should the poster link expire?~~ Closed by 39: no; it works until an admin renews it.
 
+7. Should a "Now" post end sooner than midnight, say after two hours? Your rule 3 makes it last the rest of the
+   day; U1 does that (Decision 45).
+8. Should changing a post's time clear the "I'm in" list? U1 keeps it (Decision 47).
+9. On phones `/play` is reached only from Home's strip and the badge (Decision 49). Would you rather swap a tab bar
+   entry (say Awards) for "Play"?
+
 Reserved for you, outside the tickets:
 
 - Rename the GitHub repository if you want (`table-tennis` today). GitHub redirects the old URL; afterwards update
@@ -1526,5 +1807,7 @@ Reserved for you, outside the tickets:
   `table-tennis` package if one was pushed.
 - Set `PRIVACY_CONTACT` on your instance to your name and how to reach you (Decision 36).
 - After G1, set `ADMIN_NAME` and a strong `ADMIN_PASSWORD` in your instance's `.env` (Decision 43).
+- After U1, run `uv run alembic upgrade head` on your development database (`data/itp-open.db`) and restart the
+  preview on port 8137, or reseed; until then the preview fails on the missing `players.contact`.
 - After P1, stop the preview on port 8137 and `mv data/spin.db data/itp-open.db` (with `-wal` and `-shm`), or
   reseed; the renamed cookie signs you out once.

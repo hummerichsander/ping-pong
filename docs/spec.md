@@ -52,17 +52,24 @@ file in the same commit.
   sign-in form, and only accepts a path on this site (one leading `/`, no `//`, no backslash); anything else
   means `/`.
 - A player can edit name, colour and face, change the password, invite a colleague and delete their account.
-  Settings (`/me`, sign-in needed): name (same rules as onboarding), colour and face; "Change password"
-  (`POST /me/password`: the current password and the new one twice; a wrong current password answers 422, and
-  after 5 of them per player in 15 minutes the form answers 429 without checking it, like sign-in); "Invite a
-  colleague"; sign-out; account deletion. As on onboarding and the reset form, a refusal shows its error in the
-  field it concerns (the name; the current password, the new one or the repeat), or above the form's button when
-  it concerns none (the avatar, the 429). For the admin from the environment (below), `/me` shows the name
-  read-only with the note that the server sets it, and notes instead of "Change password" and "Delete account";
-  colour and face stay editable, and so does the name's case and spacing (the same `name_key`).
+  Settings (`/me`, sign-in needed): name (same rules as onboarding), colour and face; "Change password" (`POST
+  /me/password`: the current password and the new one twice; a wrong current password answers 422, and after 5 of
+  them per player in 15 minutes the form answers 429 without checking it, like sign-in); "Invite a colleague"; "How
+  to reach me" (below); sign-out; account deletion. As on onboarding and the reset form, a refusal shows its error
+  in the field it concerns (the name; the current password, the new one or the repeat; the contact line), or above
+  the form's button when it concerns none (the avatar, the 429). For the admin from the environment (below), `/me`
+  shows the name read-only with the note that the server sets it, and notes instead of "Change password" and "Delete
+  account"; colour and face stay editable, and so does the name's case and spacing (the same `name_key`).
+- **How to reach me** (`players.contact`, optional): a free-text line such as an office number or a chat handle,
+  saved in its own form on `/me` (`POST /me/contact`, then 303 to `/me?saved=contact`). It is trimmed, runs of
+  whitespace (line breaks too) become one space, and it may be at most 100 characters after that (otherwise 422 on
+  the field); empty clears it. It is plain text: always escaped, never turned into a link. It is not an email field
+  and nothing is ever sent to it. Only signed-in players see it, on the player's profile and on their posts on the
+  board (Up for a game?); for signed-out visitors it isn't in the page at all.
 - Deleting anonymises the account: `deleted_at` is set, the name becomes "Former player" and `name_key` the
   placeholder `former-{id}` (so any number of accounts can be deleted), and the password hash, the admin flag, the
-  player's reset links and the unused invites they made are removed. The browser is signed out. The matches stay,
+  "how to reach me" line, the player's reset links, the unused invites they made, their post on the board (with its
+  responses) and their "I'm in" responses on other posts are removed. The browser is signed out. The matches stay,
   so nobody else's rating changes. The old profile URL keeps working: it shows "Former player" (cream, sleepy
   avatar), their rating history and matches.
 - Profile (`/players/{id}`, public): avatar, tier, rank (or "Visiting researcher"), rating, points to the next
@@ -71,7 +78,8 @@ file in the same commit.
   most recently played first), the award shelf (all awards, locked ones greyed with the way to earn them) and
   the 8 latest matches of any status. Nemesis is the opponent with the lowest win rate among those played at
   least 3 times and lost to more often than beaten; favourite is the highest win rate among those played at
-  least 3 times and beaten more often than lost to; either is absent if nobody qualifies.
+  least 3 times and beaten more often than lost to; either is absent if nobody qualifies. Signed-in viewers also
+  see the player's "how to reach me" line, when there is one.
 - **Admins** are the players whose stored `is_admin` flag is set. The first admin is the admin from the
   environment (below); without one, `python -m app.cli make-admin <name>` makes a registered player an admin. On
   `/admin`, admins make other players admins and revoke admin rights (`POST /admin/admins`), but nobody can revoke
@@ -106,11 +114,12 @@ file in the same commit.
 - Merge (`POST /admin/merge`, `keep` and `remove`): every match of `remove` (as reporter, opponent or status
   changer), every token it created (posters, invites, reset links) and every player it invited moves to `keep`
   (`keep` never ends up as its own inviter); `keep` becomes an admin if `remove` was one; `remove` is anonymised
-  like a deleted account and the ledger is rebuilt. Refused when it is the same player, when either is deleted,
-  or when the two have played each other (their matches would become matches against oneself). Whether an admin
-  decided a match is stored on the match (`admin_decided`), so a merge can't turn an admin's decision into a
-  player's own dispute or withdrawal. A merge redirects (303) to `/admin?merged=<keep id>` ("Merged into <keep>");
-  a refusal answers 422 with the form.
+  like a deleted account, so its post on the board and its "I'm in" responses are dropped rather than moved to
+  `keep`, and the ledger is rebuilt. Refused when it is the same player, when either is deleted, or when the two
+  have played each other (their matches would become matches against oneself). Whether an admin decided a match is
+  stored on the match (`admin_decided`), so a merge can't turn an admin's decision into a player's own dispute or
+  withdrawal. A merge redirects (303) to `/admin?merged=<keep id>` ("Merged into <keep>"); a refusal answers 422
+  with the form.
 - Every unsafe request (POST and the like) must carry an `Origin` (or, without one, a `Referer`) matching the
   origin of `BASE_URL` (and `http://testserver` with `DEBUG`), compared without regard to case; otherwise it gets
   403, the styled "Foul serve" page (plain text for htmx requests and when the page can't be rendered). Signed-out visits to a page that needs a sign-in are redirected (303) to `/auth/login?next=…`; an htmx
@@ -154,6 +163,47 @@ file in the same commit.
   window. The dispute reason is shown to the two players and to admins only. `/matches` lists all matches of every status, newest first by `played_at`, 30 per page (`?page=`).
 - The record form's live preview uses the players' current ratings and counters. A back-dated match can end up
   with different numbers after the replay.
+
+## Up for a game?
+
+A board where signed-in players say they want to play today and others say they're in. Nothing is emailed or
+pushed: it shows on Home, on `/play` and as a header badge.
+
+- **Signed in only.** Posts are shown to signed-in players only: Home has the board strip only when signed in, and
+  `/play` and every board POST need a sign-in (signed out, `GET /play` redirects to `/auth/login?next=/play`).
+- **One open post per player.** It says "Now", or "Later today" with a start time (required) and an end time
+  (optional), both local times in `TIMEZONE` on today's date, plus an optional note of up to 140 characters
+  (trimmed, runs of whitespace become one space, empty means none). The end must be after the start and not
+  already over; a start in the past is fine. `POST /play` creates your post or changes it (its "I'm in" list
+  stays); `POST /play/delete` takes it down, without a confirm dialog. A refused form answers 422 with the error on
+  its field (start, end or note), like the other forms.
+- **Expiry.** A post ends at its end time, or at the next local midnight when it has none ("Now" posts too), so on
+  the days the clocks change a day is 23 or 25 hours long. An ended post is never shown or counted again, and it
+  is deleted with its responses at the first page anyone opens after it ended, and before every board write.
+  Nothing of it is kept.
+- **I'm in.** Other signed-in players press "I'm in" on a post (`POST /play/{id}/in`) and can take it back
+  (`POST /play/{id}/out`). Pressing twice is one response; taking back what isn't there changes nothing. Nobody
+  can respond to their own post (the button isn't shown; a crafted POST answers 422). Responding to a post that
+  has ended or was taken down changes nothing and shows "That game is off." on `/play`.
+- **A post shows** the poster's avatar and name, when ("Now", "16:00–17:30", "From 16:00", and once a window has
+  started "Now, until 17:30" or "Now"), the note, the poster's "how to reach me" line, and the avatars and names of
+  those who are in, earliest first. It links to Record match with the other player preselected
+  (`/matches/new?opponent=<id>`): someone else's post to its poster, your own post to each player who is in.
+- **Order.** `/play` shows your own post first, then the others by when they start ("Now" posts by when they were
+  posted), earliest first. Home's strip shows the first 3 of the same list and links to `/play`; with no posts it
+  says nobody is up for a game yet and links to `/play` to post one.
+- **Forms** post normally and answer 303 to `/play`, or to Home with `back=home` (no other value is accepted), at
+  the post's anchor. Everything works without JavaScript.
+- **Badge.** The poster sees a header badge with the number of "I'm in" responses on their open post that they
+  haven't seen, linking to `/play`. Opening `/play` marks them seen (`seen_at`); Home doesn't. A response taken
+  back and given again counts as new. Like the other badges it is counted on each page load; nothing polls.
+- **Navigation.** From 900 px the top nav has "Play" after "Home" for signed-in players. The phone tab bar keeps
+  its five places, so on phones `/play` is reached from Home's strip and from the badge.
+- **Deleted and merged players:** see Players and sign-in; their post and responses go with them.
+- **Data:** `game_posts` (`player_id` unique, so one post per player; `starts_at`, NULL for "Now"; `ends_at`;
+  `note`; `created_at`, `updated_at`) and `game_responses` (`post_id` and `player_id`, unique together;
+  `created_at`; `seen_at`). Times are naive UTC like everywhere else. Responses are deleted with their post, and
+  both with their player (`ON DELETE CASCADE`). Migration `0003` adds them and `players.contact`.
 
 ## Ratings
 
@@ -233,24 +283,26 @@ are in `TIMEZONE`.
 ## Pages
 
 All pages are server-rendered and work without JavaScript; htmx and small scripts improve them. Home, Leaderboard,
-player profiles, Stats, Awards, Archive, About and Privacy are public and read-only. Recording, disputing and
-settings need a sign-in; admin pages need an admin. The footer of every page says, in one short line, that the
-app is run by players and not by the institute.
+player profiles, Stats, Awards, Archive, About and Privacy are public and read-only, except for what only signed-in
+players see: the board strip on Home and the "how to reach me" line on profiles. Recording, disputing, the board
+(`/play`) and settings need a sign-in; admin pages need an admin. The footer of every page says, in one short line,
+that the app is run by players and not by the institute.
 
 | Page | Path | Contents |
 |---|---|---|
-| Home | `/` | parrot hero with pause; your rank card (signed in); This semester counters; podium top 3 + 4–6; latest matches; recently unlocked awards |
+| Home | `/` | parrot hero with pause; your rank card (signed in); Up for a game? strip (signed in: the first 3 open posts, a link to `/play`); This semester counters; podium top 3 + 4–6; latest matches; recently unlocked awards |
 | Leaderboard | `/leaderboard?view=all\|semester` | rank, avatar, name, tier, form sparkline (last 10 rating points), rating, 7-day change, W–L, streak; visiting researchers; tier ladder. Refreshes itself every 30 s |
+| Up for a game? | `/play` | sign-in needed: your post's form (now or a time window today, a note; change or take it down), every open post with I'm in or take it back, who's in, how to reach the poster, Record match links |
 | Record match | `/matches/new` | opponent search with avatar chips, format, games (steppers) or quick entry, live rating-change preview, date, save |
 | Match | `/matches/{id}` | result, games, rating changes (with a ball burst right after saving), withdraw or dispute while allowed |
 | Matches | `/matches` | all matches, newest first, paginated by 30 |
-| Profile | `/players/{id}` | avatar, tier, rating chart, W–L, streaks, nemesis and favourite opponent, head-to-head table, award shelf, recent matches |
-| Settings | `/me` | name, colour, face, change password, invite a colleague (QR code), sign out, delete account; for the admin from the environment the name is read-only and change password and delete account are notes |
+| Profile | `/players/{id}` | avatar, tier, rating chart, W–L, streaks, nemesis and favourite opponent, head-to-head table, award shelf, recent matches; how to reach them (signed-in viewers only) |
+| Settings | `/me` | name, colour, face, change password, invite a colleague (QR code), how to reach me, sign out, delete account; for the admin from the environment the name is read-only and change password and delete account are notes |
 | Stats | `/stats` | matches per week (16 weeks), activity heatmap by weekday and hour, biggest upsets, longest games, top rivalries |
 | Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
 | Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
 | About | `/about` | how the Elo maths works, tiers, awards |
-| Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links) and why; no email; the cookie; that the app is run independently by players, not by the institute, which processes none of the data; the operator, responsible for the data, from `PRIVACY_CONTACT` |
+| Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links, the optional how-to-reach-me line and who sees it, board posts and "I'm in" responses, deleted when the post ends and at the latest at the end of its day) and why; no email; the cookie; that the app is run independently by players, not by the institute, which processes none of the data; the operator, responsible for the data, from `PRIVACY_CONTACT` |
 | Sign in | `/auth/login`, `/join`, `/auth/welcome`, `/auth/reset` | name and password form; join link from a QR code; onboarding; new password from a reset link |
 | Admin | `/admin`, `/admin/poster` | disputed matches, all matches with void/correct, table poster (print, renew), reset links, admins, merge two players; the printable poster. The admin from the environment is missing from the reset select and the merge's `remove` select, and is listed as "set by the server" among the admins |
 
@@ -263,12 +315,12 @@ colours, relative URLs so it works under `ROOT_PATH`) is linked from every page,
 
 Home and Leaderboard details:
 
-- Home shows the rank card only when signed in. A signed-in player who is still provisional sees "Visiting
-  researcher" and how many matches are missing instead of a rank. The "7 days" change is the sum of the rating
-  changes of matches played in the last 7 days (0 without any). Counters are for the current semester and count
-  active matches only: matches (and how many in the last 7 days), players with a counted match, points (detailed
-  matches only, with the longest game), and awards unlocked (of 18 kinds). Latest matches and recent awards are
-  the 4 and 3 newest counted ones; a match gets an "upset" tag by the rule below.
+- Home shows the rank card and, below it, the Up for a game? strip only when signed in. A signed-in player who is
+  still provisional sees "Visiting researcher" and how many matches are missing instead of a rank. The "7 days"
+  change is the sum of the rating changes of matches played in the last 7 days (0 without any). Counters are for the
+  current semester and count active matches only: matches (and how many in the last 7 days), players with a counted
+  match, points (detailed matches only, with the longest game), and awards unlocked (of 18 kinds). Latest matches
+  and recent awards are the 4 and 3 newest counted ones; a match gets an "upset" tag by the rule below.
 - `/leaderboard?view=all` ranks players with at least 5 counted matches by rating; the others are listed as
   "Visiting researchers" without rank, most matches first. `view=semester` ranks every player with a counted match
   in the current semester by the rating gained in it (ties by rating); the 7-day column becomes the semester gain
@@ -327,6 +379,8 @@ exist (`ADMIN_EMAILS`, `ALLOWED_EMAIL_DOMAINS`, `SMTP_*`, `MAIL_FROM`) are ignor
 - `seed [--reset] [--players 14] [--matches 300] [--seed 7] [--force]`: fills the database with demo players and
   matches over the last 120 days (30 % quick entries, 2 disputed, 1 void). It needs `DEBUG` or `--force`.
   `--reset` drops and recreates all tables; without it, seeding a database that already has players is refused.
+  It also gives 3 players a "how to reach me" line and puts 2 "Now" posts for today on the board, one with an
+  "I'm in".
   The same options give the same players and scores; dates are counted back from today. Seeded players have no
   password and nobody is an admin; sign in as one with `reset-link`.
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
