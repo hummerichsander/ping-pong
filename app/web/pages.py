@@ -7,7 +7,8 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.services import queries
+from app.services import board, queries
+from app.timeutil import utcnow
 from app.web.deps import CurrentUser
 
 router = APIRouter()
@@ -17,7 +18,8 @@ Db = Annotated[Session, Depends(get_db)]
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False, name="home")
 def home(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
-    """The landing page: hero, your rank card (signed in), semester counters, top players, latest matches."""
+    """The landing page: hero, your rank card and the board strip (signed in), semester counters, top
+    players, latest matches."""
     settings = request.app.state.settings
     context = {
         "counters": queries.semester_counters(db, settings),
@@ -25,6 +27,7 @@ def home(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
         "matches": queries.latest_matches(db, 4),
         "awards": queries.recent_awards(db, 3),
         "card": queries.rank_card(db, settings, user) if user else None,
+        "posts": board.open_posts(db, settings, user, utcnow(), limit=3) if user else None,
     }
     return request.app.state.templates.TemplateResponse(request, "home.html", context)
 

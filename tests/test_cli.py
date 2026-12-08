@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from app import cli
-from app.models import Match, Player, Token
+from app.models import GamePost, GameResponse, Match, Player, Token
 from app.timeutil import utcnow
 from tests.factories import make_player
 
@@ -52,6 +52,7 @@ def test_seed_creates_players_and_matches(run, settings, capsys):
     assert all(p.matches_played >= 5 for p in players)
     assert sum(p.matches_played for p in players) == 2 * 297
     assert len({round(p.rating) for p in players}) > 8
+    assert len(_query(settings, select(GamePost))) == 2 and len(_query(settings, select(GameResponse))) == 1
 
 
 def _facts(settings):

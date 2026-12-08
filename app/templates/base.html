@@ -38,6 +38,7 @@
   </a>
   <nav class="topnav" aria-label="Main">
     <a href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>Home</a>
+    {% if current_user %}<a href="{{ url_for('play') }}"{% if active == 'play' %} aria-current="page"{% endif %}>Play</a>{% endif %}
     <a href="{{ url_for('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}>Leaderboard</a>
     <a href="{{ url_for('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</a>
     <a href="{{ url_for('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}>Awards</a>
@@ -50,6 +51,9 @@
     {% if badges and badges.new_matches %}
     {% set n = badges.new_matches | length %}
     <a class="badge-link" href="{{ url_for('match_detail', match_id=badges.new_matches[0]) }}" aria-label="{{ n }} new {{ 'match' if n == 1 else 'matches' }} against you"><span class="badge" aria-hidden="true">{{ n }}</span></a>
+    {% endif %}
+    {% if badges and badges.new_responses %}
+    <a class="badge-link" href="{{ url_for('play') }}" aria-label="{{ badges.new_responses }} {{ 'player is' if badges.new_responses == 1 else 'players are' }} in for your game"><span class="badge badge-board" aria-hidden="true">{{ badges.new_responses }}</span></a>
     {% endif %}
     {% if badges and badges.disputes %}
     <a class="badge-link phone-only" href="{{ url_for('admin') }}" aria-label="{{ badges.disputes }} open {{ 'dispute' if badges.disputes == 1 else 'disputes' }}"><span class="badge badge-admin" aria-hidden="true">{{ badges.disputes }}</span></a>

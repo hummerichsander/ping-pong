@@ -3,6 +3,7 @@
     parts that belong to each width. Data comes from app/services/queries.py. -#}
 {% from "macros/ui.html" import coin %}
 {% from "macros/avatar.html" import player_avatar %}
+{% from "macros/board.html" import post_card with context %}
 {% set active = 'home' %}
 
 {% macro rank_line(entry) -%}
@@ -90,6 +91,19 @@
     {% if card.to_rank %}<p class="rc-note">{{ card.to_rank }} more {{ 'match' if card.to_rank == 1 else 'matches' }} and you get a rank.</p>{% endif %}
   </section>
 </div>
+{% endif %}
+
+{% if posts is not none %}
+<section aria-labelledby="board-h">
+  <div class="section-head"><h2 class="section-h" id="board-h">Up for a game?</h2><a href="{{ url_for('play') }}">Open the board</a></div>
+  {% if posts %}
+  <div class="post-list post-strip">
+    {% for view in posts %}{{ post_card(view, 'home') }}{% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">Nobody is up for a game yet today. <a href="{{ url_for('play') }}">Post one.</a></p>
+  {% endif %}
+</section>
 {% endif %}
 
 <section aria-labelledby="counters-h">

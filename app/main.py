@@ -20,7 +20,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine
 from app.services import admin as admin_service
 from app.services.auth import FAIL_WINDOW_S, FAILS_PER_IP, FAILS_PER_NAME, RateLimiter
-from app.web import admin, auth, matches, pages, players, stats
+from app.web import admin, auth, board, matches, pages, players, stats
 from app.web.deps import OriginCheckMiddleware, get_current_user
 from app.web.templating import setup_templates
 
@@ -134,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(matches.router)
     app.include_router(players.router)
     app.include_router(stats.router)
+    app.include_router(board.router)
     app.include_router(admin.router)
 
     @app.get("/healthz")

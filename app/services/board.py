@@ -95,7 +95,7 @@ def save_post(
     return post
 
 
-def delete_post(db: Session, player: Player, now: datetime | None = None) -> None:
+def delete_post(db: Session, player: Player) -> None:
     """Take `player`'s post down, with its responses. Nothing to take down is fine."""
     with write(db):
         post_id = select(GamePost.id).where(GamePost.player_id == player.id)

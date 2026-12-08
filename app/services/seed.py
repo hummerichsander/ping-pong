@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import WRITE_LOCK, Base
-from app.models import Game, Match, Player
+from app.domain.board import day_end
+from app.models import Game, GamePost, GameResponse, Match, Player
 from app.services import ledger
 from app.services.auth import AVATAR_COLORS, AVATAR_FACES
 from app.timeutil import from_local, to_local, utcnow
@@ -61,6 +62,24 @@ def reset_tables(engine: Engine) -> None:
     """Drop and recreate every table from the models."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+
+
+def _seed_board(db: Session, settings: Settings, people: list[Player], now: datetime) -> None:
+    """Two "Now" posts from the first two players, the third player in on the first. No `rng`, so the matches
+    stay as they were."""
+    ends = from_local(day_end(to_local(now, settings)), settings)
+    posts = [
+        GamePost(
+            player_id=people[0].id, ends_at=ends, note="Best of 5, any level.", created_at=now, updated_at=now
+        ),
+        GamePost(
+            player_id=people[1].id, ends_at=ends, note="Warm-up rally first.", created_at=now, updated_at=now
+        ),
+    ]
+    people[0].contact = "Office 2.14"
+    db.add_all(posts)
+    db.flush()
+    db.add(GameResponse(post_id=posts[0].id, player_id=people[2].id, created_at=now))
 
 
 def seed(
@@ -120,6 +139,7 @@ def seed(
         db.add_all(rows)
         db.flush()
         ledger.rebuild(db, settings)
+        _seed_board(db, settings, people, now)
     return SeedResult(players=players, matches=matches)
 
 

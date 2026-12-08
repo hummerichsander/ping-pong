@@ -12,7 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.config import Settings
 from app.db import get_db
 from app.models import Player
-from app.services import queries
+from app.services import board, queries
 from app.services.auth import is_admin, safe_next
 from app.timeutil import utcnow
 
@@ -31,8 +31,10 @@ def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) 
 
     The result is also stored on `request.state` (`user`, `current_user`, `is_admin`, `badges`) for templates;
     `badges` is the player's `queries.Badges`, or None when signed out.
+    Ended board posts are deleted first, for every request (Decision 45).
     A signed-in player's cookie is set again, which renews it for `SESSION_DAYS` (Finding 6).
     """
+    board.purge_expired(db, utcnow())
     player = None
     pid = request.session.get("pid")
     if isinstance(pid, int):

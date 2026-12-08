@@ -120,6 +120,7 @@ def test_sprite_ids_unique(client):
 def test_active_nav_item(client):
     html = client.get("/_styleguide").text
     assert html.count('aria-current="page"') == 2  # top nav and tab bar
+    assert 'href="/play"' not in html  # "Play" is for signed-in players (tests/web/test_board.py)
 
 
 def test_css_motion_guard():

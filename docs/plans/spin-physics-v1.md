@@ -1620,7 +1620,7 @@ provides or answers for the app or its data. "The institute's new table tennis t
 6. `queries.Badges` gets `new_responses: int` (docstring too); `badges` counts unseen responses on the player's
    post with `ends_at > now`.
 
-### U2. The board on /play and Home, the nav entry and the badge (sonnet + review)
+### U2. The board on /play and Home, the nav entry and the badge (sonnet + review) — **done**
 
 - **Touches:**
   - New `app/web/board.py`; `app/main.py` (router imports 23, `include_router` 131–137), `app/web/deps.py`

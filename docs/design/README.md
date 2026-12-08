@@ -254,3 +254,18 @@ The leaderboard's segmented control is two links (`.seg`) that htmx turns into s
 URL; each avatar sits in a span with `view-transition-name: player-{id}`. The tier ladder has the players'
 avatars in each tier. Screens differ from the mockups in two places: "This month" became "This semester"
 (Decision 17), and the rank card shows "Visiting researcher" while a player is provisional.
+
+## Up for a game?
+
+`board/play.html` and `macros/board.html` (`post_card`) are designed from the system, not from a mockup. A post is a
+`.card.post` in a `.ds` wrapper: the poster's avatar (40) and name as a profile link, the window in mono
+("Now", "16:00–17:30"), the note, "Reach me" with the contact line (plain escaped text, never a link), "In" with the
+avatars (28) and names of those who are in, then the buttons: "I'm in" (primary) or "Not anymore", and "Record a
+match". Your own post has a table-blue left edge and a "Your post" tag, and "Record with <name>" for each player who
+is in. The posts form a grid (`.post-list`): one column on phones, cards of at least 340 px from 900 px; Home's
+strip (`.post-strip`) is three columns from 900 px and shows the first 3 posts under the rank card with an "Open the
+board" link. The form on `/play` (`.post-form`, 640 px wide, left-aligned like the page) has "Now" and "Later today" as
+a two-part `.seg-radio`, two `input[type=time]` fields, a note, "Post" or "Update" and, with a post, a separate "Take it
+down" button. Errors sit on their field like the settings forms. The header badge `.badge-board` is the round badge
+with a table-blue fill and paper numerals, at every width, before the admin square. At 900 px the nav gap narrows
+to 14 px (up to 1099 px) so "Play" and an admin's count still fit beside three badges.

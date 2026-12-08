@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{#- Up for a game?: your post's form and every open post of today. The posts are cards from macros/board.html;
+    the forms are plain POSTs that answer with a redirect back here (app/web/board.py). -#}
+{% from "macros/board.html" import post_card with context %}
+{% set active = 'play' %}
+{% block title %}Up for a game? · ITP Open{% endblock %}
+{% block content %}
+<h1 class="page-h">Up for a game?</h1>
+<p class="muted">Say you want to play today. Others can say they're in. Posts end with the day.</p>
+{% if gone %}<p class="flash flash-info" role="status">That game is off.</p>{% endif %}
+
+{% macro error_p(id, text) %}<p class="error" id="{{ id }}" role="alert">{{ text }}</p>{% endmacro %}
+{% macro invalid(field, hint=None) -%}
+{%- if error and error_field == field %} aria-invalid="true" aria-describedby="{% if hint %}{{ hint }} {% endif %}{{ field }}-error"{% elif hint %} aria-describedby="{{ hint }}"{% endif %}
+{%- endmacro %}
+
+<section class="card post-form" aria-labelledby="post-h">
+  <h2 class="section-h" id="post-h">{{ "Your post" if own else "Post a game" }}</h2>
+  <form id="post-form" method="post" action="{{ url_for('play_save') }}">
+    <div class="field">
+      <span class="lbl" id="when-label">When</span>
+      <div class="seg seg-radio seg-two" role="radiogroup" aria-labelledby="when-label">
+        <label><input type="radio" name="when" id="when-now" value="now"{% if values.when != 'later' %} checked{% endif %}><span>Now</span></label>
+        <label><input type="radio" name="when" id="when-later" value="later"{% if values.when == 'later' %} checked{% endif %}><span>Later today</span></label>
+      </div>
+    </div>
+    <div class="post-times">
+      <div class="field">
+        <label for="start">From</label>
+        <input id="start" name="start" type="time" value="{{ values.start }}"{{ invalid('start') }}>
+        {% if error and error_field == 'start' %}{{ error_p('start-error', error) }}{% endif %}
+      </div>
+      <div class="field">
+        <label for="until">Until</label>
+        <input id="until" name="until" type="time" value="{{ values.until }}"{{ invalid('until', 'until-hint') }}>
+        {% if error and error_field == 'until' %}{{ error_p('until-error', error) }}{% endif %}
+      </div>
+    </div>
+    <p class="hint post-hint" id="until-hint">Pick the times for "Later today". Leave the end empty for the rest of the day.</p>
+    <div class="field">
+      <label for="note">Note (optional)</label>
+      <input id="note" name="note" type="text" maxlength="140" value="{{ values.note }}" placeholder="Best of 3, any level"{{ invalid('note') }}>
+      {% if error and error_field == 'note' %}{{ error_p('note-error', error) }}{% endif %}
+    </div>
+    {% if error and not error_field %}{{ error_p('post-error', error) }}{% endif %}
+    <button class="btn btn-primary" type="submit">{{ "Update" if own else "Post" }}</button>
+  </form>
+  {% if own %}
+  <form class="post-down" method="post" action="{{ url_for('play_delete') }}">
+    <button class="btn" type="submit">Take it down</button>
+  </form>
+  {% endif %}
+</section>
+
+<section aria-labelledby="posts-h">
+  <h2 class="section-h" id="posts-h">Today's games</h2>
+  <div class="post-list">
+    {% for view in posts %}{{ post_card(view) }}{% endfor %}
+  </div>
+  {% if not posts or (posts | length == 1 and own) %}
+  <p class="empty">Nobody else is up for a game yet today.</p>
+  {% endif %}
+</section>
+{% endblock %}

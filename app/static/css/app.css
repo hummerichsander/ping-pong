@@ -182,6 +182,7 @@ main { flex: 1; padding-bottom: 28px; }
   text-align: center;
 }
 .badge-admin { border-radius: 6px; background: var(--paper); }
+.badge-board { background: var(--table); color: var(--paper); }
 /* The count next to "Admin" in the nav and on the settings page. */
 .count { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ball); color: var(--ink); font: 700 12px/1.4 var(--font-mono); text-align: center; }
 
@@ -737,6 +738,11 @@ main { flex: 1; padding-bottom: 28px; }
   .visiting { margin-top: 28px; }
 }
 
+/* An admin with every badge and "Play" in the nav needs the room at 900 px. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .topnav { gap: 14px; }
+}
+
 /* Motion: every animation, keyframe and view transition lives here. */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -936,6 +942,34 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
   .chart-panel { padding: 16px 20px; }
 }
 .auth > .section-h:first-child { margin-top: 0; }
+
+/* Up for a game? (board/play.html, macros/board.html, the strip in home.html) */
+.post-form { max-width: 640px; }
+.post-form > .section-h:first-child { margin-top: 0; }
+.seg-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.post-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.post-times .field { margin-bottom: 8px; }
+.post-hint { margin: 0 0 16px; }
+.post-down { margin-top: 12px; }
+.post-list { display: grid; gap: 14px; }
+.post { display: grid; gap: 10px; }
+.post.is-mine { border-left-width: 8px; border-left-color: var(--table); }
+.post-head { display: flex; align-items: center; gap: 12px; }
+.post-who { flex: 1; min-width: 0; }
+.post-name { font: 650 18px/1.2 var(--font-head); font-variation-settings: 'SOFT' 100; overflow-wrap: anywhere; }
+.post-when { font-size: 14px; color: var(--muted); }
+.post-note, .post-contact { margin: 0; overflow-wrap: anywhere; }
+.post-contact { font-size: 14px; color: var(--muted); }
+.post-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.post-in-list { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.post-in-list li { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.post-in-list a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+.post-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.post-actions form { display: contents; }
+@media (min-width: 900px) {
+  .post-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .post-list:not(.post-strip) { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; align-items: start; }
+}
 
 /* Stats, awards, archive, about */
 .bar-chart, .heatmap { display: block; width: 100%; height: auto; }

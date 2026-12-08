@@ -1,0 +1,45 @@
+{#- The "Up for a game?" post card (docs/design/README.md § Up for a game?). Import it "with context": it calls url_for.
+
+    post_card(view, back="")
+    `view` is a services.board.PostView. Someone else's post has "I'm in" or "Not anymore" and a link to record a
+    match with the poster; your own has a "Your post" tag and a link to record a match with each player who is in.
+    `back="home"` is posted along, so the forms return to Home. Names, notes and contact lines are escaped text. -#}
+{% from "macros/avatar.html" import player_avatar %}
+{% macro post_card(view, back="") -%}
+{%- set post = view.post -%}
+<div class="ds post-ds"><article class="card post{% if view.mine %} is-mine{% endif %}" id="post-{{ post.id }}">
+  <header class="post-head">
+    {{ player_avatar(view.player, 40) }}
+    <div class="post-who">
+      <a class="post-name" href="{{ url_for('profile', player_id=view.player.id) }}">{{ view.player.display_name }}</a>
+      <div class="post-when mono">{{ view.when }}</div>
+    </div>
+    {% if view.mine %}<span class="tag tag-accent">Your post</span>{% endif %}
+  </header>
+  {% if post.note %}<p class="post-note">{{ post.note }}</p>{% endif %}
+  {% if view.player.contact %}<p class="post-contact"><span class="tag">Reach me</span> {{ view.player.contact }}</p>{% endif %}
+  {% if view.responders %}
+  <div class="post-in">
+    <span class="tag">In</span>
+    <ul class="post-in-list">
+      {% for p in view.responders %}
+      <li>{{ player_avatar(p, 28) }}<a href="{{ url_for('profile', player_id=p.id) }}">{{ p.display_name }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="post-actions">
+    {% if view.mine %}
+    {% for p in view.responders %}
+    <a class="btn" href="{{ url_for('record') }}?opponent={{ p.id }}">Record with {{ p.display_name }}</a>
+    {% endfor %}
+    {% else %}
+    <form method="post" action="{{ url_for('play_leave' if view.joined else 'play_join', post_id=post.id) }}">
+      {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+      {% if view.joined %}<button class="btn" type="submit">Not anymore</button>{% else %}<button class="btn btn-primary" type="submit">I'm in</button>{% endif %}
+    </form>
+    <a class="btn" href="{{ url_for('record') }}?opponent={{ view.player.id }}">Record a match</a>
+    {% endif %}
+  </div>
+</article></div>
+{%- endmacro %}
