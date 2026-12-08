@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.models import Match, Player, Token
+from app.services import auth
 from app.services.ledger import rebuild
 from app.timeutil import utcnow
 from tests.conftest import login
@@ -264,6 +265,22 @@ def test_change_password_wrong_current(client, db, ada):
     )
     assert response.status_code == 422 and "current password is wrong" in response.text
     assert login(client, "Ada").id == ada.id  # the old password still works
+
+
+def test_change_password_limits_wrong_guesses(client, db, ada):
+    wrong = {"current": "not it", "password": "a new password", "password2": "a new password"}
+    for _ in range(auth.FAILS_PER_NAME):
+        assert client.post("/me/password", data=wrong).status_code == 422
+    right = {**wrong, "current": "correct horse"}
+    response = client.post("/me/password", data=right)
+    assert response.status_code == 429 and "Too many tries" in response.text
+    assert login(client, "Ada").id == ada.id  # unchanged; sign-in has its own limit
+
+
+def test_change_password_limit_counts_only_wrong_current(client, ada):
+    for _ in range(auth.FAILS_PER_NAME + 1):
+        data = {"current": "correct horse", "password": "a new password", "password2": "different one"}
+        assert client.post("/me/password", data=data).status_code == 422
 
 
 @pytest.mark.parametrize(

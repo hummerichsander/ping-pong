@@ -16,7 +16,7 @@ from app.services import admin as service
 from app.services import auth, qr, queries
 from app.services import matches as matches_service
 from app.timeutil import to_local
-from app.web.deps import require_admin
+from app.web.deps import form_id, require_admin
 from app.web.matches import FORMATS, MAX_GAMES, Entry, Form
 
 router = APIRouter(prefix="/admin", include_in_schema=False, dependencies=[Depends(require_admin)])
@@ -58,9 +58,9 @@ def _index(request: Request, db: Session, page: int = 1, status_code: int = 200,
 
 
 def _player(db: Session, value: object) -> Player | None:
-    """The player whose id a form field holds, or None for anything else (also an id SQLite can't store)."""
-    text = str(value or "")
-    return db.get(Player, int(text)) if text.isascii() and text.isdecimal() and len(text) <= 18 else None
+    """The player whose id a form field holds, or None for anything else (see `form_id`)."""
+    player_id = form_id(value)
+    return None if player_id is None else db.get(Player, player_id)
 
 
 def _load(db: Session, match_id: int) -> Match:

@@ -14,6 +14,13 @@ from app.models import Player
 from app.services.auth import is_admin, safe_next
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+MAX_ID_DIGITS = 18  # SQLite integers stop at 2**63 - 1 (19 digits)
+
+
+def form_id(value: object) -> int | None:
+    """A row id from a form field or query parameter: ASCII digits that SQLite can store, otherwise None."""
+    text = str(value or "").strip()
+    return int(text) if text.isascii() and text.isdecimal() and len(text) <= MAX_ID_DIGITS else None
 
 
 def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> Player | None:

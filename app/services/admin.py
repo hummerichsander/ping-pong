@@ -33,7 +33,7 @@ def create_reset_link(db: Session, settings: Settings, admin: Player, player: Pl
 
     Raises `AdminError` for a deleted player.
     """
-    if db.get(Player, player.id) is None or player.is_deleted:
+    if player.is_deleted:
         raise AdminError("That player has deleted their account")
     raw = auth.create_reset(db, player, created_by=admin)
     token = auth.reset_token(db, raw)

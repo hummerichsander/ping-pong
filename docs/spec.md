@@ -47,8 +47,9 @@ the app does; `docs/design/README.md` says how it looks. Code that deviates upda
   means `/`.
 - A player can edit name, colour and face, change the password, invite a colleague and delete their account.
   Settings (`/me`, sign-in needed): name (same rules as onboarding), colour and face; "Change password"
-  (`POST /me/password`: the current password and the new one twice); "Invite a colleague"; sign-out; account
-  deletion.
+  (`POST /me/password`: the current password and the new one twice; a wrong current password answers 422, and
+  after 5 of them per player in 15 minutes the form answers 429 without checking it, like sign-in); "Invite a
+  colleague"; sign-out; account deletion.
 - Deleting anonymises the account: `deleted_at` is set, the name becomes "Former player" and `name_key` the
   placeholder `former-{id}` (so any number of accounts can be deleted), and the password hash, the admin flag, the
   player's reset links and the unused invites they made are removed. The browser is signed out. The matches stay,

@@ -32,6 +32,10 @@ class AuthError(ValueError):
     """A refused sign-in step; the message is meant for the person who asked."""
 
 
+class WrongPasswordError(AuthError):
+    """The current password given to change it is wrong (the guess `/me/password` rate-limits)."""
+
+
 class JoinLinkError(AuthError):
     """The join link used for registration is gone (renewed poster, used invite)."""
 
@@ -208,9 +212,12 @@ def reset_password(db: Session, raw: str, password: str) -> Player:
 
 
 def change_password(db: Session, player: Player, current: str, new: str) -> None:
-    """Replace `player`'s password; raises `AuthError` unless `current` is right and `new` is acceptable."""
+    """Replace `player`'s password.
+
+    Raises `WrongPasswordError` unless `current` is right, and `AuthError` unless `new` is acceptable.
+    """
     if not passwords.verify(player.password_hash, current):
-        raise AuthError("Your current password is wrong.")
+        raise WrongPasswordError("Your current password is wrong.")
     try:
         passwords.check_new(new)
     except passwords.PasswordError as err:

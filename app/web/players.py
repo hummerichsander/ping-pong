@@ -97,12 +97,20 @@ def password_change(
     password: Annotated[str, Form()] = "",
     password2: Annotated[str, Form()] = "",
 ):
-    """Change the password; it needs the current one. A refusal answers 422 and changes nothing."""
+    """Change the password; it needs the current one. A refusal answers 422 and changes nothing; after
+    `FAILS_PER_NAME` wrong current passwords in 15 minutes it answers 429, like sign-in."""
+    limiter, key = request.app.state.password_limiter, str(user.id)
+    if limiter.blocked(key):
+        return _settings_page(
+            request, user, 429, password_error="Too many tries. Wait a few minutes and try again."
+        )
     try:
         if password != password2:
             raise auth.AuthError("The two new passwords don't match.")
         auth.change_password(db, user, current, password)
     except auth.AuthError as err:
+        if isinstance(err, auth.WrongPasswordError):
+            limiter.hit(key)
         return _settings_page(request, user, 422, password_error=str(err))
     return RedirectResponse(request.scope.get("root_path", "") + "/me?saved=password", status_code=303)
 

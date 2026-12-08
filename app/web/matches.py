@@ -15,7 +15,7 @@ from app.models import Player
 from app.services import matches as service
 from app.services import queries
 from app.timeutil import to_local, utcnow
-from app.web.deps import CurrentUser, is_admin, require_user
+from app.web.deps import CurrentUser, form_id, is_admin, require_user
 
 router = APIRouter(prefix="/matches", include_in_schema=False)
 
@@ -46,10 +46,9 @@ class Entry:
     @classmethod
     def from_form(cls, form: FormData) -> "Entry":
         """Read the form; a malformed opponent is dropped (refused later), a malformed format means 5."""
-        opponent = str(form.get("opponent", "")).strip()
         best_of = str(form.get("best_of", "")).strip()
         return cls(
-            opponent_id=int(opponent) if opponent.isdecimal() else None,
+            opponent_id=form_id(form.get("opponent")),
             best_of=int(best_of) if best_of.isdecimal() else DEFAULT_FORMAT,
             quick=form.get("quick") is not None,
             games=[
@@ -175,9 +174,9 @@ def _tier_note(before: tiers.Tier, after: tiers.Tier) -> tuple[str, str]:
 
 
 @router.get("/new", response_class=HTMLResponse, name="record")
-def record_form(request: Request, db: Db, user: User, opponent: int | None = None) -> HTMLResponse:
-    """The record form; `?opponent=` picks someone in advance."""
-    entry = Entry(opponent_id=opponent)
+def record_form(request: Request, db: Db, user: User, opponent: str = "") -> HTMLResponse:
+    """The record form; `?opponent=` picks someone in advance (anything but a player id is ignored)."""
+    entry = Entry(opponent_id=form_id(opponent))
     return _render(request, "matches/new.html", **_form_context(db, request.app.state.settings, user, entry))
 
 

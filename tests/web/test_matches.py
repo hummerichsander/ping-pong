@@ -145,6 +145,15 @@ def test_reject_no_or_unknown_opponent(client, db, players):
     assert db.scalars(select(Match)).first() is None
 
 
+@pytest.mark.parametrize("opponent", ["9" * 30, "\u0662"])
+def test_reject_an_opponent_id_sqlite_cannot_store(client, db, players, opponent):
+    data = {"opponent": opponent, "best_of": "1", "g1_me": "11", "g1_opp": "5"}
+    assert client.post("/matches", data=data).status_code == 422
+    assert client.post("/matches/preview", data=data).status_code == 200
+    assert client.get("/matches/new", params={"opponent": opponent}).status_code == 200
+    assert db.scalars(select(Match)).first() is None
+
+
 def test_cannot_play_yourself(client, db, players):
     ada, _ = players
     assert client.post("/matches", data=entry(ada, **THREE_ONE)).status_code == 422

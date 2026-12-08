@@ -87,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.name_limiter = RateLimiter(FAILS_PER_NAME, FAIL_WINDOW_S)
     app.state.ip_limiter = RateLimiter(FAILS_PER_IP, FAIL_WINDOW_S)
+    app.state.password_limiter = RateLimiter(FAILS_PER_NAME, FAIL_WINDOW_S)  # /me/password, by player id
 
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _server_error)
