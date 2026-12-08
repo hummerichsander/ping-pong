@@ -392,13 +392,15 @@ def test_contact_hidden_when_signed_out(client, db, settings, ada):
     page = anon.get(f"/players/{ada.id}")
     assert page.status_code == 200
     assert "Room 4.12" not in page.text and "How to reach me" not in page.text
-    # A deleted player's profile shows no line, even if a value were left behind.
+    # A deleted player's profile shows no line to a signed-in viewer, even if a value were left behind.
     db.expire_all()
     row = db.get(Player, ada.id)
     players.delete_account(db, settings, row)
     row.contact = "Room 4.12"
     db.commit()
-    assert "Room 4.12" not in client.get(f"/players/{ada.id}").text
+    login(client, "Bob")
+    page = client.get(f"/players/{ada.id}")
+    assert "Former player" in page.text and "Room 4.12" not in page.text
 
 
 def test_contact_is_escaped_and_not_linked(client, ada):

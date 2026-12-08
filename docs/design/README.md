@@ -149,12 +149,14 @@ removed from the address so a reload doesn't replay it.
 ## Profile and settings
 
 No mockups. `players/profile.html` is a `.ds` header card (avatar with `view-transition-name: player-{id}`, name,
-tier badge, rank, big rating), the rating chart in a `.panel` (`macros/charts.html`: faint tier bands with their
+tier badge, rank, big rating; below 900 px the rating and the points to the next tier take a row of their own under
+the avatar, so a long contact line or tier name doesn't squeeze the name), the rating chart in a `.panel` (`macros/charts.html`: faint tier bands with their
 names, dashed floors, a halftone area, a self-drawing line, an orange end dot), `.stat` cards, `.award-card`s for
 nemesis and favourite, the `.lb` table for head to head, a `.shelf` of award coins (locked ones dashed and
 greyed) and the Home match rows. `players/settings.html` reuses the onboarding picker and the `<dialog class="confirm">`
-pattern (with a `<noscript>` form) for deleting the account. Below the look form come "How to reach me" (`#contact-h`: one text field with a hint and its own Save; the line shows on the profile head card as a muted `.pf-contact`, to signed-in viewers only), "Change password" (current,
-new, repeat; `?saved=password` shows a `.flash-success`) and "Invite a colleague", whose button posts to
+pattern (with a `<noscript>` form) for deleting the account. Below the look form come "How to reach me"
+(`#contact-h`: one text field with a hint and its own Save; the line shows on the profile head card as a muted
+`.pf-contact`, to signed-in viewers only), "Change password" (current, new, repeat; `?saved=password` shows a `.flash-success`) and "Invite a colleague", whose button posts to
 `players/invite.html`: a `.qr-invite` QR code 280 px wide, "Works once, until HH:MM", the link in a `.copy-row`,
 "New code". `auth/reset.html` is the new-password card (twice) or a "This link doesn't work" card.
 

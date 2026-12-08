@@ -178,7 +178,13 @@ def test_privacy_page(client, settings):
     assert response.status_code == 200
     html = response.text
     needles = ("Display name", "Password", "Avatar", "Matches", "Sign-in times", "Nothing else")
-    for needle in (*needles, "How to reach me", "Up for a game?", "end of the day"):
+    for needle in (
+        *needles,
+        "How to reach me",
+        "Up for a game?",
+        "end of the day",
+        "the next time anyone opens a page",
+    ):
         assert needle in html, needle
     assert "no way to contact you" not in html
 

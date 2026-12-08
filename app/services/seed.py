@@ -44,6 +44,7 @@ NAMES = (
 QUICK_SHARE = 0.3
 DISPUTED = 2
 VOIDED = 1
+CONTACTS = ("Room 4.12", "@ada on Mattermost", "Office 2.07, mornings")
 
 
 class SeedError(ValueError):
@@ -62,9 +63,6 @@ def reset_tables(engine: Engine) -> None:
     """Drop and recreate every table from the models."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-
-
-CONTACTS = ("Room 4.12", "@ada on Mattermost", "Office 2.07, mornings")
 
 
 def _seed_board(db: Session, settings: Settings, people: list[Player], now: datetime) -> None:
