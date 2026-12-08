@@ -20,7 +20,17 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 from app.timeutil import utcnow
 
-__all__ = ["Base", "Game", "Match", "Player", "PlayerAward", "RatingChange", "Token"]
+__all__ = [
+    "Base",
+    "Game",
+    "GamePost",
+    "GameResponse",
+    "Match",
+    "Player",
+    "PlayerAward",
+    "RatingChange",
+    "Token",
+]
 
 
 class Player(Base):
@@ -36,6 +46,7 @@ class Player(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     invited_by_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
+    contact: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -168,3 +179,42 @@ class PlayerAward(Base):
     code: Mapped[str] = mapped_column(String(40))
     match_id: Mapped[int] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"))
     earned_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class GamePost(Base):
+    """A player's open "Up for a game?" post, one per player. `starts_at` is None for "Now"; `ends_at` is the
+    window's end or the next local midnight. Ended posts are never read and are deleted by
+    `services.board.purge_expired`."""
+
+    __tablename__ = "game_posts"
+    __table_args__ = (UniqueConstraint("player_id", name="uq_game_posts_player"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id", ondelete="CASCADE"))
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ends_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    note: Mapped[str | None] = mapped_column(String(140))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    player: Mapped[Player] = relationship()
+    responses: Mapped[list["GameResponse"]] = relationship(
+        order_by="[GameResponse.created_at, GameResponse.id]",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class GameResponse(Base):
+    """One player's "I'm in" on a post; `seen_at` is when the poster opened the board after it."""
+
+    __tablename__ = "game_responses"
+    __table_args__ = (UniqueConstraint("post_id", "player_id", name="uq_game_responses_post_player"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("game_posts.id", ondelete="CASCADE"))
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    player: Mapped[Player] = relationship()

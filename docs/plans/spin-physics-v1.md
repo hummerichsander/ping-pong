@@ -1541,7 +1541,7 @@ provides or answers for the app or its data. "The institute's new table tennis t
 
 ## U. Up for a game?
 
-### U1. Board data: posts, responses, the contact column, expiry and cleanup (sonnet + review)
+### U1. Board data: posts, responses, the contact column, expiry and cleanup (sonnet + review) — **done**
 
 - **Touches:**
   - `app/models.py` (`__all__` 23; `Player` 26–53 gets `contact`; new `GamePost`, `GameResponse` at the end),

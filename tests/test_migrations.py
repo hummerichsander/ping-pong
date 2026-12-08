@@ -219,6 +219,89 @@ def test_0002_downgrade_restores_email_and_login_tokens(tmp_path, monkeypatch):
     command.upgrade(config, "head")  # and up once more
 
 
+PLAYER_0003 = (
+    "INSERT INTO players (id, display_name, name_key, avatar_color, avatar_face, created_at, rating,"
+    " matches_played, wins, losses, streak, best_streak)"
+    " VALUES (:id, :n, :n, 'orange', 'happy', '2026-01-01', 1000, 0, 0, 0, 0, 0)"
+)
+
+
+def test_0003_upgrade_downgrade(tmp_path, monkeypatch):
+    """The board adds a column and two tables; going back drops them and keeps every player."""
+    url = f"sqlite:///{tmp_path / 'migrated.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = alembic_config()
+    command.upgrade(config, "0002")
+    engine = make_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(PLAYER_0003), [{"id": 1, "n": "ada"}, {"id": 2, "n": "bob"}])
+        command.upgrade(config, "head")
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT COUNT(*) FROM players WHERE contact IS NULL")).scalar() == 2
+            conn.execute(text("UPDATE players SET contact = 'room 2.14' WHERE id = 1"))
+            conn.execute(
+                text(
+                    "INSERT INTO game_posts (id, player_id, ends_at, created_at, updated_at)"
+                    " VALUES (1, 1, '2026-01-02', '2026-01-01', '2026-01-01')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO game_responses (post_id, player_id, created_at) VALUES (1, 2, '2026-01-01')"
+                )
+            )
+        assert {"game_posts", "game_responses"} <= set(inspect(engine).get_table_names())
+        indexes = {i["name"] for i in inspect(engine).get_indexes("game_posts")}
+        assert "ix_game_posts_ends_at" in indexes
+        command.downgrade(config, "0002")
+        inspector = inspect(engine)
+        assert not {"game_posts", "game_responses"} & set(inspector.get_table_names())
+        assert "contact" not in {c["name"] for c in inspector.get_columns("players")}
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT name_key FROM players ORDER BY id")).scalars().all() == [
+                "ada",
+                "bob",
+            ]
+        command.upgrade(config, "head")
+        assert "contact" in {c["name"] for c in inspect(engine).get_columns("players")}
+    finally:
+        engine.dispose()
+
+
+def test_0003_cascades_and_unique(tmp_path, monkeypatch):
+    """`compare_metadata` ignores `ondelete`; test the cascades and unique keys on the migrated file."""
+    url = f"sqlite:///{tmp_path / 'migrated.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(alembic_config(), "head")
+    engine = make_engine(url)
+    post = (
+        "INSERT INTO game_posts (id, player_id, ends_at, created_at, updated_at)"
+        " VALUES (:id, :p, '2026-01-02', '2026-01-01', '2026-01-01')"
+    )
+    response = "INSERT INTO game_responses (post_id, player_id, created_at) VALUES (:post, :p, '2026-01-01')"
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(PLAYER_0003), [{"id": i, "n": f"p{i}"} for i in (1, 2, 3)])
+            conn.execute(text(post), {"id": 1, "p": 1})
+            conn.execute(text(post), {"id": 2, "p": 2})
+            conn.execute(text(response), [{"post": 1, "p": 2}, {"post": 1, "p": 3}, {"post": 2, "p": 3}])
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(text(post), {"id": 3, "p": 1})  # a second post for one player
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(text(response), {"post": 1, "p": 2})  # the same response twice
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM game_posts WHERE id = 1"))
+            left = conn.execute(text("SELECT post_id, player_id FROM game_responses")).all()
+            assert left == [(2, 3)]  # the post's responses went with it
+            conn.execute(text("DELETE FROM players WHERE id = 3"))
+            assert conn.execute(text("SELECT COUNT(*) FROM game_responses")).scalar() == 0
+            conn.execute(text("DELETE FROM players WHERE id = 2"))
+            assert conn.execute(text("SELECT COUNT(*) FROM game_posts")).scalar() == 0
+    finally:
+        engine.dispose()
+
+
 def test_tokens_table_checks_kind_and_hash(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'migrated.db'}")
     command.upgrade(alembic_config(), "head")

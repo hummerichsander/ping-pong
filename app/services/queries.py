@@ -11,7 +11,7 @@ from app.domain import elo, semesters, tiers
 from app.domain.awards import AWARDS, Award
 from app.domain.semesters import Semester
 from app.domain.tiers import TIERS, Progress, Tier
-from app.models import Game, Match, Player, PlayerAward, RatingChange
+from app.models import Game, GamePost, GameResponse, Match, Player, PlayerAward, RatingChange
 from app.services.matches import DISPUTE_WINDOW
 from app.timeutil import to_local, utcnow
 
@@ -1059,19 +1059,21 @@ def archive(db: Session, settings: Settings, semester: Semester) -> Archive:
 
 @dataclass(frozen=True)
 class Badges:
-    """The two header badges.
+    """The header badges.
 
     `new_matches` are the ids, oldest first, of matches against the player that they can still dispute
-    and haven't opened; `disputes` is the number of disputed matches, counted for admins only.
+    and haven't opened; `disputes` is the number of disputed matches, counted for admins only;
+    `new_responses` is the number of "I'm in" responses on the player's open board post they haven't seen.
     """
 
     new_matches: list[int]
     disputes: int
+    new_responses: int
 
 
 def badges(db: Session, player: Player, admin: bool, now: datetime) -> Badges:
-    """What to badge in `player`'s header at `now` (Decision 32): unseen disputable matches and, for admins,
-    open disputes."""
+    """What to badge in `player`'s header at `now` (Decisions 32, 48): unseen disputable matches, for admins
+    open disputes, and unseen responses on the player's open board post."""
     new_matches = list(
         db.scalars(
             select(Match.id)
@@ -1090,4 +1092,13 @@ def badges(db: Session, player: Player, admin: bool, now: datetime) -> Badges:
         if admin
         else 0
     )
-    return Badges(new_matches, disputes)
+    new_responses = (
+        db.scalar(
+            select(func.count())
+            .select_from(GameResponse)
+            .join(GamePost, GamePost.id == GameResponse.post_id)
+            .where(GamePost.player_id == player.id, GamePost.ends_at > now, GameResponse.seen_at.is_(None))
+        )
+        or 0
+    )
+    return Badges(new_matches, disputes, new_responses)

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import write
-from app.models import Player, Token
+from app.models import GamePost, GameResponse, Player, Token
 from app.services.auth import (
     AVATAR_COLORS,
     AVATAR_FACES,
@@ -52,10 +52,11 @@ def update_profile(
 
 
 def delete_account(db: Session, settings: Settings, player: Player) -> None:
-    """Anonymise `player`: `deleted_at` is set, the password hash, the admin flag, the player's reset links
-    and the unused invites they made are removed, the name becomes "Former player" and `name_key` the
-    placeholder `former-{id}`, which keeps the unique key free for the next deleted account. Matches stay as
-    they are, so no rating changes and no rebuild is needed.
+    """Anonymise `player`: `deleted_at` is set, the password hash, the admin flag, the "how to reach me" line,
+    the player's reset links, their board post and responses, and the unused invites they made are removed,
+    the name becomes "Former player" and `name_key` the placeholder `former-{id}`, which keeps the unique key
+    free for the next deleted account. Matches stay as they are, so no rating changes and no rebuild is
+    needed.
 
     The caller clears the session. Raises `AuthError` for the admin from the environment, which the server
     owns; nothing changes then.
@@ -70,12 +71,18 @@ def delete_account(db: Session, settings: Settings, player: Player) -> None:
 
 
 def anonymise(db: Session, row: Player) -> None:
-    """Turn `row` into a deleted "Former player", as `delete_account` describes. The caller holds `write(db)`;
+    """Turn `row` into a deleted "Former player", as `delete_account` describes, which includes the "how to
+    reach me" line and every board post and response of the player. The caller holds `write(db)`;
     `merge_players` uses it too."""
     db.execute(delete(Token).where(Token.kind == "reset", Token.player_id == row.id))
     db.execute(
         delete(Token).where(Token.kind == "invite", Token.created_by_id == row.id, Token.used_at.is_(None))
     )
+    posts = select(GamePost.id).where(GamePost.player_id == row.id)
+    db.execute(delete(GameResponse).where(GameResponse.post_id.in_(posts)))
+    db.execute(delete(GameResponse).where(GameResponse.player_id == row.id))
+    db.execute(delete(GamePost).where(GamePost.player_id == row.id))
+    row.contact = None
     row.deleted_at = utcnow()
     row.password_hash = None
     row.is_admin = False
