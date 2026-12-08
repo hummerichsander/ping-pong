@@ -511,3 +511,79 @@ def test_signed_in_user_shows_in_header(client, probe):
 
     html = client.get("/_probe/page").text
     assert "Your profile: Ann" in html
+
+
+def reset_path(client, name="Ada", password=PASSWORD, **kwargs) -> str:
+    """A reset link path for a player (made, with a password, when missing)."""
+    with client.app.state.sessionmaker() as db:
+        player = auth.find_by_name(db, name)
+        if player is None:
+            player = make_player(db, name, password=password)
+            db.commit()
+        return f"/auth/reset?t={auth.create_reset(db, player, **kwargs)}"
+
+
+def test_reset_flow_sets_password_once_and_signs_in(client, probe, db):
+    path = reset_path(client)
+    page = client.get(path)
+    assert page.status_code == 200 and 'name="password2"' in page.text
+    token = path.split("t=")[1]
+    data = {"t": token, "password": "a new password", "password2": "a new password"}
+    response = client.post("/auth/reset", data=data, follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/"
+    assert client.get("/_probe/user").json() == {"name": "Ada"}
+    assert sign_in(client, "Ada", "a new password").status_code == 303
+    assert sign_in(client, "Ada", PASSWORD).status_code == 422
+    assert client.post("/auth/reset", data=data).status_code == 400  # used up
+
+
+def test_reset_get_does_not_consume(client, db):
+    path = reset_path(client)
+    for _ in range(3):
+        assert client.get(path).status_code == 200
+    assert db.scalar(select(Token.used_at).where(Token.kind == "reset")) is None
+
+
+def test_reset_expired(client, db):
+    path = reset_path(client)
+    token = db.scalar(select(Token).where(Token.kind == "reset"))
+    token.expires_at = utcnow() - timedelta(minutes=1)  # 7 days and 1 minute old
+    db.commit()
+    page = client.get(path)
+    assert page.status_code == 400 and "doesn't work" in page.text
+    token_value = path.split("t=")[1]
+    data = {"t": token_value, "password": "a new password", "password2": "a new password"}
+    assert client.post("/auth/reset", data=data).status_code == 400
+
+
+def test_reset_deleted_player(client, db):
+    path = reset_path(client)
+    db.scalar(select(Player).where(Player.name_key == "ada")).deleted_at = utcnow()
+    db.commit()
+    assert client.get(path).status_code == 400
+
+
+@pytest.mark.parametrize("path", ["/auth/reset", "/auth/reset?t=", "/auth/reset?t=nope"])
+def test_reset_bad_or_missing_token(client, path):
+    assert client.get(path).status_code == 400
+
+
+def test_reset_replaces_older(client):
+    first = reset_path(client)
+    second = reset_path(client)
+    assert client.get(first).status_code == 400
+    assert client.get(second).status_code == 200
+
+
+def test_reset_mismatch_and_short_keep_the_link(client, db):
+    path = reset_path(client)
+    token = path.split("t=")[1]
+    for password, password2, text in [
+        ("a new password", "another one", "match"),
+        ("short", "short", "8 to 256"),
+    ]:
+        response = client.post("/auth/reset", data={"t": token, "password": password, "password2": password2})
+        assert response.status_code == 422 and text in response.text
+        assert f'value="{token}"' in response.text
+    assert client.get(path).status_code == 200
+    assert sign_in(client, "Ada", PASSWORD).status_code == 303  # the old password still works

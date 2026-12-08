@@ -722,7 +722,7 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
    `admin=True` sets `is_admin` in the database; `make_player(..., password=None, admin=False)`. Rewrite both
    `test_auth.py`, keeping the Origin, `next`, `require_user`, htmx, faces, root-path and logout tests.
 
-### A4. Posters, invites, reset links and password change (sonnet + review)
+### A4. Posters, invites, reset links and password change (sonnet + review) — **done**
 
 - **Touches:** `app/services/auth.py` (new reset and change-password functions), `app/services/admin.py`,
   `app/web/admin.py`, `app/web/auth.py`, `app/web/players.py` (`settings_form` 56–59 and new routes),

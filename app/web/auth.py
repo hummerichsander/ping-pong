@@ -151,6 +151,39 @@ def welcome_submit(
     return _redirect(request, "/")
 
 
+def _reset_page(request: Request, token: str, status_code: int = 200, error: str | None = None):
+    return _render(request, "auth/reset.html", status_code, token=token, error=error, invalid=False)
+
+
+@router.get("/reset", response_class=HTMLResponse, name="reset")
+def reset_form(request: Request, db: Db, t: str = ""):
+    """The new-password form for a reset link; the link isn't used up here."""
+    if auth.reset_token(db, t) is None:
+        return _render(request, "auth/reset.html", 400, token="", error=None, invalid=True)
+    return _reset_page(request, t)
+
+
+@router.post("/reset", response_class=HTMLResponse, name="reset_submit")
+def reset_submit(
+    request: Request,
+    db: Db,
+    t: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+    password2: Annotated[str, Form()] = "",
+):
+    """Set the new password, use the link up and sign in."""
+    if auth.reset_token(db, t) is None:
+        return _render(request, "auth/reset.html", 400, token="", error=None, invalid=True)
+    try:
+        if password != password2:
+            raise auth.AuthError("The two passwords don't match.")
+        player = auth.reset_password(db, t, password)
+    except auth.AuthError as err:
+        return _reset_page(request, t, 422, str(err))
+    _sign_in(request, player)
+    return _redirect(request, "/")
+
+
 @router.get("/faces", response_class=HTMLResponse, name="faces")
 def faces(request: Request, color: str = "", face: str = ""):
     """The avatar preview and face grid in a colour; an htmx fragment."""

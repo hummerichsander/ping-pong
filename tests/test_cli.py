@@ -6,12 +6,14 @@ import sys
 from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from app import cli
-from app.models import Match, Player
+from app.models import Match, Player, Token
 from app.timeutil import utcnow
+from tests.factories import make_player
 
 
 @pytest.fixture
@@ -134,3 +136,79 @@ def test_cli_help_names_itp_open(run, capsys):
     with pytest.raises(SystemExit):
         run("--help")
     assert "ITP Open" in capsys.readouterr().out
+
+
+@pytest.fixture
+def tables(app):
+    """The test database with its tables (what `alembic upgrade` gives a real one)."""
+    return app
+
+
+def _add_player(db, name="Ada", **kwargs):
+    player = make_player(db, name, **kwargs)
+    db.commit()
+    return player
+
+
+def test_cli_poster_link_lets_the_first_player_register(run, settings, tables, capsys):
+    assert run("poster-link") == 0
+    link = capsys.readouterr().out.strip()
+    assert link.startswith("http://testserver/join?t=")
+    assert run("poster-link") == 0 and capsys.readouterr().out.strip() == link  # the same poster
+    with TestClient(tables, headers={"Origin": "http://testserver"}) as client:
+        assert client.get(link.removeprefix("http://testserver"), follow_redirects=False).status_code == 303
+        data = {"name": "Ada", "color": "sky", "face": "cool", "password": "correct horse"}
+        response = client.post("/auth/welcome", data={**data, "password2": "correct horse"})
+        assert response.status_code == 200
+    assert run("make-admin", " ADA ") == 0
+    assert "Ada is an admin" in capsys.readouterr().out
+    with TestClient(tables, headers={"Origin": "http://testserver"}) as client:
+        client.post("/auth/login", data={"name": "Ada", "password": "correct horse"})
+        assert client.get("/admin").status_code == 200
+
+
+def test_cli_poster_renew(run, settings, tables, capsys):
+    run("poster-link")
+    old = capsys.readouterr().out.strip()
+    assert run("poster-link", "--renew") == 0
+    new = capsys.readouterr().out.strip()
+    assert new != old
+    with TestClient(tables, headers={"Origin": "http://testserver"}) as client:
+        assert client.get(old.removeprefix("http://testserver")).status_code == 400
+        assert client.get(new.removeprefix("http://testserver"), follow_redirects=False).status_code == 303
+
+
+def test_cli_reset_link_sets_a_password_once(run, settings, tables, db, capsys):
+    _add_player(db, "Ada")
+    assert run("reset-link", "ada") == 0
+    link = capsys.readouterr().out.strip()
+    assert link.startswith("http://testserver/auth/reset?t=")
+    path = link.removeprefix("http://testserver")
+    with TestClient(tables, headers={"Origin": "http://testserver"}) as client:
+        assert client.get(path).status_code == 200
+        data = {"t": path.split("t=")[1], "password": "brand new pass", "password2": "brand new pass"}
+        assert client.post("/auth/reset", data=data, follow_redirects=False).status_code == 303
+        assert client.post("/auth/reset", data=data).status_code == 400
+
+
+def test_cli_reset_link_days(run, tables, db, capsys):
+    _add_player(db, "Ada")
+    assert run("reset-link", "Ada", "--days", "2") == 0
+    capsys.readouterr()
+    expires = db.scalar(select(Token.expires_at).where(Token.kind == "reset"))
+    assert timedelta(days=1, hours=23) < expires - utcnow() < timedelta(days=2, minutes=1)
+    assert run("reset-link", "Ada", "--days", "0") == 1
+
+
+@pytest.mark.parametrize("command", ["make-admin", "reset-link"])
+def test_cli_unknown_name(run, tables, db, capsys, command):
+    gone = _add_player(db, "Gone", admin=False)
+    gone.deleted_at = utcnow()
+    db.commit()
+    _add_player(db, "Ada")
+    for name in ("Nobody", "Gone"):
+        assert run(command, name) == 1
+        assert "no player named" in capsys.readouterr().err
+    db.expire_all()
+    assert not any(p.is_admin for p in db.scalars(select(Player)))
+    assert db.scalar(select(Token.id)) is None

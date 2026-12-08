@@ -48,7 +48,7 @@ def admin_routes(app):
 
 
 def test_admin_routes_exist(app):
-    assert len(admin_routes(app)) == 5  # A4 adds the poster, resets and admins routes
+    assert len(admin_routes(app)) == 8  # A5 adds the admins routes
 
 
 def test_admin_routes_hidden(app, client):
@@ -341,3 +341,77 @@ def test_merge_moves_tokens_and_drops_reset_links(admin, db):
     db.expire_all()
     left = db.scalars(select(Token).where(Token.kind != "poster")).all()
     assert [(t.kind, t.created_by_id) for t in left] == [("invite", keep.id)]  # the invite lives on
+
+
+def test_poster_page_has_one_qr_of_the_join_link(admin, db):
+    page = admin.get("/admin/poster")
+    assert page.status_code == 200 and page.text.count("<svg") >= 2  # the sprite and the QR code
+    token = db.scalar(select(Token.plain).where(Token.kind == "poster"))
+    assert f"http://testserver/join?t={token}" in page.text
+    assert "Join the ITP Open ladder" in page.text
+    assert admin.get("/admin/poster").text.count(token) == page.text.count(token)  # same poster again
+
+
+def test_poster_prints_without_chrome():
+    css = Path("app/static/css/app.css").read_text()
+    printed = css[css.index("@media print") :]
+    for selector in (".site-header", ".site-footer", ".tabbar"):
+        assert selector in printed
+    assert "A4" in printed
+
+
+def test_renew_makes_the_old_link_fail(admin, db):
+    admin.get("/admin/poster")
+    old = db.scalar(select(Token.plain).where(Token.kind == "poster"))
+    visitor = anonymous_client(admin)
+    assert visitor.get(f"/join?t={old}", follow_redirects=False).status_code == 303
+    response = admin.post("/admin/poster/renew", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/admin?renewed=1"
+    assert "old poster has stopped working" in admin.get("/admin?renewed=1").text
+    assert visitor.get(f"/join?t={old}").status_code == 400
+    db.expire_all()
+    new = db.scalar(select(Token.plain).where(Token.kind == "poster"))
+    assert new != old and visitor.get(f"/join?t={new}", follow_redirects=False).status_code == 303
+
+
+def test_admin_page_offers_poster_and_reset(admin):
+    page = admin.get("/admin").text
+    assert 'href="/admin/poster"' in page and 'action="/admin/poster/renew"' in page
+    assert 'action="/admin/resets"' in page and 'data-confirm="renew-dialog"' in page
+
+
+def test_reset_link_from_admin_resets_once_and_signs_in(admin, db):
+    ada = make_player(db, "Ada", password="old password")
+    db.commit()
+    page = admin.post("/admin/resets", data={"player": str(ada.id)})
+    assert page.status_code == 200 and 'data-copy="reset-link"' in page.text and "Reset link for" in page.text
+    path = re.search(r'value="http://testserver(/auth/reset\?t=[^"]+)"', page.text).group(1)
+    assert page.text.count("<svg") >= 3  # sprite, avatar of the header and the QR code
+    visitor = anonymous_client(admin)
+    token = path.split("t=")[1]
+    data = {"t": token, "password": "a new password", "password2": "a new password"}
+    assert visitor.post("/auth/reset", data=data, follow_redirects=False).status_code == 303
+    assert visitor.get("/me").status_code == 200  # signed in as Ada
+    assert anonymous_client(admin).post("/auth/reset", data=data).status_code == 400
+
+
+def test_reset_link_shown_only_by_the_post(admin, db):
+    ada = make_player(db, "Ada", password="x" * 9)
+    db.commit()
+    admin.post("/admin/resets", data={"player": str(ada.id)})
+    assert "/auth/reset?t=" not in admin.get("/admin").text
+
+
+@pytest.mark.parametrize("player", ["", "abc", "999"])
+def test_reset_link_needs_a_player(admin, db, player):
+    response = admin.post("/admin/resets", data={"player": player})
+    assert response.status_code == 422 and "Pick a player" in response.text
+    assert db.scalar(select(Token.id).where(Token.kind == "reset")) is None
+
+
+def test_reset_link_for_a_deleted_player_is_refused(admin, db):
+    gone = make_player(db, "Gone")
+    gone.deleted_at = utcnow()
+    db.commit()
+    response = admin.post("/admin/resets", data={"player": str(gone.id)})
+    assert response.status_code == 422 and db.scalar(select(Token.id).where(Token.kind == "reset")) is None

@@ -24,6 +24,7 @@ NAME_MIN, NAME_MAX = 2, 24
 FORMER_NAME = "Former player"
 FAILS_PER_NAME, FAILS_PER_IP, FAIL_WINDOW_S = 5, 20, 900
 INVITE_TTL = timedelta(minutes=15)
+RESET_TTL = timedelta(days=7)
 JOIN_PENDING_S = 3600
 
 
@@ -157,6 +158,70 @@ def create_invite(db: Session, inviter: Player) -> str:
     """A single-use invite from `inviter`, valid for `INVITE_TTL` from the scan (only its hash is kept)."""
     with appdb.write(db):
         return _new_token(db, "invite", expires_at=utcnow() + INVITE_TTL, created_by=inviter)
+
+
+def create_reset(
+    db: Session, player: Player, created_by: Player | None = None, ttl: timedelta = RESET_TTL
+) -> str:
+    """A single-use password reset link for `player`, valid for `ttl`; their older unused ones are deleted.
+
+    Only the SHA-256 is stored; the raw token is returned once.
+    """
+    with appdb.write(db):
+        db.execute(
+            delete(Token).where(Token.kind == "reset", Token.player_id == player.id, Token.used_at.is_(None))
+        )
+        return _new_token(db, "reset", expires_at=utcnow() + ttl, created_by=created_by, player=player)
+
+
+def reset_token(db: Session, raw: str) -> Token | None:
+    """The unused, unexpired reset token for this raw value whose player is alive; nothing is used up."""
+    if not raw:
+        return None
+    token = db.scalar(select(Token).where(Token.token_hash == _hash(raw), Token.kind == "reset"))
+    if token is None or token.used_at is not None or token.expires_at <= utcnow():
+        return None
+    player = db.get(Player, token.player_id) if token.player_id else None
+    return token if player is not None and player.deleted_at is None else None
+
+
+def reset_password(db: Session, raw: str, password: str) -> Player:
+    """Set a new password with a reset link and use the link up, in one write; `last_login_at` is stamped.
+
+    Raises `AuthError` for a link that is unknown, used, expired or for a deleted player, and for a refused
+    password; nothing changes then.
+    """
+    try:
+        passwords.check_new(password)
+    except passwords.PasswordError as err:
+        raise AuthError(str(err)) from err
+    with appdb.write(db):
+        token = reset_token(db, raw)
+        if token is None:
+            raise AuthError("This link doesn't work any more.")
+        player = db.get(Player, token.player_id)
+        now = utcnow()
+        player.password_hash = passwords.hash_password(password)
+        player.last_login_at = now
+        token.used_at = now
+    return player
+
+
+def change_password(db: Session, player: Player, current: str, new: str) -> None:
+    """Replace `player`'s password; raises `AuthError` unless `current` is right and `new` is acceptable."""
+    if not passwords.verify(player.password_hash, current):
+        raise AuthError("Your current password is wrong.")
+    try:
+        passwords.check_new(new)
+    except passwords.PasswordError as err:
+        raise AuthError(str(err)) from err
+    with appdb.write(db):
+        player.password_hash = passwords.hash_password(new)
+
+
+def reset_url(settings: Settings, raw: str) -> str:
+    """The absolute reset link: `BASE_URL` (with any sub-path) plus `/auth/reset?t=…`."""
+    return f"{settings.base_url.rstrip('/')}/auth/reset?t={raw}"
 
 
 def _joinable(token: Token | None, *, check_expiry: bool = True) -> Token | None:

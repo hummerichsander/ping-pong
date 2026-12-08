@@ -246,3 +246,106 @@ def test_find_by_name_skips_deleted(db):
     db.commit()
     assert auth.find_by_name(db, "Ann") is None
     assert auth.find_by_name(db, "former-1") is None
+
+
+def reset_for(db, name="Ada", password="old password", **kwargs):
+    player = make_player(db, name, password=password)
+    db.commit()
+    return player, auth.create_reset(db, player, **kwargs)
+
+
+def test_reset_sets_password_once_and_stamps_login(db):
+    ada, raw = reset_for(db)
+    assert auth.reset_password(db, raw, "brand new pass").id == ada.id
+    assert passwords.verify(ada.password_hash, "brand new pass")
+    assert not passwords.verify(ada.password_hash, "old password")
+    assert ada.last_login_at is not None
+    with pytest.raises(AuthError):
+        auth.reset_password(db, raw, "another pass 1")
+    assert passwords.verify(ada.password_hash, "brand new pass")
+
+
+def test_reset_stores_only_the_hash(db):
+    _, raw = reset_for(db)
+    token = db.scalar(select(Token).where(Token.kind == "reset"))
+    assert token.plain is None and token.token_hash != raw
+
+
+def test_reset_replaces_older(db):
+    ada, first = reset_for(db)
+    second = auth.create_reset(db, ada)
+    assert auth.reset_token(db, first) is None
+    assert auth.reset_token(db, second) is not None
+    assert len(db.scalars(select(Token).where(Token.kind == "reset")).all()) == 1
+
+
+def test_reset_for_another_player_is_kept(db):
+    _, first = reset_for(db, "Ada")
+    _, second = reset_for(db, "Bob")
+    assert auth.reset_token(db, first) and auth.reset_token(db, second)
+
+
+def test_reset_expired(db):
+    ada, raw = reset_for(db, ttl=timedelta(days=7))
+    token = auth.reset_token(db, raw)
+    token.expires_at = utcnow() - timedelta(minutes=1)  # 7 days and 1 minute old
+    db.commit()
+    assert auth.reset_token(db, raw) is None
+    with pytest.raises(AuthError):
+        auth.reset_password(db, raw, "brand new pass")
+    assert passwords.verify(ada.password_hash, "old password")
+
+
+def test_reset_deleted_player(db):
+    ada, raw = reset_for(db)
+    ada.deleted_at = utcnow()
+    db.commit()
+    assert auth.reset_token(db, raw) is None
+    with pytest.raises(AuthError):
+        auth.reset_password(db, raw, "brand new pass")
+
+
+@pytest.mark.parametrize("raw", ["", "nope"])
+def test_reset_token_unknown(db, raw):
+    reset_for(db)
+    assert auth.reset_token(db, raw) is None
+
+
+def test_reset_token_ignores_other_kinds(db):
+    host = make_player(db, "Host")
+    db.commit()
+    assert auth.reset_token(db, auth.create_invite(db, host)) is None
+    assert auth.reset_token(db, auth.poster_token(db)) is None
+
+
+def test_reset_short_password_changes_nothing(db):
+    ada, raw = reset_for(db)
+    with pytest.raises(AuthError):
+        auth.reset_password(db, raw, "short")
+    assert auth.reset_token(db, raw) is not None
+    assert passwords.verify(ada.password_hash, "old password")
+
+
+def test_reset_url_uses_base_url(settings):
+    assert auth.reset_url(settings, "abc") == "http://testserver/auth/reset?t=abc"
+
+
+def test_change_password(db):
+    ada = make_player(db, "Ada", password="old password")
+    auth.change_password(db, ada, "old password", "new password")
+    assert passwords.verify(ada.password_hash, "new password")
+
+
+@pytest.mark.parametrize(("current", "new"), [("wrong one", "new password"), ("old password", "short")])
+def test_change_password_refused(db, current, new):
+    ada = make_player(db, "Ada", password="old password")
+    with pytest.raises(AuthError):
+        auth.change_password(db, ada, current, new)
+    assert passwords.verify(ada.password_hash, "old password")
+
+
+def test_change_password_without_a_password_is_refused(db):
+    ada = make_player(db, "Ada")
+    with pytest.raises(AuthError):
+        auth.change_password(db, ada, "", "new password")
+    assert ada.password_hash is None

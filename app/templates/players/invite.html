@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{#- An invite for a colleague: its QR code and link, once. Made by POST /me/invite. -#}
+{% set active = 'profile' %}
+{% block title %}Invite a colleague · ITP Open{% endblock %}
+{% block content %}
+<h1 class="page-h">Invite a colleague</h1>
+<section class="auth auth-wide card" aria-labelledby="invite-h">
+  <h2 class="section-h" id="invite-h">Let them scan this</h2>
+  <div class="qr qr-invite">{{ qr }}</div>
+  <p class="muted">Works once, until {{ until }}. Once they have scanned it they have an hour to finish signing up.</p>
+  <div class="copy-row">
+    <input id="invite-link" class="mono" type="text" readonly value="{{ link }}" aria-label="Invite link">
+    <button type="button" class="btn" data-copy="invite-link" hidden>Copy</button>
+  </div>
+  <div class="row-wrap">
+    <form method="post" action="{{ url_for('invite') }}"><button class="btn" type="submit">New code</button></form>
+    <a class="btn" href="{{ url_for('settings') }}">Back to settings</a>
+  </div>
+</section>
+{% endblock %}

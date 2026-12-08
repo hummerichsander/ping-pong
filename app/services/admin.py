@@ -3,17 +3,41 @@
 Match status changes and corrections are `app.services.matches.admin_set_status` and `admin_correct`.
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import write
 from app.models import Match, Player, PlayerAward, RatingChange, Token
-from app.services import ledger, players
+from app.services import auth, ledger, players
 
 
 class AdminError(ValueError):
     """A refused admin action; the message is meant for the admin."""
+
+
+@dataclass(frozen=True)
+class ResetLink:
+    """A password reset link made for `player`; `url` is shown to the admin once."""
+
+    player: Player
+    url: str
+    expires_at: datetime
+
+
+def create_reset_link(db: Session, settings: Settings, admin: Player, player: Player) -> ResetLink:
+    """A reset link for `player` made by `admin` (valid 7 days, works once; replaces their older one).
+
+    Raises `AdminError` for a deleted player.
+    """
+    if db.get(Player, player.id) is None or player.is_deleted:
+        raise AdminError("That player has deleted their account")
+    raw = auth.create_reset(db, player, created_by=admin)
+    token = auth.reset_token(db, raw)
+    return ResetLink(player=player, url=auth.reset_url(settings, raw), expires_at=token.expires_at)
 
 
 def live_players(db: Session) -> list[Player]:

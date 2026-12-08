@@ -1,9 +1,10 @@
-"""Command line: `seed`, `rebuild` and `backup`; see `python -m app.cli --help`."""
+"""Command line: seed, rebuild, backup, poster-link, make-admin and reset-link; see `--help`."""
 
 import argparse
 import sqlite3
 import sys
 from collections.abc import Sequence
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -11,9 +12,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.config import Settings, get_settings
-from app.db import WRITE_LOCK, Base, make_engine
+from app.db import WRITE_LOCK, Base, make_engine, write
 from app.models import Match
-from app.services import ledger, seed
+from app.services import auth, ledger, seed
 
 
 def main(argv: Sequence[str] | None = None, settings: Settings | None = None) -> int:
@@ -52,6 +53,23 @@ def _parser() -> argparse.ArgumentParser:
     )
     p_backup.add_argument("dest", type=Path, help="the file to write; it must not exist yet")
     p_backup.set_defaults(run=_backup)
+
+    p_poster = sub.add_parser(
+        "poster-link", help="print the table poster's join link (how the first player joins)"
+    )
+    p_poster.add_argument(
+        "--renew", action="store_true", help="replace the link; the old poster stops working"
+    )
+    p_poster.set_defaults(run=_poster_link)
+
+    p_admin = sub.add_parser("make-admin", help="make a player an admin")
+    p_admin.add_argument("name", help="the player's name, compared like at sign-in")
+    p_admin.set_defaults(run=_make_admin)
+
+    p_reset = sub.add_parser("reset-link", help="print a password reset link for a player")
+    p_reset.add_argument("name", help="the player's name, compared like at sign-in")
+    p_reset.add_argument("--days", type=int, default=7, help="how long the link works (default 7)")
+    p_reset.set_defaults(run=_reset_link)
     return parser
 
 
@@ -115,6 +133,52 @@ def _backup(args: argparse.Namespace, settings: Settings) -> int:
         dst.close()
     partial.replace(dest)
     print(f"Wrote {dest} ({dest.stat().st_size / 1024:.0f} KiB)")
+    return 0
+
+
+def _poster_link(args: argparse.Namespace, settings: Settings) -> int:
+    engine = make_engine(settings.database_url)
+    try:
+        with sessionmaker(engine, expire_on_commit=False)() as db:
+            raw = auth.renew_poster(db) if args.renew else auth.poster_token(db)
+    finally:
+        engine.dispose()
+    print(auth.join_url(settings, raw))
+    return 0
+
+
+def _make_admin(args: argparse.Namespace, settings: Settings) -> int:
+    engine = make_engine(settings.database_url)
+    try:
+        with sessionmaker(engine, expire_on_commit=False)() as db:
+            player = auth.find_by_name(db, args.name)
+            if player is None:
+                print(f"error: no player named {args.name!r}", file=sys.stderr)
+                return 1
+            with write(db):
+                player.is_admin = True
+            name = player.display_name
+    finally:
+        engine.dispose()
+    print(f"{name} is an admin")
+    return 0
+
+
+def _reset_link(args: argparse.Namespace, settings: Settings) -> int:
+    if args.days < 1:
+        print("error: --days must be at least 1", file=sys.stderr)
+        return 1
+    engine = make_engine(settings.database_url)
+    try:
+        with sessionmaker(engine, expire_on_commit=False)() as db:
+            player = auth.find_by_name(db, args.name)
+            if player is None:
+                print(f"error: no player named {args.name!r}", file=sys.stderr)
+                return 1
+            raw = auth.create_reset(db, player, ttl=timedelta(days=args.days))
+    finally:
+        engine.dispose()
+    print(auth.reset_url(settings, raw))
     return 0
 
 

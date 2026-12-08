@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Player
-from app.services import auth, players, queries
+from app.services import auth, players, qr, queries
+from app.timeutil import to_local
 from app.web.deps import CurrentUser, require_user
 
 router = APIRouter(include_in_schema=False)
@@ -35,6 +36,8 @@ def _settings_page(request: Request, user: Player, status_code: int = 200, **ove
         "name": user.display_name,
         "error": None,
         "saved": False,
+        "password_saved": False,
+        "password_error": None,
         **_picker_context(user.avatar_color, user.avatar_face),
         **overrides,
     }
@@ -54,9 +57,10 @@ def profile(request: Request, db: Db, user: CurrentUser, player_id: int) -> HTML
 
 
 @router.get("/me", response_class=HTMLResponse, name="settings")
-def settings_form(request: Request, user: User, saved: int = 0) -> HTMLResponse:
-    """Name, ball colour and face of the signed-in player, and deleting the account."""
-    return _settings_page(request, user, saved=bool(saved))
+def settings_form(request: Request, user: User, saved: str = "") -> HTMLResponse:
+    """Name, colour and face, change password, invite a colleague and deleting the account of the signed-in
+    player. `?saved=1` or `?saved=password` shows the matching confirmation."""
+    return _settings_page(request, user, saved=saved == "1", password_saved=saved == "password")
 
 
 @router.post("/me", response_class=HTMLResponse, name="settings_save")
@@ -82,3 +86,38 @@ def account_delete(request: Request, db: Db, user: User) -> Response:
     players.delete_account(db, request.app.state.settings, user)
     request.session.clear()
     return RedirectResponse(request.scope.get("root_path", "") + "/", status_code=303)
+
+
+@router.post("/me/password", response_class=HTMLResponse, name="password_change")
+def password_change(
+    request: Request,
+    db: Db,
+    user: User,
+    current: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+    password2: Annotated[str, Form()] = "",
+):
+    """Change the password; it needs the current one. A refusal answers 422 and changes nothing."""
+    try:
+        if password != password2:
+            raise auth.AuthError("The two new passwords don't match.")
+        auth.change_password(db, user, current, password)
+    except auth.AuthError as err:
+        return _settings_page(request, user, 422, password_error=str(err))
+    return RedirectResponse(request.scope.get("root_path", "") + "/me?saved=password", status_code=303)
+
+
+@router.post("/me/invite", response_class=HTMLResponse, name="invite")
+def invite(request: Request, db: Db, user: User) -> HTMLResponse:
+    """Make a single-use invite and show its QR code and link (POST: it creates a token)."""
+    settings = request.app.state.settings
+    raw = auth.create_invite(db, user)
+    link = auth.join_url(settings, raw)
+    token = auth.join_token(db, raw)
+    return _render(
+        request,
+        "players/invite.html",
+        link=link,
+        qr=qr.qr_svg(link, "Join ITP Open"),
+        until=to_local(token.expires_at, settings).strftime("%H:%M"),
+    )

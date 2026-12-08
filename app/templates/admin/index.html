@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{#- Admin: disputed matches, all matches with void and edit, the sign-in link form and the merge form.
+{#- Admin: disputed matches, all matches with void and edit, the table poster, the reset link form and the merge form.
     Plain on purpose; confirms are <dialog>s that stay hidden until app.js runs, with <noscript> forms instead. -#}
 {% from "macros/avatar.html" import player_avatar %}
 
@@ -87,6 +87,54 @@
   {% endif %}
   {% else %}
   <p class="empty">No matches yet.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="poster-h">
+  <h2 class="section-h" id="poster-h">Table poster</h2>
+  <p class="muted">Players join by scanning its QR code. The same poster works for everybody until you renew it; renewing stops the printed one at once.</p>
+  <div class="row-wrap">
+    <a class="btn btn-primary" href="{{ url_for('admin_poster') }}">Print poster</a>
+    <button type="button" class="btn" data-confirm="renew-dialog" hidden>Renew…</button>
+  </div>
+  <dialog id="renew-dialog" class="confirm" aria-labelledby="renew-title">
+    <form method="post" action="{{ url_for('admin_poster_renew') }}">
+      <h2 id="renew-title" class="section-h">Renew the poster link?</h2>
+      <p>The poster on the wall stops working at once. You have to print and hang the new one.</p>
+      <div class="row-wrap">
+        <button class="btn btn-primary" type="submit">Renew</button>
+        <button class="btn" type="submit" formmethod="dialog" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>
+    <form method="post" action="{{ url_for('admin_poster_renew') }}"><button class="btn" type="submit">Renew poster link</button></form>
+  </noscript>
+</section>
+
+<section aria-labelledby="reset-h">
+  <h2 class="section-h" id="reset-h">Reset link</h2>
+  <p class="muted">For a player who forgot their password. The link works once for 7 days and replaces an older one.</p>
+  {% if reset_error %}<p class="flash flash-error" role="alert">{{ reset_error }}</p>{% endif %}
+  <form class="rec" method="post" action="{{ url_for('admin_reset') }}">
+    <div class="field">
+      <label for="reset-player">Player</label>
+      <select id="reset-player" name="player" required>
+        <option value="">Choose a player</option>
+        {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Make reset link</button>
+  </form>
+  {% if reset %}
+  <div class="panel link-box">
+    <p class="flash flash-success" role="status">Reset link for <b>{{ reset.player.display_name }}</b>: shown only now, valid until {{ reset.expires_at | local_dt }}.</p>
+    <div class="copy-row">
+      <input id="reset-link" class="mono" type="text" readonly value="{{ reset.url }}" aria-label="Reset link">
+      <button type="button" class="btn" data-copy="reset-link" hidden>Copy</button>
+    </div>
+    <div class="qr qr-sm">{{ reset_qr }}</div>
+  </div>
   {% endif %}
 </section>
 

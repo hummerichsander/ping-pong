@@ -1,8 +1,10 @@
 """Profile page, settings and deleting an account."""
 
+import re
 from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.models import Match, Player, Token
@@ -205,3 +207,76 @@ def test_delete_two_accounts(client, db):
 def test_delete_needs_post_from_this_site(client, ada):
     assert client.post("/me/delete", headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.get("/me/delete").status_code == 405
+
+
+def test_invite_shows_qr_and_link(client, db, ada):
+    page = client.post("/me/invite")
+    assert page.status_code == 200
+    assert "<svg" in page.text and "Works once, until" in page.text and 'data-copy="invite-link"' in page.text
+    link = re.search(r'value="(http://testserver/join\?t=[^"]+)"', page.text).group(1)
+    token = db.scalar(select(Token).where(Token.kind == "invite"))
+    assert token.created_by_id == ada.id and token.plain is None
+    assert 'action="/me/invite"' in page.text  # the "New code" button
+    assert token.token_hash != link.split("t=")[1]
+
+
+def test_invite_needs_post(client, ada, db):
+    assert client.get("/me/invite").status_code == 405
+    assert db.scalar(select(Token.id).where(Token.kind == "invite")) is None
+
+
+def test_invite_needs_sign_in(client, db):
+    assert client.post("/me/invite", follow_redirects=False).status_code == 303
+    assert db.scalar(select(Token.id).where(Token.kind == "invite")) is None
+
+
+def test_invited_player_has_invited_by(client, db, ada):
+    page = client.post("/me/invite")
+    path = re.search(r'value="http://testserver(/join\?t=[^"]+)"', page.text).group(1)
+    newcomer = TestClient(client.app, headers={"Origin": "http://testserver"})
+    assert newcomer.get(path, follow_redirects=False).status_code == 303
+    data = {"name": "Bea", "color": "sky", "face": "cool", "password": "correct horse"}
+    response = newcomer.post("/auth/welcome", data={**data, "password2": "correct horse"})
+    assert response.status_code == 200 and response.url.path == "/"
+    assert db.scalar(select(Player.invited_by_id).where(Player.name_key == "bea")) == ada.id
+
+
+def test_settings_page_offers_invite_and_password(client, ada):
+    page = client.get("/me").text
+    assert 'action="/me/invite"' in page and 'action="/me/password"' in page
+
+
+def test_change_password(client, db, ada):
+    response = client.post(
+        "/me/password",
+        data={"current": "correct horse", "password": "a new password", "password2": "a new password"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303 and response.headers["location"] == "/me?saved=password"
+    assert "Password changed" in client.get("/me?saved=password").text
+    assert login(client, "Ada", password="a new password").id == ada.id
+
+
+def test_change_password_wrong_current(client, db, ada):
+    response = client.post(
+        "/me/password",
+        data={"current": "not it", "password": "a new password", "password2": "a new password"},
+    )
+    assert response.status_code == 422 and "current password is wrong" in response.text
+    assert login(client, "Ada").id == ada.id  # the old password still works
+
+
+@pytest.mark.parametrize(
+    ("password", "password2", "text"),
+    [("a new password", "different one", "match"), ("short", "short", "8 to 256")],
+)
+def test_change_password_refused_new(client, ada, password, password2, text):
+    response = client.post(
+        "/me/password", data={"current": "correct horse", "password": password, "password2": password2}
+    )
+    assert response.status_code == 422 and text in response.text
+    assert login(client, "Ada").id == ada.id
+
+
+def test_change_password_needs_sign_in(client):
+    assert client.post("/me/password", data={}, follow_redirects=False).status_code == 303

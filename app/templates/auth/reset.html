@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{#- A new password from a reset link an admin made. GET doesn't use the link up; the POST does. -#}
+{% block title %}New password · ITP Open{% endblock %}
+{% block content %}
+{% if invalid %}
+<section class="auth card">
+  <h1>This link doesn't work</h1>
+  <p class="muted">It may be used up or too old. Ask an admin for a new reset link.</p>
+  <p><a class="btn" href="{{ url_for('login') }}">Sign in</a></p>
+</section>
+{% else %}
+<section class="auth card">
+  <h1>Choose a new password</h1>
+  <form method="post" action="{{ url_for('reset_submit') }}" novalidate>
+    <input type="hidden" name="t" value="{{ token }}">
+    <div class="field">
+      <label for="password">New password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required autofocus
+        {%- if error %} aria-invalid="true" aria-describedby="reset-error"{% endif %}>
+      <p class="hint">At least 8 characters.</p>
+    </div>
+    <div class="field">
+      <label for="password2">Type it again</label>
+      <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="256" required
+        {%- if error %} aria-invalid="true" aria-describedby="reset-error"{% endif %}>
+      {% if error %}<p class="error" id="reset-error" role="alert">{{ error }}</p>{% endif %}
+    </div>
+    <button class="btn btn-primary" type="submit">Set password and sign in</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

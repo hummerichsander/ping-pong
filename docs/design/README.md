@@ -111,8 +111,12 @@ Leaderboard.
 
 Plain on purpose. `admin/index.html` stacks sections (`.section-h`): disputed matches and all matches as `.panel
 .admin-list` rows (match line, `.tag` status, a `.row-wrap` of `.btn`s; the dispute reason sits in `.admin-reason`
-with a red left edge) and the merge form. (A4 adds the table poster, the reset-link form and the admin list; the reset
-link appears once in a `.flash-success` box with a readonly input and a copy button, `data-copy` in `app.js`.) Void, reinstate and merge confirm in
+with a red left edge) and the merge form. The table poster section has "Print poster" (a link to `admin/poster.html`) and "Renew…" (a
+`dialog.confirm`); the reset-link section is a select of live players, and the link appears once in a `.link-box`
+panel: a `.flash-success` line, a `.copy-row` (readonly mono input and a copy button, `data-copy` in `app.js`) and
+the link's QR code (`.qr.qr-sm`). `admin/poster.html` is an `.poster` article (heading, a `.qr-poster` 14 cm wide,
+three steps, the link in small mono type); `@media print` in `app.css` sets A4 with 15 mm margins and hides the
+header, footer, tab bar and buttons, so it prints on one page. A5 adds the admin list. Void, reinstate and merge confirm in
 `dialog.confirm`, with `<noscript>` forms as fallback. `admin/match_edit.html` reuses the record form's format,
 games and date blocks without the preview and the steppers.
 
@@ -139,7 +143,10 @@ tier badge, rank, big rating), the rating chart in a `.panel` (`macros/charts.ht
 names, dashed floors, a halftone area, a self-drawing line, an orange end dot), `.stat` cards, `.award-card`s for
 nemesis and favourite, the `.lb` table for head to head, a `.shelf` of award coins (locked ones dashed and
 greyed) and the Home match rows. `players/settings.html` reuses the onboarding picker and the `<dialog class="confirm">`
-pattern (with a `<noscript>` form) for deleting the account.
+pattern (with a `<noscript>` form) for deleting the account. Below the look form come "Change password" (current,
+new, repeat; `?saved=password` shows a `.flash-success`) and "Invite a colleague", whose button posts to
+`players/invite.html`: a `.qr-invite` QR code 280 px wide, "Works once, until HH:MM", the link in a `.copy-row`,
+"New code". `auth/reset.html` is the new-password card (twice) or a "This link doesn't work" card.
 
 ## Stats, awards, archive and About
 

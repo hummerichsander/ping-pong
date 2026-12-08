@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{#- The table poster: one big QR code of the poster's join link. Printed on one A4 page; `@media print` in app.css
+    hides the header, footer, tab bar and everything marked `.no-print`. -#}
+{% set active = 'admin' %}
+{% block title %}Table poster · ITP Open{% endblock %}
+{% block content %}
+<article class="poster">
+  <h1 class="poster-h">Join the ITP Open ladder</h1>
+  <div class="qr qr-poster">{{ qr }}</div>
+  <ol class="poster-steps">
+    <li><b>Scan</b> the code with your phone.</li>
+    <li><b>Pick</b> a name, a ball and a password.</li>
+    <li><b>Record</b> your matches.</li>
+  </ol>
+  <p class="poster-link mono">{{ link }}</p>
+</article>
+<div class="row-wrap no-print">
+  <p class="muted">Print this page (Ctrl/Cmd+P): the poster fits one A4 page and leaves out the navigation.</p>
+  <a class="btn" href="{{ url_for('admin') }}">Back to admin</a>
+</div>
+{% endblock %}

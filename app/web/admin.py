@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_db
 from app.models import Match, Player
 from app.services import admin as service
+from app.services import auth, qr, queries
 from app.services import matches as matches_service
-from app.services import queries
 from app.timeutil import to_local
 from app.web.deps import require_admin
 from app.web.matches import FORMATS, MAX_GAMES, Entry, Form
@@ -45,7 +45,7 @@ def _disputed(db: Session) -> list[Match]:
 
 
 def _index(request: Request, db: Session, page: int = 1, status_code: int = 200, **extra) -> HTMLResponse:
-    """The admin page: disputed matches, one page of all matches, the merge form."""
+    """The admin page: disputed matches, the poster, reset links, one page of all matches, the merge form."""
     return _render(
         request,
         "admin/index.html",
@@ -71,9 +71,42 @@ def _local_minute(request: Request, dt) -> str:
 
 
 @router.get("", response_class=HTMLResponse, name="admin")
-def index(request: Request, db: Db, admin: Admin, page: int = 1) -> HTMLResponse:
-    """Disputed matches, all matches with void and edit, the merge form."""
-    return _index(request, db, page)
+def index(request: Request, db: Db, admin: Admin, page: int = 1, renewed: int = 0) -> HTMLResponse:
+    """Disputed matches, the poster and reset links, all matches with void and edit, the merge form."""
+    flashes = (
+        [{"kind": "success", "text": "New poster link made. The old poster has stopped working."}]
+        if renewed
+        else []
+    )
+    return _index(request, db, page, flashes=flashes)
+
+
+@router.get("/poster", response_class=HTMLResponse, name="admin_poster")
+def poster(request: Request, db: Db, admin: Admin) -> HTMLResponse:
+    """The printable table poster: one large QR code of the poster's join link."""
+    link = auth.join_url(request.app.state.settings, auth.poster_token(db, admin))
+    return _render(request, "admin/poster.html", link=link, qr=qr.qr_svg(link, "Join ITP Open"))
+
+
+@router.post("/poster/renew", name="admin_poster_renew")
+def poster_renew(request: Request, db: Db, admin: Admin) -> Response:
+    """Replace the poster's link; the printed poster stops working at once."""
+    auth.renew_poster(db, admin)
+    return _redirect(request, "/admin?renewed=1")
+
+
+@router.post("/resets", response_class=HTMLResponse, name="admin_reset")
+def reset_link(request: Request, db: Db, admin: Admin, form: Form) -> Response:
+    """Make a password reset link for a player and show it once."""
+    value = str(form.get("player", ""))
+    player = db.get(Player, int(value)) if value.isdecimal() else None
+    try:
+        if player is None:
+            raise service.AdminError("Pick a player")
+        link = service.create_reset_link(db, request.app.state.settings, admin, player)
+    except service.AdminError as err:
+        return _index(request, db, status_code=422, reset_error=str(err))
+    return _index(request, db, reset=link, reset_qr=qr.qr_svg(link.url, "Reset password"))
 
 
 @router.post("/matches/{match_id}/status", response_class=HTMLResponse, name="admin_match_status")
