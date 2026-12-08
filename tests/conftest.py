@@ -39,7 +39,7 @@ def cheap_hasher(monkeypatch):
 
 @pytest.fixture
 def client(app):
-    """A test client that sends the Origin header the CSRF check expects;."""
+    """A test client that sends the Origin header the CSRF check expects."""
     with TestClient(app, headers={"Origin": "http://testserver"}) as test_client:
         yield test_client
 

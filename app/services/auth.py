@@ -159,11 +159,13 @@ def create_invite(db: Session, inviter: Player) -> str:
         return _new_token(db, "invite", expires_at=utcnow() + INVITE_TTL, created_by=inviter)
 
 
-def _joinable(token: Token | None) -> Token | None:
-    """`token` if it is a poster or an unused, unexpired invite."""
+def _joinable(token: Token | None, *, check_expiry: bool = True) -> Token | None:
+    """`token` if it is a poster or an unused invite, unexpired unless `check_expiry` is False."""
     if token is None or token.kind not in ("poster", "invite"):
         return None
-    if token.kind == "invite" and (token.used_at is not None or token.expires_at <= utcnow()):
+    if token.kind == "invite" and (
+        token.used_at is not None or (check_expiry and token.expires_at <= utcnow())
+    ):
         return None
     return token
 
@@ -176,8 +178,9 @@ def join_token(db: Session, raw: str) -> Token | None:
 
 
 def join_token_by_id(db: Session, token_id: int) -> Token | None:
-    """Like `join_token`, for the id kept in the session after the scan."""
-    return _joinable(db.get(Token, token_id))
+    """The poster or unused invite with the id kept in the session after the scan. An invite's 15 minutes
+    were checked at the scan and aren't checked again, so a slow or reopened form still works."""
+    return _joinable(db.get(Token, token_id), check_expiry=False)
 
 
 def join_url(settings: Settings, raw: str) -> str:
@@ -211,8 +214,8 @@ def register(db: Session, token_id: int, name: str, password: str, color: str, f
     taken = AuthError("That name is taken. Pick another one.")
     try:
         with appdb.write(db):
-            token = db.get(Token, token_id)
-            if token is None or token.kind not in ("poster", "invite") or token.used_at is not None:
+            token = join_token_by_id(db, token_id)
+            if token is None:
                 raise JoinLinkError("This link doesn't work any more.")
             if key == FORMER_NAME.lower() or db.scalar(select(Player.id).where(Player.name_key == key)):
                 raise taken

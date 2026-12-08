@@ -2,6 +2,7 @@
 
 import re
 import time
+from datetime import timedelta
 from typing import Annotated
 
 import pytest
@@ -200,6 +201,17 @@ def test_invite_expired(client, db):
     db.commit()
     response = client.get(path, follow_redirects=False)
     assert response.status_code == 400 and "QR code" in response.text
+
+
+def test_welcome_reload_after_invite_expiry_still_works(client, db):
+    """The 15 minutes are checked at the scan only, so reopening a slow form later still shows it."""
+    client.get(invite(client))  # scanned in time; the form is open
+    row = db.scalar(select(Token).where(Token.kind == "invite"))
+    row.expires_at = utcnow() - timedelta(minutes=1)
+    db.commit()
+    assert client.get("/auth/welcome").status_code == 200
+    response = client.post("/auth/welcome", data=welcome_data(), follow_redirects=False)
+    assert response.status_code == 303 and auth.find_by_name(db, "Ann") is not None
 
 
 def test_renewed_poster_refused(client, db):

@@ -12,7 +12,7 @@ fi
 
 alembic upgrade head
 
-# With arguments (`docker compose run --rm spin python -m app.cli login-link ...`), run them instead of the server.
+# With arguments (`docker compose run --rm spin python -m app.cli rebuild`), run them instead of the server.
 if [ "$#" -gt 0 ]; then
     exec "$@"
 fi

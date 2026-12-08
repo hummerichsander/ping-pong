@@ -152,7 +152,7 @@ def test_invite_expired(db):
     token.expires_at = utcnow() - timedelta(seconds=1)
     db.commit()
     assert auth.join_token(db, raw) is None
-    assert auth.join_token_by_id(db, token.id) is None
+    assert auth.join_token_by_id(db, token.id) is not None  # checked at the scan only
 
 
 def test_expiry_is_checked_at_the_scan_not_at_registration(db):
