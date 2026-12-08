@@ -81,6 +81,14 @@ From the mockups' shared CSS:
 uses a dot `<pattern>`. To avoid duplicate ids, the pattern and the avatar clip path are defined once per page, in a
 hidden sprite in `base.html` (zero-sized, not `display: none`, so patterns and clip paths keep working).
 
+**Badge.** A small count for something that needs the player: a ball-orange pill (`--ball`, 2 px ink outline, mono
+numerals, `.badge`) in the header before the avatar, inside a link that is the 44 px tap target (`.badge-link`).
+The round one counts the unseen matches against you and links to the oldest; admins on phones also get a square
+one (`.badge-admin`, paper fill, so the two differ by shape and not only by place) that counts open disputes and
+links to `/admin`. Where the top nav shows (900 px and up) and on the settings page, the disputes are a `.count` pill
+next to "Admin" instead. Nothing is shown at zero. The link carries the meaning in its `aria-label`; the count
+itself is decoration.
+
 ## Reading the mockups
 
 The mockups are design-canvas files. Their templating maps to Jinja as follows:

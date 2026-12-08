@@ -12,6 +12,7 @@ from app.domain.awards import AWARDS, Award
 from app.domain.semesters import Semester
 from app.domain.tiers import TIERS, Progress, Tier
 from app.models import Game, Match, Player, PlayerAward, RatingChange
+from app.services.matches import DISPUTE_WINDOW
 from app.timeutil import to_local, utcnow
 
 VIEWS = ("all", "semester")
@@ -1054,3 +1055,39 @@ def archive(db: Session, settings: Settings, semester: Semester) -> Archive:
         gainers=[row(i, p) for i, p in enumerate(by_gain, start=1)],
         matches=matches,
     )
+
+
+@dataclass(frozen=True)
+class Badges:
+    """The two header badges.
+
+    `new_matches` are the ids, oldest first, of matches against the player that they can still dispute
+    and haven't opened; `disputes` is the number of disputed matches, counted for admins only.
+    """
+
+    new_matches: list[int]
+    disputes: int
+
+
+def badges(db: Session, player: Player, admin: bool, now: datetime) -> Badges:
+    """What to badge in `player`'s header at `now` (Decision 32): unseen disputable matches and, for admins,
+    open disputes."""
+    new_matches = list(
+        db.scalars(
+            select(Match.id)
+            .where(
+                Match.opponent_id == player.id,
+                Match.status == "active",
+                Match.admin_decided.is_(False),
+                Match.created_at >= now - DISPUTE_WINDOW,
+                Match.opponent_seen_at.is_(None),
+            )
+            .order_by(Match.created_at, Match.id)
+        )
+    )
+    disputes = (
+        db.scalar(select(func.count()).select_from(Match).where(Match.status == "disputed")) or 0
+        if admin
+        else 0
+    )
+    return Badges(new_matches, disputes)

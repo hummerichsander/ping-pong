@@ -67,7 +67,7 @@
   <p class="muted">Signed in as <b>{{ current_user.display_name }}</b>.</p>
   <div class="row-wrap">
     <a class="btn" href="{{ url_for('profile', player_id=current_user.id) }}">View profile</a>
-    {% if is_admin %}<a class="btn" href="{{ url_for('admin') }}">Admin</a>{% endif %}
+    {% if is_admin %}<a class="btn" href="{{ url_for('admin') }}">Admin{% if badges and badges.disputes %} <span class="count">{{ badges.disputes }}</span><span class="sr-only"> open disputes</span>{% endif %}</a>{% endif %}
     <form method="post" action="{{ url_for('logout') }}"><button class="btn" type="submit">Sign out</button></form>
   </div>
 </section>

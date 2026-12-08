@@ -41,12 +41,19 @@
     <a href="{{ url_for('leaderboard') }}"{% if active == 'leaderboard' %} aria-current="page"{% endif %}>Leaderboard</a>
     <a href="{{ url_for('stats') }}"{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</a>
     <a href="{{ url_for('awards') }}"{% if active == 'awards' %} aria-current="page"{% endif %}>Awards</a>
-    {% if is_admin %}<a href="{{ url_for('admin') }}"{% if active == 'admin' %} aria-current="page"{% endif %}>Admin</a>{% endif %}
+    {% if is_admin %}<a href="{{ url_for('admin') }}"{% if active == 'admin' %} aria-current="page"{% endif %}>Admin{% if badges and badges.disputes %} <span class="count">{{ badges.disputes }}</span><span class="sr-only"> open disputes</span>{% endif %}</a>{% endif %}
   </nav>
   <div class="header-actions">
     <span class="btn-record">
       <a class="btn btn-primary" href="{{ url_for('record') }}">Record match</a>
     </span>
+    {% if badges and badges.new_matches %}
+    {% set n = badges.new_matches | length %}
+    <a class="badge-link" href="{{ url_for('match_detail', match_id=badges.new_matches[0]) }}" aria-label="{{ n }} new {{ 'match' if n == 1 else 'matches' }} against you"><span class="badge" aria-hidden="true">{{ n }}</span></a>
+    {% endif %}
+    {% if badges and badges.disputes %}
+    <a class="badge-link phone-only" href="{{ url_for('admin') }}" aria-label="{{ badges.disputes }} open {{ 'dispute' if badges.disputes == 1 else 'disputes' }}"><span class="badge badge-admin" aria-hidden="true">{{ badges.disputes }}</span></a>
+    {% endif %}
     {% if current_user %}
     <a class="profile-link" href="{{ url_for('profile', player_id=current_user.id) }}" aria-label="Your profile: {{ current_user.display_name }}">
       {{ player_avatar(current_user, 36) }}

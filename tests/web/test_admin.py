@@ -48,7 +48,7 @@ def admin_routes(app):
 
 
 def test_admin_routes_exist(app):
-    assert len(admin_routes(app)) == 8  # A5 adds the admins routes
+    assert len(admin_routes(app)) == 9
 
 
 def test_admin_routes_hidden(app, client):
@@ -311,6 +311,22 @@ def test_merge_moves_every_reference(admin, db, settings):
     assert db.get(Match, disputed.id).status_changed_by_id == keep.id
 
 
+def test_merge_keeps_admin_decision(admin, db, settings):
+    """An admin voids a match, then is merged into the reporter: the void stays an admin's decision, though
+    `status_changed_by_id` now reads like the reporter's own withdrawal."""
+    ann, bob = make_player(db, "Ann"), make_player(db, "Bob")
+    helper = make_player(db, "Helper", admin=True)
+    match = make_match(db, ann, bob, games=[(11, 5), (11, 7)])
+    db.commit()
+    matches_service.admin_set_status(db, settings, match, helper, "void")
+    admin.post("/admin/merge", data={"keep": ann.id, "remove": helper.id})
+    db.expire_all()
+    match = db.get(Match, match.id)
+    assert (match.status, match.status_changed_by_id) == ("void", ann.id)
+    assert matches_service.decided_by_admin(match)
+    assert not matches_service.can_withdraw(match, db.get(Player, ann.id), utcnow())
+
+
 def test_merge_clears_self_invite(admin, db, settings):
     """`keep` was invited by `dup`; after the merge `keep` can't be its own inviter."""
     keep, dup = make_player(db, "Keep"), make_player(db, "Dup")
@@ -422,3 +438,69 @@ def test_reset_link_for_a_deleted_player_is_refused(admin, db):
     db.commit()
     response = admin.post("/admin/resets", data={"player": str(gone.id)})
     assert response.status_code == 422 and db.scalar(select(Token.id).where(Token.kind == "reset")) is None
+
+
+def admin_flags(db):
+    db.expire_all()
+    return {p.display_name: p.is_admin for p in db.scalars(select(Player))}
+
+
+def test_admins_section_lists_admins_and_hides_own_revoke(admin, db):
+    other = make_player(db, "Other", admin=True)
+    make_player(db, "Plain")
+    db.commit()
+    html = admin.get("/admin").text
+    assert 'id="admins-h"' in html and "(you)" in html
+    assert html.count('name="grant" value="0"') == 1  # Other only, never yourself
+    assert f'name="player_id" value="{other.id}"' in html
+    select_html = re.search(r'<select id="admin-player".*?</select>', html, re.S).group()
+    assert "Plain" in select_html and "Other" not in select_html and "Root" not in select_html
+
+
+def test_grant_and_revoke_admin(admin, db):
+    plain = make_player(db, "Plain")
+    db.commit()
+    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "1"})
+    assert response.status_code == 200 and "Plain is now an admin" in response.text
+    assert admin_flags(db)["Plain"]
+    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "0"})
+    assert response.status_code == 200 and "Plain is no longer an admin" in response.text
+    assert not admin_flags(db)["Plain"]
+
+
+def test_cannot_revoke_self(admin, db):
+    root = db.scalars(select(Player).where(Player.display_name == "Root")).one()
+    response = admin.post("/admin/admins", data={"player_id": root.id, "grant": "0"})
+    assert response.status_code == 422 and "own admin rights" in response.text
+    assert admin_flags(db)["Root"]
+
+
+def test_grant_deleted_refused(admin, db):
+    gone = make_player(db, "Gone")
+    gone.deleted_at = utcnow()
+    db.commit()
+    response = admin.post("/admin/admins", data={"player_id": gone.id, "grant": "1"})
+    assert response.status_code == 422 and "deleted" in response.text
+    assert not admin_flags(db)["Gone"]
+
+
+def test_admins_form_refuses_bad_input(admin, db):
+    plain = make_player(db, "Plain")
+    db.commit()
+    for data in (
+        {},
+        {"player_id": "x", "grant": "1"},
+        {"player_id": 999, "grant": "1"},
+        {"player_id": plain.id},
+    ):
+        assert admin.post("/admin/admins", data=data).status_code == 422, data
+    assert not admin_flags(db)["Plain"]
+
+
+def test_service_set_admin_needs_an_admin_actor(db):
+    from app.services import admin as service
+
+    plain, other = make_player(db, "Plain"), make_player(db, "Other")
+    db.commit()
+    with pytest.raises(service.AdminError, match="Only admins"):
+        service.set_admin(db, plain, other, True)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{#- Admin: disputed matches, all matches with void and edit, the table poster, the reset link form and the merge form.
+{#- Admin: disputed matches, all matches with void and edit, the table poster, the reset link form, the admins and the merge form.
     Plain on purpose; confirms are <dialog>s that stay hidden until app.js runs, with <noscript> forms instead. -#}
 {% from "macros/avatar.html" import player_avatar %}
 
@@ -136,6 +136,37 @@
     <div class="qr qr-sm">{{ reset_qr }}</div>
   </div>
   {% endif %}
+</section>
+
+<section aria-labelledby="admins-h">
+  <h2 class="section-h" id="admins-h">Admins</h2>
+  <p class="muted">Admins decide disputes, correct matches and make other players admins. You can't take away your own rights, so there is always one admin.</p>
+  {% if admins_done %}<p class="flash flash-success" role="status">{{ admins_done }}</p>{% endif %}
+  {% if admins_error %}<p class="flash flash-error" role="alert">{{ admins_error }}</p>{% endif %}
+  <ul class="panel admin-list">
+    {% for p in admins %}
+    <li>
+      <div>{{ p.display_name }}{% if p.id == current_user.id %} <span class="muted-2">(you)</span>{% endif %}</div>
+      {% if p.id != current_user.id %}
+      <form method="post" action="{{ url_for('admin_admins') }}">
+        <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="grant" value="0">
+        <button class="btn" type="submit" aria-label="Revoke admin rights of {{ p.display_name }}">Revoke</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <form class="rec" method="post" action="{{ url_for('admin_admins') }}">
+    <input type="hidden" name="grant" value="1">
+    <div class="field">
+      <label for="admin-player">Make an admin</label>
+      <select id="admin-player" name="player_id" required>
+        <option value="">Choose a player</option>
+        {% for p in players if not p.is_admin %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Make admin</button>
+  </form>
 </section>
 
 {% include "admin/merge.html" %}

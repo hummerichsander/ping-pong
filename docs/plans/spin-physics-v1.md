@@ -777,7 +777,7 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
 6. CLI (spec § Command line): `poster-link [--renew]` prints `join_url` of `poster_token` (or `renew_poster`);
    `make-admin NAME` sets `is_admin`; `reset-link NAME [--days 7]` prints `reset_url`.
 
-### A5. Badges, admin rights on /admin, stored admin decisions (sonnet + review)
+### A5. Badges, admin rights on /admin, stored admin decisions (sonnet + review) — **done**
 
 - **Touches:** `app/services/matches.py` (`decided_by_admin` 56–66, `admin_set_status` 215, `admin_correct` 230,
   new `mark_seen`), `app/services/queries.py` (new `Badges`, `badges`), `app/web/deps.py` (`get_current_user`),

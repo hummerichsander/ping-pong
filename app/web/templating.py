@@ -80,8 +80,9 @@ def setup_templates(templates: Jinja2Templates, settings: Settings) -> Jinja2Tem
 
 
 def _user_context(request: Request) -> dict[str, Any]:
-    """`current_user` and `is_admin`, as set on `request.state` by the auth dependency."""
+    """`current_user`, `is_admin` and `badges`, as set on `request.state` by the auth dependency."""
     return {
         "current_user": getattr(request.state, "current_user", None),
         "is_admin": getattr(request.state, "is_admin", False),
+        "badges": getattr(request.state, "badges", None),
     }

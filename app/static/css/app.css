@@ -167,6 +167,24 @@ main { flex: 1; padding-bottom: 28px; }
 .header-actions .btn-record { display: none; }
 .profile-link { display: block; padding: 4px; border-radius: 50%; }
 
+/* Header badges: the count of new matches against you, and for admins of open disputes (phones only; wider
+   screens show the count on the Admin link). The link is the 44 px tap target, the badge a small ball. */
+.badge-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -4px -8px; text-decoration: none; }
+.badge {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ball);
+  color: var(--ink);
+  font: 700 14px/1.3 var(--font-mono);
+  text-align: center;
+}
+.badge-admin { border-radius: 6px; background: var(--paper); }
+/* The count next to "Admin" in the nav and on the settings page. */
+.count { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ball); color: var(--ink); font: 700 12px/1.4 var(--font-mono); text-align: center; }
+
 .site-footer { padding-bottom: 24px; font-size: 14px; }
 .site-footer ul {
   display: flex;

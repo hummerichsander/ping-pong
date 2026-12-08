@@ -11,7 +11,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.config import Settings
 from app.db import get_db
 from app.models import Player
+from app.services import queries
 from app.services.auth import is_admin, safe_next
+from app.timeutil import utcnow
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 MAX_ID_DIGITS = 18  # SQLite integers stop at 2**63 - 1 (19 digits)
@@ -26,7 +28,8 @@ def form_id(value: object) -> int | None:
 def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> Player | None:
     """The signed-in player, or None. A deleted player's old cookie is ignored.
 
-    The result is also stored on `request.state` (`user`, `current_user`, `is_admin`) for templates.
+    The result is also stored on `request.state` (`user`, `current_user`, `is_admin`, `badges`) for templates;
+    `badges` is the player's `queries.Badges`, or None when signed out.
     A signed-in player's cookie is set again, which renews it for `SESSION_DAYS` (Finding 6).
     """
     player = None
@@ -39,6 +42,7 @@ def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) 
             request.session["pid"] = pid
     request.state.user = request.state.current_user = player
     request.state.is_admin = is_admin(player)
+    request.state.badges = queries.badges(db, player, request.state.is_admin, utcnow()) if player else None
     return player
 
 

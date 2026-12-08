@@ -1,4 +1,4 @@
-"""Admin actions that aren't match decisions: merging players. See docs/spec.md, Players.
+"""Admin actions that aren't match decisions: admins, reset links, merging players. See docs/spec.md, Players.
 
 Match status changes and corrections are `app.services.matches.admin_set_status` and `admin_correct`.
 """
@@ -43,6 +43,23 @@ def create_reset_link(db: Session, settings: Settings, admin: Player, player: Pl
 def live_players(db: Session) -> list[Player]:
     """The players that haven't been deleted, by name (for the merge selects)."""
     return list(db.scalars(select(Player).where(Player.deleted_at.is_(None)).order_by(Player.name_key)))
+
+
+def set_admin(db: Session, actor: Player, player: Player, grant: bool) -> None:
+    """Make `player` an admin (`grant`) or take their admin rights away, as `actor`, who must be an admin.
+
+    Refused with `AdminError` when `actor` would revoke their own rights (so there is always one admin left),
+    and for a deleted player.
+    """
+    if not grant and actor.id == player.id:
+        raise AdminError("You can't take away your own admin rights")
+    with write(db):
+        actor_row, row = db.get(Player, actor.id), db.get(Player, player.id)
+        if actor_row is None or not auth.is_admin(actor_row):
+            raise AdminError("Only admins can do this")
+        if row is None or row.is_deleted:
+            raise AdminError("That player has deleted their account")
+        row.is_admin = grant
 
 
 def merge_players(db: Session, settings: Settings, keep: Player, remove: Player) -> None:

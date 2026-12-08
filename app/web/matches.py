@@ -262,7 +262,12 @@ def _detail_context(db: Session, user: Player | None, match_id: int, settings, *
 
 @router.get("/{match_id}", response_class=HTMLResponse, name="match_detail")
 def detail(request: Request, db: Db, user: CurrentUser, match_id: int, new: int = 0) -> HTMLResponse:
-    """A match: result, games, rating changes and, while allowed, withdraw or dispute."""
+    """A match: result, games, rating changes and, while allowed, withdraw or dispute.
+
+    The opponent opening it marks it seen, so the header badge no longer counts it.
+    """
+    if user is not None and service.mark_seen(db, _load(db, match_id), user):
+        request.state.badges = queries.badges(db, user, is_admin(user), utcnow())
     context = _detail_context(db, user, match_id, request.app.state.settings, new=bool(new))
     return _render(request, "matches/detail.html", **context)
 

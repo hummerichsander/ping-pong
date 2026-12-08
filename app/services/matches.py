@@ -57,14 +57,10 @@ class _Score:
 def decided_by_admin(match: Match) -> bool:
     """Whether an admin has set the status of `match` or corrected it, which ends dispute and withdrawal.
 
-    Players only ever change a status by disputing (the opponent, to `disputed`) or withdrawing (the reporter,
-    to `void`), so any other recorded status change is an admin's. `admin_correct` records one too.
+    Read from the stored `admin_decided` flag, which `admin_set_status` and `admin_correct` set. It can't be
+    inferred from `status_changed_by_id`: a merge can move an admin's decision onto a party of the match.
     """
-    if match.status_changed_at is None:
-        return False
-    return not (match.status == "disputed" and match.status_changed_by_id == match.opponent_id) and not (
-        match.status == "void" and match.status_changed_by_id == match.reporter_id
-    )
+    return match.admin_decided
 
 
 def can_withdraw(match: Match, player: Player, now: datetime) -> bool:
@@ -211,6 +207,21 @@ def dispute(db: Session, settings: Settings, match: Match, actor: Player, reason
         match.dispute_reason = reason
         _set_status(match, "disputed", actor, now)
         ledger.rebuild(db, settings)
+
+
+def mark_seen(db: Session, match: Match, player: Player) -> bool:
+    """Record that the opponent has opened `match` (`opponent_seen_at`); only their first visit counts.
+
+    Returns True if this call set it; False for anyone else (reporter, stranger) and for a repeat visit.
+    """
+    if player.id != match.opponent_id or match.opponent_seen_at is not None:
+        return False
+    with write(db):
+        db.refresh(match)
+        if match.opponent_seen_at is not None:
+            return False
+        match.opponent_seen_at = utcnow()
+    return True
 
 
 def admin_set_status(db: Session, settings: Settings, match: Match, admin: Player, status: str) -> None:

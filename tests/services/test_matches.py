@@ -401,7 +401,7 @@ def test_admin_correction_is_final(db, settings, people):
         svc.withdraw(db, settings, disputed, ann)
 
 
-def test_player_changes_are_not_admin_decisions(db, settings, people):
+def test_player_actions_not_admin_decided(db, settings, people):
     ann, bob, *_ = people
     withdrawn = _record(db, settings, ann, bob)
     svc.withdraw(db, settings, withdrawn, ann)
@@ -409,6 +409,25 @@ def test_player_changes_are_not_admin_decisions(db, settings, people):
     svc.dispute(db, settings, disputed, bob, "no")
     assert not svc.decided_by_admin(withdrawn) and not svc.decided_by_admin(disputed)
     assert not svc.decided_by_admin(_record(db, settings, ann, bob))
+
+
+def test_decided_by_admin_reads_the_stored_flag(db, settings, people):
+    ann, bob, cy, root = people
+    match = _record(db, settings, ann, bob)
+    match.status, match.status_changed_at, match.status_changed_by_id = "void", utcnow(), ann.id
+    assert not svc.decided_by_admin(match)  # looks like a withdrawal
+    match.admin_decided = True  # ...until the flag says an admin did it
+    assert svc.decided_by_admin(match) and not svc.can_withdraw(match, ann, utcnow())
+
+
+def test_mark_seen_only_for_the_opponent_and_once(db, settings, people):
+    ann, bob, cy, root = people
+    match = _record(db, settings, ann, bob)
+    assert not svc.mark_seen(db, match, ann) and not svc.mark_seen(db, match, cy)
+    assert not svc.mark_seen(db, match, root) and match.opponent_seen_at is None
+    assert svc.mark_seen(db, match, bob)
+    seen = match.opponent_seen_at
+    assert seen is not None and not svc.mark_seen(db, match, bob) and match.opponent_seen_at == seen
 
 
 def test_games_won():

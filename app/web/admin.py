@@ -45,14 +45,16 @@ def _disputed(db: Session) -> list[Match]:
 
 
 def _index(request: Request, db: Session, page: int = 1, status_code: int = 200, **extra) -> HTMLResponse:
-    """The admin page: disputed matches, the poster, reset links, one page of all matches, the merge form."""
+    """The admin page: disputed matches, the poster, reset links, admins, one page of all matches, merge."""
+    players = service.live_players(db)
     return _render(
         request,
         "admin/index.html",
         status_code,
         disputed=_disputed(db),
         board=queries.match_page(db, page),
-        players=service.live_players(db),
+        players=players,
+        admins=[p for p in players if p.is_admin],
         **extra,
     )
 
@@ -78,7 +80,7 @@ def _local_minute(request: Request, dt) -> str:
 
 @router.get("", response_class=HTMLResponse, name="admin")
 def index(request: Request, db: Db, admin: Admin, page: int = 1, renewed: int = 0) -> HTMLResponse:
-    """Disputed matches, the poster and reset links, all matches with void and edit, the merge form."""
+    """Disputed matches, poster, reset links, admins, all matches with void and edit, the merge form."""
     flashes = (
         [{"kind": "success", "text": "New poster link made. The old poster has stopped working."}]
         if renewed
@@ -112,6 +114,21 @@ def reset_link(request: Request, db: Db, admin: Admin, form: Form) -> Response:
     except service.AdminError as err:
         return _index(request, db, status_code=422, reset_error=str(err))
     return _index(request, db, reset=link, reset_qr=qr.qr_svg(link.url, "Reset password"))
+
+
+@router.post("/admins", response_class=HTMLResponse, name="admin_admins")
+def admins(request: Request, db: Db, admin: Admin, form: Form) -> Response:
+    """Make a player an admin (`grant` 1) or revoke their rights (`grant` 0); never your own."""
+    player = _player(db, form.get("player_id"))
+    grant = str(form.get("grant", ""))
+    try:
+        if player is None or grant not in ("0", "1"):
+            raise service.AdminError("Pick a player")
+        service.set_admin(db, admin, player, grant == "1")
+    except service.AdminError as err:
+        return _index(request, db, status_code=422, admins_error=str(err))
+    verb = "is now an admin" if grant == "1" else "is no longer an admin"
+    return _index(request, db, admins_done=f"{player.display_name} {verb}.")
 
 
 @router.post("/matches/{match_id}/status", response_class=HTMLResponse, name="admin_match_status")
