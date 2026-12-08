@@ -1,4 +1,4 @@
-# ITP Open (package `spin-physics`)
+# ITP Open
 
 Table-tennis ladder: FastAPI, SQLAlchemy, SQLite, Jinja with htmx. Behaviour is in `docs/spec.md`, the look in
 `docs/design/README.md`; code that deviates updates them in the same commit. Plan: `docs/plans/spin-physics-v1.md`.

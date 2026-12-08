@@ -23,13 +23,13 @@ class Settings(BaseSettings):
 
     base_url: str = "http://localhost:8000"
     secret_key: str = ""
-    database_url: str = "sqlite:///./data/spin.db"
+    database_url: str = "sqlite:///./data/itp-open.db"
     debug: bool = False
     timezone: str = "Europe/Berlin"
     semester_summer_start: str = "04-01"
     semester_winter_start: str = "10-01"
     session_days: int = 365
-    privacy_contact: str = "the institute's table-tennis organisers"
+    privacy_contact: str = "the players who run this site"
 
     @model_validator(mode="after")
     def _require_secret_key(self) -> "Settings":

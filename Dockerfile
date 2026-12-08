@@ -11,11 +11,11 @@ RUN uv sync --locked --no-dev --no-install-project
 FROM python:3.14-slim-bookworm
 LABEL org.opencontainers.image.source="https://github.com/hummerichsander/table-tennis" \
       org.opencontainers.image.title="ITP Open" \
-      org.opencontainers.image.description="Elo ladder, match tracker and awards for a table-tennis table"
+      org.opencontainers.image.description="Community-run Elo ladder, match tracker and awards for table-tennis players at ITP Heidelberg"
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    DATABASE_URL=sqlite:////data/spin.db
+    DATABASE_URL=sqlite:////data/itp-open.db
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY app ./app

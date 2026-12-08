@@ -1233,7 +1233,7 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
 
 ## P. ITP Open everywhere, an independent app, polish
 
-### P1. ITP Open everywhere, and an independent app (sonnet + review)
+### P1. ITP Open everywhere, and an independent app (sonnet + review) — **done**
 
 - **Touches:**
   - Rename: `pyproject.toml` (`name` 2, `description` 4), `uv.lock` (847, from `uv lock`), `app/config.py`

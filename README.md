@@ -1,14 +1,13 @@
 # ITP Open
 
-The table-tennis ladder of the Institute for Theoretical Physics Heidelberg. Players register by scanning a QR code,
-sign in with their name and a password, record singles matches with a live rating preview, and dispute or withdraw
+An independent, community-run table-tennis ladder for players at the Institute for Theoretical Physics Heidelberg. The
+institute doesn't run, host or provide it. Players register by scanning a QR code, sign in with their name and a password, record singles matches with a live rating preview, and dispute or withdraw
 them within 48 hours. Ratings (Elo), tiers, awards, semester views and statistics are replayed from the match history
 after every write, so a voided or corrected match changes everything downstream. There is no email: badges tell
 players about new matches and admins about disputes.
 
 The behaviour is in [`docs/spec.md`](docs/spec.md), the look in [`docs/design/README.md`](docs/design/README.md).
-The Python package, image, repository and compose service still carry the old working name `spin`
-(`spin-physics`, `spin.db`).
+The GitHub repository is still called `table-tennis`; renaming it is the owner's job, and GitHub redirects the old URL.
 
 Stack: FastAPI, SQLAlchemy and Alembic on SQLite (one process), Jinja templates with htmx and a little vanilla JS.
 There is no frontend build.
@@ -49,7 +48,7 @@ comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, 
 
 1. Copy `docker-compose.example.yml` to `docker-compose.yml` and `.env.example` to `.env`. Set `BASE_URL` and a
    `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(48))"`), then `docker compose up -d`. The
-   image is `ghcr.io/hummerichsander/table-tennis` (tags `X.Y.Z`, `X.Y`, `latest`; linux/amd64 and linux/arm64). The
+   image is `ghcr.io/hummerichsander/itp-open` (tags `X.Y.Z`, `X.Y`, `latest`; linux/amd64 and linux/arm64). The
    container serves plain HTTP on port 8000, migrates the database at start, and keeps it in the `/data` volume
    (the container user is uid 10001; a bind mount must be writable by it).
 2. Put a reverse proxy in front that terminates TLS and sends `X-Forwarded-For` and `X-Forwarded-Proto`. The app
@@ -57,8 +56,8 @@ comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, 
    app lives under a sub-path, set `BASE_URL=https://example.de/pingpong` and `ROOT_PATH=/pingpong`, and let the
    proxy strip the prefix. Uvicorn trusts forwarded headers from `FORWARDED_ALLOW_IPS` (default `*`, which is fine
    when only your proxy can reach the port; the example compose file binds it to 127.0.0.1).
-3. The first player opens the link printed by `docker compose exec spin python -m app.cli poster-link`, registers,
-   and is made admin with `docker compose exec spin python -m app.cli make-admin "<name>"`.
+3. The first player opens the link printed by `docker compose exec itp-open python -m app.cli poster-link`, registers,
+   and is made admin with `docker compose exec itp-open python -m app.cli make-admin "<name>"`.
 4. Then the admin opens `/admin` and prints the table poster. Anyone who scans it can register. "Renew" replaces
    the poster and stops the old one working. Players can also invite a colleague from `/me` (a single-use link,
    valid for 15 minutes).
@@ -66,7 +65,7 @@ comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, 
 ### Forgotten passwords
 
 An admin makes a reset link on `/admin` (also shown as a QR code to scan off the admin's phone) or runs
-`docker compose exec spin python -m app.cli reset-link "<name>"`. The link works once, for 7 days.
+`docker compose exec itp-open python -m app.cli reset-link "<name>"`. The link works once, for 7 days.
 
 ### Backup
 
@@ -74,12 +73,12 @@ An admin makes a reset link on `/admin` (also shown as a QR code to scan off the
 while the app is writing. Nightly from cron:
 
 ```sh
-0 3 * * * cd /srv/itp-open && docker compose exec -T spin python -m app.cli backup /data/backups/spin-$(date +\%F).db
+0 3 * * * cd /srv/itp-open && docker compose exec -T itp-open python -m app.cli backup /data/backups/itp-open-$(date +\%F).db
 ```
 
 Copy `/data/backups` off the machine, for example with `docker compose cp`. The command refuses to overwrite an
 existing file, so prune old backups yourself. To restore, stop the container and put the file back as
-`/data/spin.db`. Ratings can always be recomputed with `python -m app.cli rebuild`.
+`/data/itp-open.db`. Ratings can always be recomputed with `python -m app.cli rebuild`.
 
 ## Releasing
 

@@ -124,12 +124,28 @@ def test_privacy_page(client, settings):
     html = response.text
     for needle in ("Display name", "Password", "Avatar", "Matches", "Sign-in times", "Nothing else"):
         assert needle in html, needle
-    assert "table-tennis organisers" in html  # the default PRIVACY_CONTACT
+
+
+def test_privacy_names_the_operator(client, tmp_path):
+    """The site is run by players, not the institute; the operator is named under "Who is responsible"."""
+
+    def responsible(html: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.split("Who is responsible", 1)[1]))
+
+    default = client.get("/privacy").text
+    assert "not by the institute" in default
+    assert "This site is run by the players who run this site, who is responsible" in responsible(default)
+    assert "not by the institute" in client.get("/").text  # the footer line
+    with make_client(tmp_path, privacy_contact="Dr. Elo, room 4.12") as custom:
+        text = responsible(custom.get("/privacy").text)
+        assert "This site is run by Dr. Elo, room 4.12, who is responsible" in text
+        assert "not by the institute" in custom.get("/about").text
+    assert "not by the institute itself" in client.get("/about").text
 
 
 def test_privacy_contact_from_settings(tmp_path):
-    with make_client(tmp_path, privacy_contact="Dr. Spin, room 4.12") as client:
-        assert "Dr. Spin, room 4.12" in client.get("/privacy").text
+    with make_client(tmp_path, privacy_contact="Dr. Elo, room 4.12") as client:
+        assert "Dr. Elo, room 4.12" in client.get("/privacy").text
 
 
 def test_privacy_shows_signed_in_user(client):
@@ -144,6 +160,7 @@ def test_manifest_is_valid_and_linked(client):
     assert response.status_code == 200
     manifest = json.loads(response.text)
     assert manifest["name"] == "ITP Open"
+    assert manifest["description"] == "An independent table-tennis ladder for players at the ITP."
     assert manifest["display"] == "standalone"
     assert manifest["theme_color"] == manifest["background_color"] == "#f4efe6"
     assert manifest["start_url"] == "../" and manifest["scope"] == "../"

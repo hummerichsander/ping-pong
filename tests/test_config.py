@@ -60,6 +60,13 @@ def test_derived_properties():
     assert str(s.tzinfo) == "Europe/Berlin"
 
 
+def test_default_database_file():
+    """The config default and the image's `ENV` name the same file."""
+    assert make(debug=True).database_url.endswith("/itp-open.db")
+    dockerfile = (Path(__file__).parents[1] / "Dockerfile").read_text()
+    assert "DATABASE_URL=sqlite:////data/itp-open.db" in dockerfile
+
+
 def test_time_helpers(settings):
     assert utcnow().tzinfo is None
     local = to_local(datetime(2026, 7, 1, 10, 0), settings)

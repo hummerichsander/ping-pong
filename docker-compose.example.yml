@@ -2,16 +2,16 @@
 # The app listens on 127.0.0.1:8000 for your reverse proxy (nginx, Caddy, ...), which terminates TLS.
 #
 # Backup while running (writes into the volume; copy it out with `docker compose cp`):
-#   docker compose exec spin python -m app.cli backup /data/backups/spin-$(date +%F).db
+#   docker compose exec itp-open python -m app.cli backup /data/backups/itp-open-$(date +%F).db
 services:
-  spin:
-    image: ghcr.io/hummerichsander/table-tennis:latest
+  itp-open:
+    image: ghcr.io/hummerichsander/itp-open:latest
     restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     env_file: .env
     volumes:
-      - spin-data:/data
+      - itp-open-data:/data
 
 volumes:
-  spin-data:
+  itp-open-data:

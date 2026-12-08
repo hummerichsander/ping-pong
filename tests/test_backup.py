@@ -33,7 +33,7 @@ def test_backup_refuses_existing_dest_and_missing_source(settings, tmp_path, cap
 
 
 def test_backup_rejects_other_databases(settings, tmp_path, capsys):
-    settings.database_url = "postgresql://localhost/spin"
+    settings.database_url = "postgresql://localhost/itp_open"
     assert main(["backup", str(tmp_path / "x.db")], settings=settings) == 1
     assert "SQLite" in capsys.readouterr().err
 

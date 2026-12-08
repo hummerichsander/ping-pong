@@ -314,7 +314,7 @@ def test_session_renewed_on_visit(client, probe):
     login(client, "Ann")
     response = client.get("/_probe/maybe")
     cookie = response.headers["set-cookie"]
-    assert "spin_session=" in cookie and "Max-Age=31536000" in cookie
+    assert "itp_open_session=" in cookie and "Max-Age=31536000" in cookie
     anonymous = TestClient(client.app).get("/_probe/maybe")
     assert "set-cookie" not in anonymous.headers
 

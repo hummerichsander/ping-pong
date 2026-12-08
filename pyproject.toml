@@ -1,7 +1,7 @@
 [project]
-name = "spin-physics"
+name = "itp-open"
 version = "0.1.0"
-description = "Elo ladder, match tracker and awards for the ITP Heidelberg table tennis table"
+description = "Community-run Elo ladder, match tracker and awards for table-tennis players at ITP Heidelberg"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,7 +1,7 @@
 {
   "name": "ITP Open",
   "short_name": "ITP Open",
-  "description": "The table-tennis ladder of the institute.",
+  "description": "An independent table-tennis ladder for players at the ITP.",
   "display": "standalone",
   "start_url": "../",
   "scope": "../",
