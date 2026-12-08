@@ -224,12 +224,13 @@ colour and face as last rendered.
 
 ## Errors, privacy and accessibility
 
-`errors/404.html`, `403.html` and `500.html` extend `base.html` and share `.oob`: a code in mono, the headline, a
-lede and buttons. The 404 scene is a blue table edge (`.oob-table`) and the surprised orange ball past it
-(`.oob-ball`); the roll-off animation only runs under `prefers-reduced-motion: no-preference`, otherwise the ball
-sits in its landing pose. `privacy.html` is `.prose` like About. The footer ends with one muted `p.footer-note` (13 px, `--muted`) under the nav, "Run by players, not by the institute.", because the institute's logo in the header would otherwise suggest an institute service. Icons: `scripts/make_icons.py` (Pillow, run once,
-output committed) draws the orange ball buddy at 192 and 512 px inside the maskable safe zone; `icon.svg` is the
-same drawing by hand; `manifest.webmanifest` uses relative URLs.
+`errors/404.html`, `403.html` and `500.html` extend `base.html` and share `.oob`: a code in mono, the headline, a lede
+and buttons. The 404 scene is a blue table edge (`.oob-table`) and the surprised orange ball past it (`.oob-ball`); the
+roll-off animation only runs under `prefers-reduced-motion: no-preference`, otherwise the ball sits in its landing pose.
+`privacy.html` is `.prose` like About. The footer ends with one muted `p.footer-note` (13 px, `--muted`) under the nav,
+"Run by players, not by the institute.", because the institute's logo in the header would otherwise suggest an institute
+service. Icons: `scripts/make_icons.py` (Pillow, run once, output committed) draws the orange ball buddy at 192 and 512
+px inside the maskable safe zone; `icon.svg` is the same drawing by hand; `manifest.webmanifest` uses relative URLs.
 
 Focus: every `:focus-visible` ring is a 3 px ink outline on a 7 px ball-orange halo. `main` has `tabindex="-1"` as
 the skip link's target, the three navs have distinct `aria-label`s (Main, Main mobile, Footer), `aria-current`

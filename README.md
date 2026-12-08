@@ -1,10 +1,11 @@
 # ITP Open
 
 An independent, community-run table-tennis ladder for players at the Institute for Theoretical Physics Heidelberg. The
-institute doesn't run, host or provide it. Players register by scanning a QR code, sign in with their name and a password, record singles matches with a live rating preview, and dispute or withdraw
-them within 48 hours. Ratings (Elo), tiers, awards, semester views and statistics are replayed from the match history
-after every write, so a voided or corrected match changes everything downstream. There is no email: badges tell
-players about new matches and admins about disputes.
+institute doesn't run, host or provide it. Players register by scanning a QR code, sign in with their name and a
+password, record singles matches with a live rating preview, and dispute or withdraw them within 48 hours. Ratings
+(Elo), tiers, awards, semester views and statistics are replayed from the match history after every write, so a voided
+or corrected match changes everything downstream. There is no email: badges tell players about new matches and admins
+about disputes.
 
 The behaviour is in [`docs/spec.md`](docs/spec.md), the look in [`docs/design/README.md`](docs/design/README.md).
 The GitHub repository is still called `table-tennis`; renaming it is the owner's job, and GitHub redirects the old URL.

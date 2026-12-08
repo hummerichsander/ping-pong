@@ -134,11 +134,12 @@ def test_privacy_names_the_operator(client, tmp_path):
 
     default = client.get("/privacy").text
     assert "not by the institute" in default
-    assert "This site is run by the players who run this site, who is responsible" in responsible(default)
+    # The default contact is plural and repeats "run this site"; the sentence must still read well.
+    assert "the data on it are the responsibility of the players who run this site." in responsible(default)
     assert "not by the institute" in client.get("/").text  # the footer line
     with make_client(tmp_path, privacy_contact="Dr. Elo, room 4.12") as custom:
         text = responsible(custom.get("/privacy").text)
-        assert "This site is run by Dr. Elo, room 4.12, who is responsible" in text
+        assert "the data on it are the responsibility of Dr. Elo, room 4.12." in text
         assert "not by the institute" in custom.get("/about").text
     assert "not by the institute itself" in client.get("/about").text
 
