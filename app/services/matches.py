@@ -255,8 +255,8 @@ def admin_correct(
 
     Arguments as for `record_match`, except that there is no 7-day limit; the date still can't be in the
     future. Without `played_local` the date stays. Reporter, opponent and status are not changed, but the
-    correction is recorded as the admin's decision (`status_changed_at`, `status_changed_by_id`), so neither
-    player can dispute or withdraw the match afterwards.
+    correction is recorded as the admin's decision (`admin_decided`, plus `status_changed_at` and
+    `status_changed_by_id`), so neither player can dispute or withdraw the match afterwards.
     """
     score = _score(best_of, games, quick)
     with write(db):

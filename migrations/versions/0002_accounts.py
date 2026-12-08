@@ -56,8 +56,8 @@ def upgrade() -> None:
     with op.batch_alter_table("matches") as batch:
         batch.add_column(sa.Column("admin_decided", sa.Boolean(), server_default=sa.false(), nullable=False))
         batch.add_column(sa.Column("opponent_seen_at", sa.DateTime(), nullable=True))
-    # Mirrors `services.matches.decided_by_admin`: any recorded status change other than the opponent's
-    # dispute or the reporter's withdrawal was an admin's.
+    # Backfill from the inference `services.matches.decided_by_admin` made before the flag existed: any
+    # recorded status change other than the opponent's dispute or the reporter's withdrawal was an admin's.
     op.execute(
         "UPDATE matches SET admin_decided = 1 WHERE status_changed_at IS NOT NULL"
         " AND NOT (status = 'disputed' AND COALESCE(status_changed_by_id = opponent_id, 0))"
