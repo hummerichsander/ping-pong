@@ -1,5 +1,6 @@
 """Application settings, read from environment variables (see docs/spec.md, Configuration)."""
 
+import re
 from functools import lru_cache
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -49,7 +50,8 @@ class Settings(BaseSettings):
         """`ADMIN_NAME` and `ADMIN_PASSWORD` are both set or both empty; the name is stored cleaned.
 
         The name rules are those of `auth.clean_name` (2 to 24 characters, not "Former player"), the password
-        rules those of `passwords.check_new`; `auth` imports this module, so they are repeated here. The
+        rules those of `passwords.check_new`; `auth` imports this module, so they are repeated here. A name
+        like `former-12`, the key a deleted account keeps, is refused too, since that key can be taken. The
         password is never trimmed.
         """
         if not self.admin_name and not self.admin_password:
@@ -59,6 +61,8 @@ class Settings(BaseSettings):
         cleaned = " ".join(self.admin_name.split())
         if not 2 <= len(cleaned) <= 24 or cleaned.lower() == "former player":
             raise ValueError('ADMIN_NAME: use 2 to 24 characters, and not "Former player"')
+        if re.fullmatch(r"former-\d+", cleaned.lower()):
+            raise ValueError('ADMIN_NAME: "former-" and a number is the name of a deleted account')
         try:
             passwords.check_new(self.admin_password)
         except passwords.PasswordError as err:

@@ -41,6 +41,12 @@ def no_env_admin(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_local_env_file(monkeypatch):
+    """Settings read no `.env` from the working directory (a developer's own); `_env_file=…` still works."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
+@pytest.fixture(autouse=True)
 def cheap_hasher(monkeypatch):
     """Argon2 with minimal cost, so tests that hash passwords stay fast."""
     monkeypatch.setattr(passwords, "HASHER", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.db import make_engine
 from app.timeutil import from_local, local_today, to_local, utcnow
 
@@ -104,10 +104,16 @@ def test_sqlite_pragmas(tmp_path):
 
 
 def test_alembic_current_runs(tmp_path):
+    """Run from `tmp_path`, so a developer's `.env` in the repository isn't read."""
     env = {k: v for k, v in os.environ.items() if k not in ("SECRET_KEY", "DEBUG")}
     env["DATABASE_URL"] = f"sqlite:///{tmp_path / 'data' / 'check.db'}"
+    ini = Path(__file__).parents[1] / "alembic.ini"
     result = subprocess.run(
-        [sys.executable, "-m", "alembic", "current"], env=env, capture_output=True, text=True
+        [sys.executable, "-m", "alembic", "-c", str(ini), "current"],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, result.stderr
 
@@ -122,10 +128,17 @@ def test_admin_pair_required():
     assert (unset.admin_name, unset.admin_password) == ("", "")
 
 
-@pytest.mark.parametrize("name", ["R", "x" * 25, "Former player", "  FORMER   Player ", " "])
+@pytest.mark.parametrize(
+    "name", ["R", "x" * 25, "Former player", "  FORMER   Player ", " ", "former-1", " Former-42 "]
+)
 def test_admin_name_rules(name):
     with pytest.raises(ValidationError, match="ADMIN_NAME"):
         make(debug=True, admin_name=name, admin_password="long enough")
+
+
+def test_admin_name_may_look_like_former_otherwise():
+    """Only `former-<digits>`, a deleted account's key, is refused; other names with "former" are fine."""
+    assert make(debug=True, admin_name="Former-X", admin_password="long enough").admin_name == "Former-X"
 
 
 def test_admin_name_is_stored_cleaned():
@@ -155,3 +168,17 @@ def test_suite_ignores_a_shell_exported_env_admin():
     """`conftest.no_env_admin` drops the pair: an exported `ADMIN_NAME` can't leak into the tests."""
     assert "ADMIN_NAME" not in os.environ and "ADMIN_PASSWORD" not in os.environ
     assert make(debug=True).admin_name == ""
+
+
+def test_suite_ignores_a_local_env_file(tmp_path, monkeypatch):
+    """`conftest.no_local_env_file`: a `.env` in the working directory, even with half a pair, is ignored."""
+    (tmp_path / ".env").write_text("ADMIN_PASSWORD=only half of the pair\nPRIVACY_CONTACT=from the file\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DEBUG", "1")
+    get_settings.cache_clear()
+    try:
+        for settings in (Settings(debug=True), get_settings()):
+            assert settings.admin_password == ""
+            assert settings.privacy_contact != "from the file"
+    finally:
+        get_settings.cache_clear()

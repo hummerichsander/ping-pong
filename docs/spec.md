@@ -79,21 +79,22 @@ file in the same commit.
   `?revoked=<id>`, which shows the confirmation, so reloading doesn't send the form again; a refusal answers 422
   with the form.
 - **Admin from the environment:** `ADMIN_NAME` and `ADMIN_PASSWORD` (optional, set together) name one global
-  admin. One without the other, a name that breaks the name rules (2–24 characters, not "Former player") or a
-  password that breaks the password rules is a configuration error, and the app doesn't start, like a missing
-  `SECRET_KEY`. Every time the app starts, after the migrations, it makes sure this account exists: if no live
-  player has that `name_key`, it creates one (admin, the cleaned `ADMIN_NAME` as its name, an orange ball with the
-  happy face, no inviter); if one does, that player becomes an admin, whoever they were. Either way the account's
-  password becomes `ADMIN_PASSWORD`: it is hashed again only when the stored hash doesn't match it (or is
-  outdated), so a restart with the same password writes nothing; its unused reset links are deleted. Editing
-  `.env` and restarting is how the password is changed or recovered. Since the server owns this account: its
-  "Change password" is hidden on `/me` and `POST /me/password` answers 422; renaming it to another `name_key` is
-  refused (422, on the name field: change `ADMIN_NAME` instead); deleting it (`POST /me/delete`) answers 422 and
-  changes nothing; admins can't make a reset link for it (`POST /admin/resets`, nor `reset-link` on the command
-  line), revoke its rights (`/admin` shows it as "set by the server" instead of a Revoke button) or merge it away
-  as `remove` (merging another account into it as `keep` is allowed). Each refusal answers 422 with its reason.
-  If `ADMIN_NAME` changes, the account of the old name stays an ordinary admin (revoke it on `/admin` if wanted)
-  and the new name gets the account above. Without both variables nothing of this happens.
+  admin. One without the other, a name that breaks the name rules (2–24 characters, not "Former player", nor
+  `former-` and a number, the name a deleted account keeps) or a password that breaks the password rules is a
+  configuration error, and the app doesn't start, like a missing `SECRET_KEY`. Every time the app starts, after
+  the migrations, it makes sure this account exists: if no live player has that `name_key`, it creates one (admin,
+  the cleaned `ADMIN_NAME` as its name, an orange ball with the happy face, no inviter); if one does, that player
+  becomes an admin, whoever they were. Either way the account's password becomes `ADMIN_PASSWORD`: it is hashed
+  again only when the stored hash doesn't match it (or is outdated), so a restart with the same password writes
+  nothing; its unused reset links are deleted. Editing `.env` and restarting is how the password is changed or
+  recovered. Since the server owns this account: its "Change password" is hidden on `/me` and `POST /me/password`
+  answers 422; renaming it to another `name_key` is refused (422, on the name field: change `ADMIN_NAME` instead);
+  deleting it (`POST /me/delete`) answers 422 and changes nothing; admins can't make a reset link for it (`POST
+  /admin/resets`, nor `reset-link` on the command line), revoke its rights (`/admin` shows it as "set by the
+  server" instead of a Revoke button) or merge it away as `remove` (merging another account into it as `keep` is
+  allowed). Each refusal answers 422 with its reason. If `ADMIN_NAME` changes, the account of the old name stays
+  an ordinary admin (revoke it on `/admin` if wanted) and the new name gets the account above. Without both
+  variables nothing of this happens.
 - Admin page (`/admin`; 404 for everyone else, on every route including POSTs): the disputed matches with their
   reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the table poster (print,
   renew), the reset link form, the admins, and the merge form. Void, reinstate, renew and merge sit behind confirm
@@ -312,7 +313,7 @@ Environment variables, read by `app/config.py`:
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
 | `SESSION_DAYS` | `365` | how long a sign-in lasts; every visit renews it |
 | `PRIVACY_CONTACT` | `the players who run this site` | the operator of this instance (a name and how to reach them), shown on the privacy page as responsible for the data |
-| `ADMIN_NAME` | none | the global admin's player name (2–24 characters, not "Former player"), compared like `name_key`; set together with `ADMIN_PASSWORD` or not at all. See Players and sign-in, Admin from the environment |
+| `ADMIN_NAME` | none | the global admin's player name (2–24 characters, not "Former player", nor `former-` and a number, the name a deleted account keeps), compared like `name_key`; set together with `ADMIN_PASSWORD` or not at all. See Players and sign-in, Admin from the environment |
 | `ADMIN_PASSWORD` | none | that admin's password (8–256 characters), set again on every start; use a strong one |
 
 The container also reads `FORWARDED_ALLOW_IPS` (default `*`; the proxies uvicorn trusts for `X-Forwarded-*`) in its

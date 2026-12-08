@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -122,11 +123,19 @@ def test_rebuild_prints_matches_replayed_and_repairs(run, settings, capsys):
     assert _query(settings, select(func.sum(Player.wins)))[0] == 47
 
 
-def test_python_dash_m_app_forwards_to_the_cli(settings):
-    env = {**os.environ, "DATABASE_URL": settings.database_url, "DEBUG": "1", "SECRET_KEY": ""}
+def test_python_dash_m_app_forwards_to_the_cli(settings, tmp_path):
+    """Run from `tmp_path`, so a developer's `.env` in the repository isn't read."""
+    root = str(Path(__file__).parents[1])
+    env = {
+        **os.environ,
+        "DATABASE_URL": settings.database_url,
+        "DEBUG": "1",
+        "SECRET_KEY": "",
+        "PYTHONPATH": root,
+    }
     for argv in (["app", "seed", "--reset", "--matches", "12"], ["app.cli", "rebuild"]):
         done = subprocess.run(
-            [sys.executable, "-m", *argv], env=env, capture_output=True, text=True, check=False
+            [sys.executable, "-m", *argv], env=env, cwd=tmp_path, capture_output=True, text=True, check=False
         )
         assert done.returncode == 0, done.stderr
     assert "Replayed 9 matches" in done.stdout
