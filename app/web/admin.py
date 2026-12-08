@@ -57,6 +57,12 @@ def _index(request: Request, db: Session, page: int = 1, status_code: int = 200,
     )
 
 
+def _player(db: Session, value: object) -> Player | None:
+    """The player whose id a form field holds, or None for anything else (also an id SQLite can't store)."""
+    text = str(value or "")
+    return db.get(Player, int(text)) if text.isascii() and text.isdecimal() and len(text) <= 18 else None
+
+
 def _load(db: Session, match_id: int) -> Match:
     match = db.get(Match, match_id)
     if match is None:
@@ -98,8 +104,7 @@ def poster_renew(request: Request, db: Db, admin: Admin) -> Response:
 @router.post("/resets", response_class=HTMLResponse, name="admin_reset")
 def reset_link(request: Request, db: Db, admin: Admin, form: Form) -> Response:
     """Make a password reset link for a player and show it once."""
-    value = str(form.get("player", ""))
-    player = db.get(Player, int(value)) if value.isdecimal() else None
+    player = _player(db, form.get("player"))
     try:
         if player is None:
             raise service.AdminError("Pick a player")
@@ -182,8 +187,7 @@ def match_correct(request: Request, db: Db, admin: Admin, form: Form, match_id: 
 @router.post("/merge", response_class=HTMLResponse, name="admin_merge")
 def merge(request: Request, db: Db, admin: Admin, form: Form) -> Response:
     """Merge the player in `remove` into the one in `keep`."""
-    ids = [str(form.get(name, "")) for name in ("keep", "remove")]
-    keep, remove = (db.get(Player, int(i)) if i.isdecimal() else None for i in ids)
+    keep, remove = _player(db, form.get("keep")), _player(db, form.get("remove"))
     try:
         if keep is None or remove is None:
             raise service.AdminError("Pick both players")

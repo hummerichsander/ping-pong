@@ -125,7 +125,7 @@
     });
   }
 
-  // `button[data-copy="id"]` copies the value of the input with that id (the admin's sign-in link).
+  // `button[data-copy="id"]` copies the value of the input with that id (invite and reset links).
   document.addEventListener('click', function (event) {
     var button = event.target.closest('button[data-copy]');
     var source = button && document.getElementById(button.dataset.copy);

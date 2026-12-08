@@ -221,6 +221,13 @@ def test_merge_confirm_validates_before_the_dialog(admin):
     )  # no JS: server says so
 
 
+def test_merge_refuses_an_id_sqlite_cannot_store(admin, db):
+    keep = make_player(db, "Ada")
+    db.commit()
+    response = admin.post("/admin/merge", data={"keep": keep.id, "remove": "9" * 30})
+    assert response.status_code == 422 and "Pick both players" in response.text
+
+
 def test_merge_moves_matches_and_rebuilds(admin, db, settings):
     keep, dup, carl = (
         make_player(db, "Keep"),
@@ -402,7 +409,7 @@ def test_reset_link_shown_only_by_the_post(admin, db):
     assert "/auth/reset?t=" not in admin.get("/admin").text
 
 
-@pytest.mark.parametrize("player", ["", "abc", "999"])
+@pytest.mark.parametrize("player", ["", "abc", "999", "9" * 30, "\u0663"])
 def test_reset_link_needs_a_player(admin, db, player):
     response = admin.post("/admin/resets", data={"player": player})
     assert response.status_code == 422 and "Pick a player" in response.text
