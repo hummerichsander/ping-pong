@@ -21,7 +21,7 @@ def update_profile(db: Session, player: Player, name: str, color: str, face: str
     if color not in AVATAR_COLORS or face not in AVATAR_FACES:
         raise AuthError("Pick a ball colour and a face.")
     key = name_key(display_name)
-    taken = AuthError("That name is taken. Pick another one.")
+    taken = AuthError("That name is taken. Pick another one.", "name")
     if key == FORMER_NAME.lower():
         raise taken
     try:

@@ -295,5 +295,78 @@ def test_change_password_refused_new(client, ada, password, password2, text):
     assert login(client, "Ada").id == ada.id
 
 
+def flagged(html: str) -> dict[str, str]:
+    """For each input with `aria-invalid="true"`, its name and `aria-describedby`."""
+    return {
+        re.search(r'name="(\w+)"', tag).group(1): re.search(r'aria-describedby="([^"]*)"', tag).group(1)
+        for tag in re.findall(r"<input [^>]*>", html)
+        if 'aria-invalid="true"' in tag
+    }
+
+
+def error_in_field(html: str, field: str, error_id: str) -> bool:
+    """Whether the error paragraph sits in the `.field` block of the input named `field`."""
+    block = re.search(rf'<div class="field">(?:(?!</div>).)*name="{field}".*?</div>', html, re.S)
+    return block is not None and f'id="{error_id}"' in block.group()
+
+
+@pytest.mark.parametrize(
+    ("data", "field", "described"),
+    [
+        (
+            {"current": "not it", "password": "a new password", "password2": "a new password"},
+            "current",
+            "password-error",
+        ),
+        (
+            {"current": "correct horse", "password": "short", "password2": "short"},
+            "password",
+            "new-password-hint password-error",
+        ),
+        (
+            {"current": "correct horse", "password": "a new password", "password2": "different one"},
+            "password2",
+            "password-error",
+        ),
+    ],
+)
+def test_change_password_error_on_its_field(client, ada, data, field, described):
+    response = client.post("/me/password", data=data)
+    assert response.status_code == 422
+    assert flagged(response.text) == {field: described}
+    assert response.text.count('id="password-error"') == 1
+    assert error_in_field(response.text, field, "password-error")
+
+
+def test_change_password_limit_error_marks_no_field(client, ada):
+    wrong = {"current": "not it", "password": "a new password", "password2": "a new password"}
+    for _ in range(auth.FAILS_PER_NAME):
+        client.post("/me/password", data=wrong)
+    response = client.post("/me/password", data=wrong)
+    assert response.status_code == 429 and 'id="password-error"' in response.text
+    assert flagged(response.text) == {}
+
+
+@pytest.mark.parametrize(
+    ("data", "field"),
+    [
+        ({"name": "A", "color": "mint", "face": "cool"}, "name"),
+        ({"name": "former player", "color": "mint", "face": "cool"}, "name"),
+        ({"name": "Fine", "color": "chartreuse", "face": "cool"}, None),
+    ],
+)
+def test_settings_error_on_its_field(client, ada, data, field):
+    response = client.post("/me", data=data)
+    assert response.status_code == 422
+    assert response.text.count('id="name-error"') == 1
+    if field is None:  # the avatar: no input is marked, the error sits above the button
+        assert flagged(response.text) == {}
+        assert re.search(r'id="name-error"[^>]*>[^<]*</p>\s*<button', response.text)
+    else:
+        assert flagged(response.text) == {"name": "name-hint name-error"}
+        assert error_in_field(response.text, "name", "name-error")
+    assert "aria-invalid" not in client.get("/me").text
+
+
 def test_change_password_needs_sign_in(client):
     assert client.post("/me/password", data={}, follow_redirects=False).status_code == 303

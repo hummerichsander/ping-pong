@@ -234,11 +234,11 @@ px inside the maskable safe zone; `icon.svg` is the same drawing by hand; `manif
 
 Focus: every `:focus-visible` ring is a 3 px ink outline on a 7 px ball-orange halo. `main` has `tabindex="-1"` as
 the skip link's target, the three navs have distinct `aria-label`s (Main, Main mobile, Footer), `aria-current`
-marks the active item, and form errors are linked with `aria-describedby` from inputs marked `aria-invalid="true"`.
-On onboarding (`/auth/welcome`) the error sits in the field it concerns and only that input is marked (an error about
-no field sits above the button); sign-in and reset mark both their inputs, and the two forms on `/me` still mark one
-fixed input (the name, the current password) whatever the error. `button[data-validate]` (with `data-confirm`) runs
-`reportValidity()` on the form's own fields before it opens a dialog.
+marks the active item, and in every form an error sits in the field it concerns: only that input gets
+`aria-invalid="true"` and the error's id in its `aria-describedby` (after its hint's id, when it has a hint). An
+error about no field (an avatar choice, too many tries, a used reset link) sits above the form's button and marks no
+input. Sign-in's one answer for a wrong name or password concerns both, so it marks both. `button[data-validate]`
+(with `data-confirm`) runs `reportValidity()` on the form's own fields before it opens a dialog.
 
 ## Home and leaderboard
 

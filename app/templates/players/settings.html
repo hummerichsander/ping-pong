@@ -9,13 +9,16 @@
 <section class="auth auth-wide card">
   <h2 class="section-h">Your look</h2>
   {% if saved %}<p class="flash flash-success" role="status">Saved.</p>{% endif %}
+  {#- Each form's error sits in the .field it concerns and is linked to that input (aria-invalid,
+      aria-describedby); an error about no field sits above the form's button. -#}
+  {% macro error_p(id, text) %}<p class="error" id="{{ id }}" role="alert">{{ text }}</p>{% endmacro %}
   <form method="post" action="{{ url_for('settings_save') }}">
     <div class="field">
       <label for="name">Display name</label>
       <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required
-        value="{{ name }}"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
-      <p class="hint">2 to 24 characters, unique.</p>
-      {% if error %}<p class="error" id="name-error" role="alert">{{ error }}</p>{% endif %}
+        value="{{ name }}"{% if error and error_field == 'name' %} aria-invalid="true" aria-describedby="name-hint name-error"{% else %} aria-describedby="name-hint"{% endif %}>
+      <p class="hint" id="name-hint">2 to 24 characters, unique.</p>
+      {% if error and error_field == 'name' %}{{ error_p('name-error', error) }}{% endif %}
     </div>
     <fieldset class="choice-row" aria-label="Ball colour">
       <legend>Ball colour</legend>
@@ -29,6 +32,7 @@
       {% endfor %}
     </fieldset>
     {% include "auth/_picker.html" %}
+    {% if error and error_field != 'name' %}{{ error_p('name-error', error) }}{% endif %}
     <button class="btn btn-primary" type="submit">Save</button>
   </form>
 </section>
@@ -40,18 +44,23 @@
     <div class="field">
       <label for="current">Current password</label>
       <input id="current" name="current" type="password" autocomplete="current-password" required
-        {%- if password_error %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
+        {%- if password_error and password_error_field == 'current' %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
+      {% if password_error and password_error_field == 'current' %}{{ error_p('password-error', password_error) }}{% endif %}
     </div>
     <div class="field">
       <label for="new-password">New password</label>
-      <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-      <p class="hint">At least 8 characters.</p>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required
+        {%- if password_error and password_error_field == 'password' %} aria-invalid="true" aria-describedby="new-password-hint password-error"{% else %} aria-describedby="new-password-hint"{% endif %}>
+      <p class="hint" id="new-password-hint">At least 8 characters.</p>
+      {% if password_error and password_error_field == 'password' %}{{ error_p('password-error', password_error) }}{% endif %}
     </div>
     <div class="field">
       <label for="new-password2">Type it again</label>
-      <input id="new-password2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-      {% if password_error %}<p class="error" id="password-error" role="alert">{{ password_error }}</p>{% endif %}
+      <input id="new-password2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="256" required
+        {%- if password_error and password_error_field == 'password2' %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
+      {% if password_error and password_error_field == 'password2' %}{{ error_p('password-error', password_error) }}{% endif %}
     </div>
+    {% if password_error and password_error_field not in ('current', 'password', 'password2') %}{{ error_p('password-error', password_error) }}{% endif %}
     <button class="btn btn-primary" type="submit">Change password</button>
   </form>
 </section>

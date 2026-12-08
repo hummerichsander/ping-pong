@@ -163,8 +163,22 @@ def welcome_submit(
     return _redirect(request, "/")
 
 
-def _reset_page(request: Request, token: str, status_code: int = 200, error: str | None = None):
-    return _render(request, "auth/reset.html", status_code, token=token, error=error, invalid=False)
+def _reset_page(
+    request: Request,
+    token: str,
+    status_code: int = 200,
+    error: str | None = None,
+    error_field: str | None = None,
+):
+    return _render(
+        request,
+        "auth/reset.html",
+        status_code,
+        token=token,
+        error=error,
+        error_field=error_field,
+        invalid=False,
+    )
 
 
 @router.get("/reset", response_class=HTMLResponse, name="reset")
@@ -191,7 +205,7 @@ def reset_submit(
             raise auth.AuthError("The two passwords don't match.", "password2")
         player = auth.reset_password(db, t, password)
     except auth.AuthError as err:
-        return _reset_page(request, t, 422, str(err))
+        return _reset_page(request, t, 422, str(err), err.field)
     _sign_in(request, player)
     return _redirect(request, "/")
 

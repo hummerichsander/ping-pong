@@ -35,9 +35,11 @@ def _settings_page(request: Request, user: Player, status_code: int = 200, **ove
     context = {
         "name": user.display_name,
         "error": None,
+        "error_field": None,
         "saved": False,
         "password_saved": False,
         "password_error": None,
+        "password_error_field": None,
         **_picker_context(user.avatar_color, user.avatar_face),
         **overrides,
     }
@@ -72,11 +74,19 @@ def settings_save(
     color: Annotated[str, Form()] = "",
     face: Annotated[str, Form()] = "",
 ):
-    """Save name, colour and face; a refused name shows the form again with the reason."""
+    """Save name, colour and face; a refusal shows the form again with the reason on the field it concerns."""
     try:
         players.update_profile(db, user, name, color, face)
     except auth.AuthError as err:
-        return _settings_page(request, user, 422, name=name, error=str(err), **_picker_context(color, face))
+        return _settings_page(
+            request,
+            user,
+            422,
+            name=name,
+            error=str(err),
+            error_field=err.field,
+            **_picker_context(color, face),
+        )
     return RedirectResponse(request.scope.get("root_path", "") + "/me?saved=1", status_code=303)
 
 
@@ -106,12 +116,12 @@ def password_change(
         )
     try:
         if password != password2:
-            raise auth.AuthError("The two new passwords don't match.")
+            raise auth.AuthError("The two new passwords don't match.", "password2")
         auth.change_password(db, user, current, password)
     except auth.AuthError as err:
         if isinstance(err, auth.WrongPasswordError):
             limiter.hit(key)
-        return _settings_page(request, user, 422, password_error=str(err))
+        return _settings_page(request, user, 422, password_error=str(err), password_error_field=err.field)
     return RedirectResponse(request.scope.get("root_path", "") + "/me?saved=password", status_code=303)
 
 

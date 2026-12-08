@@ -31,7 +31,8 @@ JOIN_PENDING_S = 3600
 class AuthError(ValueError):
     """A refused sign-in step; the message is meant for the person who asked.
 
-    `field` names the form field the message concerns (`"name"`, `"password"`, `"password2"`), or None.
+    `field` names the form field the message concerns (`"name"`, `"current"`, `"password"`, `"password2"`), or
+    None.
     """
 
     def __init__(self, message: str, field: str | None = None) -> None:
@@ -205,7 +206,7 @@ def reset_password(db: Session, raw: str, password: str) -> Player:
     try:
         passwords.check_new(password)
     except passwords.PasswordError as err:
-        raise AuthError(str(err)) from err
+        raise AuthError(str(err), "password") from err
     with appdb.write(db):
         token = reset_token(db, raw)
         if token is None:
@@ -224,11 +225,11 @@ def change_password(db: Session, player: Player, current: str, new: str) -> None
     Raises `WrongPasswordError` unless `current` is right, and `AuthError` unless `new` is acceptable.
     """
     if not passwords.verify(player.password_hash, current):
-        raise WrongPasswordError("Your current password is wrong.")
+        raise WrongPasswordError("Your current password is wrong.", "current")
     try:
         passwords.check_new(new)
     except passwords.PasswordError as err:
-        raise AuthError(str(err)) from err
+        raise AuthError(str(err), "password") from err
     with appdb.write(db):
         player.password_hash = passwords.hash_password(new)
 

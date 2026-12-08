@@ -616,5 +616,12 @@ def test_reset_mismatch_and_short_keep_the_link(client, db):
         response = client.post("/auth/reset", data={"t": token, "password": password, "password2": password2})
         assert response.status_code == 422 and text in response.text
         assert f'value="{token}"' in response.text
+        # Only the field the error concerns is marked: the repeat for a mismatch, the first for a short one.
+        flagged = [
+            re.search(r'name="(\w+)"', tag).group(1)
+            for tag in re.findall(r"<input [^>]*>", response.text)
+            if 'aria-invalid="true"' in tag
+        ]
+        assert flagged == (["password2"] if text == "match" else ["password"])
     assert client.get(path).status_code == 200
     assert sign_in(client, "Ada", PASSWORD).status_code == 303  # the old password still works

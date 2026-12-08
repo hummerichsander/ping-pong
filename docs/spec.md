@@ -55,7 +55,9 @@ file in the same commit.
   Settings (`/me`, sign-in needed): name (same rules as onboarding), colour and face; "Change password"
   (`POST /me/password`: the current password and the new one twice; a wrong current password answers 422, and
   after 5 of them per player in 15 minutes the form answers 429 without checking it, like sign-in); "Invite a
-  colleague"; sign-out; account deletion.
+  colleague"; sign-out; account deletion. As on onboarding and the reset form, a refusal shows its error in the
+  field it concerns (the name; the current password, the new one or the repeat), or above the form's button when
+  it concerns none (the avatar, the 429).
 - Deleting anonymises the account: `deleted_at` is set, the name becomes "Former player" and `name_key` the
   placeholder `former-{id}` (so any number of accounts can be deleted), and the password hash, the admin flag, the
   player's reset links and the unused invites they made are removed. The browser is signed out. The matches stay,
