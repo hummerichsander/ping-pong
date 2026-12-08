@@ -110,3 +110,42 @@ def test_alembic_current_runs(tmp_path):
         [sys.executable, "-m", "alembic", "current"], env=env, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_admin_pair_required():
+    """One of `ADMIN_NAME` and `ADMIN_PASSWORD` without the other is a configuration error."""
+    with pytest.raises(ValidationError, match="ADMIN_NAME and ADMIN_PASSWORD must be set together"):
+        make(debug=True, admin_name="Root")
+    with pytest.raises(ValidationError, match="ADMIN_NAME and ADMIN_PASSWORD must be set together"):
+        make(debug=True, admin_password="long enough")
+    unset = make(debug=True)
+    assert (unset.admin_name, unset.admin_password) == ("", "")
+
+
+@pytest.mark.parametrize("name", ["R", "x" * 25, "Former player", "  FORMER   Player ", " "])
+def test_admin_name_rules(name):
+    with pytest.raises(ValidationError, match="ADMIN_NAME"):
+        make(debug=True, admin_name=name, admin_password="long enough")
+
+
+def test_admin_name_is_stored_cleaned():
+    assert make(debug=True, admin_name="  Ada   Lovelace ", admin_password="long enough").admin_name == (
+        "Ada Lovelace"
+    )
+
+
+def test_admin_password_rules():
+    with pytest.raises(ValidationError, match="ADMIN_PASSWORD"):
+        make(debug=True, admin_name="Root", admin_password="1234567")
+    with pytest.raises(ValidationError, match="ADMIN_PASSWORD"):
+        make(debug=True, admin_name="Root", admin_password="x" * 257)
+    padded = make(debug=True, admin_name="Root", admin_password="  padded  ")
+    assert padded.admin_password == "  padded  "
+    assert "padded" not in repr(padded)
+
+
+def test_admin_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("ADMIN_NAME", "Root")
+    monkeypatch.setenv("ADMIN_PASSWORD", "long enough")
+    settings = make(debug=True)
+    assert (settings.admin_name, settings.admin_password) == ("Root", "long enough")

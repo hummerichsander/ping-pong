@@ -1398,7 +1398,7 @@ provides or answers for the app or its data. "The institute's new table tennis t
 
 ## G. Global admin from the environment
 
-### G1. Global admin from the environment (sonnet + review)
+### G1. Global admin from the environment (sonnet + review) — **done**
 
 - **Touches:**
   - `app/config.py` (`Settings` 19–41), `app/main.py` (`create_app` 77–122; `FastAPI(...)` 80 gets a `lifespan`).

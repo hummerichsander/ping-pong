@@ -24,7 +24,8 @@ uv run python -m app.cli seed --reset           # 14 demo players, 300 matches
 uv run uvicorn app.main:create_app --factory --reload
 ```
 
-Open <http://localhost:8000>. Seeded players have no password. To sign in as one, print a reset link, open it and
+Open <http://localhost:8000>. Seeded players have no password. (With `ADMIN_NAME` and `ADMIN_PASSWORD` set, restart
+the app after `seed --reset`, which removes that account until the next start.) To sign in as one, print a reset link, open it and
 choose a password:
 
 ```sh
@@ -43,12 +44,14 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest -q
 Every setting is an environment variable (or a line in `.env`). The full table, with defaults, is in
 [`docs/spec.md`, Configuration](docs/spec.md#configuration), and [`.env.example`](.env.example) lists them all with
 comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, `SECRET_KEY` is required and
-`BASE_URL` must be the public URL including any sub-path.
+`BASE_URL` must be the public URL including any sub-path. `ADMIN_NAME` and `ADMIN_PASSWORD` (both or neither) name
+a global admin that the app creates and keeps in step with them on every start; see Deployment.
 
 ## Deployment
 
 1. Copy `docker-compose.example.yml` to `docker-compose.yml` and `.env.example` to `.env`. Set `BASE_URL` and a
-   `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(48))"`), then `docker compose up -d`. The
+   `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(48))"`). Also set `ADMIN_NAME` and
+   `ADMIN_PASSWORD` (a strong password, generated the same way), which make the first admin. Then `docker compose up -d`. The
    image is `ghcr.io/hummerichsander/itp-open` (tags `X.Y.Z`, `X.Y`, `latest`; linux/amd64 and linux/arm64). The
    container serves plain HTTP on port 8000, migrates the database at start, and keeps it in the `/data` volume
    (the container user is uid 10001; a bind mount must be writable by it).
@@ -57,8 +60,9 @@ comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, 
    app lives under a sub-path, set `BASE_URL=https://example.de/pingpong` and `ROOT_PATH=/pingpong`, and let the
    proxy strip the prefix. Uvicorn trusts forwarded headers from `FORWARDED_ALLOW_IPS` (default `*`, which is fine
    when only your proxy can reach the port; the example compose file binds it to 127.0.0.1).
-3. The first player opens the link printed by `docker compose exec itp-open python -m app.cli poster-link`, registers,
-   and is made admin with `docker compose exec itp-open python -m app.cli make-admin "<name>"`.
+3. Sign in at `BASE_URL` with `ADMIN_NAME` and `ADMIN_PASSWORD`. (The alternative without them: the first player
+   opens the link printed by `docker compose exec itp-open python -m app.cli poster-link`, registers, and is made
+   admin with `docker compose exec itp-open python -m app.cli make-admin "<name>"`.)
 4. Then the admin opens `/admin` and prints the table poster. Anyone who scans it can register. "Renew" replaces
    the poster and stops the old one working. Players can also invite a colleague from `/me` (a single-use link,
    valid for 15 minutes).
@@ -66,7 +70,8 @@ comments. A mail server is not needed: the app sends no email. Outside `DEBUG`, 
 ### Forgotten passwords
 
 An admin makes a reset link on `/admin` (also shown as a QR code to scan off the admin's phone) or runs
-`docker compose exec itp-open python -m app.cli reset-link "<name>"`. The link works once, for 7 days.
+`docker compose exec itp-open python -m app.cli reset-link "<name>"`. The link works once, for 7 days. The admin
+from `ADMIN_NAME` has no reset link: edit `ADMIN_PASSWORD` in `.env` and restart the app.
 
 ### Backup
 

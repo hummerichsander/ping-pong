@@ -7,20 +7,33 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import write
 from app.models import Player, Token
-from app.services.auth import AVATAR_COLORS, AVATAR_FACES, FORMER_NAME, AuthError, clean_name, name_key
+from app.services.auth import (
+    AVATAR_COLORS,
+    AVATAR_FACES,
+    FORMER_NAME,
+    AuthError,
+    clean_name,
+    is_env_admin,
+    name_key,
+)
 from app.timeutil import utcnow
 
 
-def update_profile(db: Session, player: Player, name: str, color: str, face: str) -> Player:
+def update_profile(
+    db: Session, settings: Settings, player: Player, name: str, color: str, face: str
+) -> Player:
     """Change display name, ball colour and face of `player`.
 
     Names are 2 to 24 characters and unique ignoring case (the player's own name in another case is fine).
+    The admin from the environment may change case and spacing of the name, but not its `name_key`.
     Raises `AuthError` with a message for the person if something is refused; nothing changes then.
     """
     display_name = clean_name(name)
     if color not in AVATAR_COLORS or face not in AVATAR_FACES:
         raise AuthError("Pick a ball colour and a face.")
     key = name_key(display_name)
+    if is_env_admin(settings, player) and key != player.name_key:
+        raise AuthError("This name is set by the server (ADMIN_NAME). Change it there.", "name")
     taken = AuthError("That name is taken. Pick another one.", "name")
     if key == FORMER_NAME.lower():
         raise taken
@@ -44,9 +57,11 @@ def delete_account(db: Session, settings: Settings, player: Player) -> None:
     placeholder `former-{id}`, which keeps the unique key free for the next deleted account. Matches stay as
     they are, so no rating changes and no rebuild is needed.
 
-    The caller clears the session. `settings` is unused today and kept for symmetry with the other services.
+    The caller clears the session. Raises `AuthError` for the admin from the environment, which the server
+    owns; nothing changes then.
     """
-    del settings
+    if is_env_admin(settings, player):
+        raise AuthError("This account is set by the server (ADMIN_NAME) and can't be deleted.")
     with write(db):
         row = db.get(Player, player.id)
         if row.deleted_at is not None:

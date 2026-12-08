@@ -520,10 +520,10 @@ def test_admins_form_refuses_bad_input(admin, db):
     assert not admin_flags(db)["Plain"]
 
 
-def test_service_set_admin_needs_an_admin_actor(db):
+def test_service_set_admin_needs_an_admin_actor(db, settings):
     from app.services import admin as service
 
     plain, other = make_player(db, "Plain"), make_player(db, "Other")
     db.commit()
     with pytest.raises(service.AdminError, match="Only admins"):
-        service.set_admin(db, plain, other, True)
+        service.set_admin(db, settings, plain, other, True)

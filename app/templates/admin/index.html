@@ -121,7 +121,7 @@
       <label for="reset-player">Player</label>
       <select id="reset-player" name="player" required>
         <option value="">Choose a player</option>
-        {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
+        {% for p in players if p.id != env_admin_id %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
       </select>
     </div>
     <button class="btn btn-primary" type="submit">Make reset link</button>
@@ -147,7 +147,9 @@
     {% for p in admins %}
     <li>
       <div>{{ p.display_name }}{% if p.id == current_user.id %} <span class="muted-2">(you)</span>{% endif %}</div>
-      {% if p.id != current_user.id %}
+      {% if p.id == env_admin_id %}
+      <span class="muted-2">set by the server</span>
+      {% elif p.id != current_user.id %}
       <form method="post" action="{{ url_for('admin_admins') }}">
         <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="grant" value="0">
         <button class="btn" type="submit" aria-label="Revoke admin rights of {{ p.display_name }}">Revoke</button>

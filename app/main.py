@@ -1,12 +1,15 @@
 """FastAPI application factory."""
 
+import logging
 import traceback
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -15,6 +18,7 @@ from starlette.templating import Jinja2Templates
 
 from app.config import Settings, get_settings
 from app.db import make_engine
+from app.services import admin as admin_service
 from app.services.auth import FAIL_WINDOW_S, FAILS_PER_IP, FAILS_PER_NAME, RateLimiter
 from app.web import admin, auth, matches, pages, players, stats
 from app.web.deps import OriginCheckMiddleware, get_current_user
@@ -74,10 +78,29 @@ async def _server_error(request: Request, exc: Exception) -> Response:
     return page if page is not None else HTMLResponse("Something went wrong.", status_code=500)
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """On start, make sure the admin of `ADMIN_NAME` and `ADMIN_PASSWORD` exists (Decision 43).
+
+    Without a `players` table (not migrated or seeded yet) it logs a warning and skips it.
+    """
+    settings: Settings = app.state.settings
+    if settings.admin_name:
+        if inspect(app.state.engine).has_table("players"):
+            with app.state.sessionmaker() as db:
+                admin_service.ensure_env_admin(db, settings)
+        else:
+            logging.getLogger(__name__).warning(
+                "ADMIN_NAME is set but the database has no tables yet; "
+                "migrate or seed it and restart the app to create the admin"
+            )
+    yield
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app; served with `uvicorn app.main:create_app --factory`."""
     settings = settings or get_settings()
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 
     engine = make_engine(settings.database_url)
     app.state.settings = settings

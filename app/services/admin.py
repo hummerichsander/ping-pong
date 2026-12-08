@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import write
 from app.models import Match, Player, PlayerAward, RatingChange, Token
-from app.services import auth, ledger, players
+from app.services import auth, ledger, passwords, players
 
 
 class AdminError(ValueError):
@@ -28,13 +28,48 @@ class ResetLink:
     expires_at: datetime
 
 
+def ensure_env_admin(db: Session, settings: Settings) -> Player | None:
+    """Make sure the admin of `ADMIN_NAME` and `ADMIN_PASSWORD` exists; None when they are unset.
+
+    A live player with that `name_key` becomes an admin, otherwise one is created (orange, happy face). The
+    password becomes `ADMIN_PASSWORD`, hashed again only when the stored hash doesn't match it or is
+    outdated, so a restart with the same password writes nothing but the lookup; the account's unused reset
+    links are deleted. Runs in one write.
+    """
+    if not settings.admin_name:
+        return None
+    password = settings.admin_password
+    with write(db):
+        row = auth.find_by_name(db, settings.admin_name)
+        if row is None:
+            row = Player(
+                display_name=settings.admin_name,
+                name_key=auth.name_key(settings.admin_name),
+                avatar_color="orange",
+                avatar_face="happy",
+                is_admin=True,
+                password_hash=passwords.hash_password(password),
+            )
+            db.add(row)
+            db.flush()
+        else:
+            row.is_admin = True
+            if not passwords.verify(row.password_hash, password) or passwords.needs_rehash(row.password_hash):
+                row.password_hash = passwords.hash_password(password)
+        db.execute(delete(Token).where(Token.kind == "reset", Token.player_id == row.id))
+    return row
+
+
 def create_reset_link(db: Session, settings: Settings, admin: Player, player: Player) -> ResetLink:
     """A reset link for `player` made by `admin` (valid 7 days, works once; replaces their older one).
 
-    Raises `AdminError` for a deleted player.
+    Raises `AdminError` for a deleted player and for the admin from the environment, whose password is
+    `ADMIN_PASSWORD`.
     """
     if player.is_deleted:
         raise AdminError("That player has deleted their account")
+    if auth.is_env_admin(settings, player):
+        raise AdminError(f"{player.display_name}'s password is set by the server (ADMIN_PASSWORD)")
     raw = auth.create_reset(db, player, created_by=admin)
     token = auth.reset_token(db, raw)
     return ResetLink(player=player, url=auth.reset_url(settings, raw), expires_at=token.expires_at)
@@ -45,14 +80,16 @@ def live_players(db: Session) -> list[Player]:
     return list(db.scalars(select(Player).where(Player.deleted_at.is_(None)).order_by(Player.name_key)))
 
 
-def set_admin(db: Session, actor: Player, player: Player, grant: bool) -> None:
+def set_admin(db: Session, settings: Settings, actor: Player, player: Player, grant: bool) -> None:
     """Make `player` an admin (`grant`) or take their admin rights away, as `actor`, who must be an admin.
 
     Refused with `AdminError` when `actor` would revoke their own rights (so there is always one admin left),
-    and for a deleted player.
+    when the rights of the admin from the environment would be revoked, and for a deleted player.
     """
     if not grant and actor.id == player.id:
         raise AdminError("You can't take away your own admin rights")
+    if not grant and auth.is_env_admin(settings, player):
+        raise AdminError(f"{player.display_name}'s admin rights are set by the server (ADMIN_NAME)")
     with write(db):
         actor_row, row = db.get(Player, actor.id), db.get(Player, player.id)
         if actor_row is None or not auth.is_admin(actor_row):
@@ -71,11 +108,14 @@ def merge_players(db: Session, settings: Settings, keep: Player, remove: Player)
     then anonymised like a deleted one (password and admin flag removed, its reset links dropped, name "Former
     player"). `keep` never ends up as its own inviter.
 
-    Refused with `AdminError` when it is the same player, when either is deleted, or when the two have played
-    each other, because those matches would become matches against oneself.
+    Refused with `AdminError` when it is the same player, when either is deleted, when `remove` is the admin
+    from the environment (`keep` may be), or when the two have played each other, because those matches would
+    become matches against oneself.
     """
     if keep.id == remove.id:
         raise AdminError("Pick two different players")
+    if auth.is_env_admin(settings, remove):
+        raise AdminError(f"{remove.display_name} is set by the server (ADMIN_NAME) and can't be merged away")
     with write(db):
         keep_row, remove_row = db.get(Player, keep.id), db.get(Player, remove.id)
         if keep_row is None or remove_row is None or keep_row.is_deleted or remove_row.is_deleted:

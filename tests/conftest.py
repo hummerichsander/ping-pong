@@ -18,6 +18,8 @@ def settings(tmp_path) -> Settings:
         _env_file=None,
         debug=True,
         base_url="http://testserver",
+        admin_name="",
+        admin_password="",
         database_url=f"sqlite:///{tmp_path / 'test.db'}",
     )
 

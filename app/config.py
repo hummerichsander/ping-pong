@@ -4,8 +4,10 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.services import passwords
 
 DEV_SECRET_KEY = "dev-insecure-key"
 
@@ -30,6 +32,8 @@ class Settings(BaseSettings):
     semester_winter_start: str = "10-01"
     session_days: int = 365
     privacy_contact: str = "the players who run this site"
+    admin_name: str = ""
+    admin_password: str = Field("", repr=False)
 
     @model_validator(mode="after")
     def _require_secret_key(self) -> "Settings":
@@ -38,6 +42,28 @@ class Settings(BaseSettings):
             if not self.debug:
                 raise ValueError("SECRET_KEY is required unless DEBUG is set")
             self.secret_key = DEV_SECRET_KEY
+        return self
+
+    @model_validator(mode="after")
+    def _check_env_admin(self) -> "Settings":
+        """`ADMIN_NAME` and `ADMIN_PASSWORD` are both set or both empty; the name is stored cleaned.
+
+        The name rules are those of `auth.clean_name` (2 to 24 characters, not "Former player"), the password
+        rules those of `passwords.check_new`; `auth` imports this module, so they are repeated here. The
+        password is never trimmed.
+        """
+        if not self.admin_name and not self.admin_password:
+            return self
+        if not self.admin_name or not self.admin_password:
+            raise ValueError("ADMIN_NAME and ADMIN_PASSWORD must be set together")
+        cleaned = " ".join(self.admin_name.split())
+        if not 2 <= len(cleaned) <= 24 or cleaned.lower() == "former player":
+            raise ValueError('ADMIN_NAME: use 2 to 24 characters, and not "Former player"')
+        try:
+            passwords.check_new(self.admin_password)
+        except passwords.PasswordError as err:
+            raise ValueError(f"ADMIN_PASSWORD: {err}") from err
+        self.admin_name = cleaned
         return self
 
     @property

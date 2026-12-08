@@ -55,6 +55,7 @@ def _index(request: Request, db: Session, page: int = 1, status_code: int = 200,
         board=queries.match_page(db, page),
         players=players,
         admins=[p for p in players if p.is_admin],
+        env_admin_id=next((p.id for p in players if auth.is_env_admin(request.app.state.settings, p)), None),
         **extra,
     )
 
@@ -149,7 +150,7 @@ def admins(request: Request, db: Db, admin: Admin, form: Form) -> Response:
     try:
         if player is None or grant not in ("0", "1"):
             raise service.AdminError("Pick a player")
-        service.set_admin(db, admin, player, grant == "1")
+        service.set_admin(db, request.app.state.settings, admin, player, grant == "1")
     except service.AdminError as err:
         return _index(request, db, status_code=422, admins_error=str(err))
     flag = "granted" if grant == "1" else "revoked"

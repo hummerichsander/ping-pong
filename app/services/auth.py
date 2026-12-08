@@ -101,6 +101,17 @@ def is_admin(player: Player | None) -> bool:
     return bool(player and player.is_admin and player.deleted_at is None)
 
 
+def env_admin_key(settings: Settings) -> str | None:
+    """The `name_key` of the admin set by `ADMIN_NAME` and `ADMIN_PASSWORD`, or None when they are unset."""
+    return name_key(settings.admin_name) if settings.admin_name else None
+
+
+def is_env_admin(settings: Settings, player: Player | None) -> bool:
+    """Whether `player` is the live admin the server owns (same `name_key` as `ADMIN_NAME`)."""
+    key = env_admin_key(settings)
+    return bool(key and player and player.deleted_at is None and player.name_key == key)
+
+
 def name_key(name: str) -> str:
     """The sign-in and uniqueness key of a name: spaces trimmed and collapsed, case ignored."""
     return " ".join(name.split()).lower()

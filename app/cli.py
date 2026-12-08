@@ -175,6 +175,13 @@ def _reset_link(args: argparse.Namespace, settings: Settings) -> int:
             if player is None:
                 print(f"error: no player named {args.name!r}", file=sys.stderr)
                 return 1
+            if auth.is_env_admin(settings, player):
+                print(
+                    f"error: {player.display_name}'s password is set by ADMIN_PASSWORD; "
+                    "change it and restart the app",
+                    file=sys.stderr,
+                )
+                return 1
             raw = auth.create_reset(db, player, ttl=timedelta(days=args.days))
     finally:
         engine.dispose()

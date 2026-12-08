@@ -16,8 +16,8 @@
     <div class="field">
       <label for="name">Display name</label>
       <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required
-        value="{{ name }}"{% if error and error_field == 'name' %} aria-invalid="true" aria-describedby="name-hint name-error"{% else %} aria-describedby="name-hint"{% endif %}>
-      <p class="hint" id="name-hint">2 to 24 characters, unique.</p>
+        value="{{ name }}"{% if env_admin %} readonly{% endif %}{% if error and error_field == 'name' %} aria-invalid="true" aria-describedby="name-hint name-error"{% else %} aria-describedby="name-hint"{% endif %}>
+      <p class="hint" id="name-hint">{% if env_admin %}Set by the server (ADMIN_NAME).{% else %}2 to 24 characters, unique.{% endif %}</p>
       {% if error and error_field == 'name' %}{{ error_p('name-error', error) }}{% endif %}
     </div>
     <fieldset class="choice-row" aria-label="Ball colour">
@@ -40,6 +40,10 @@
 <section class="auth auth-wide card" aria-labelledby="password-h">
   <h2 class="section-h" id="password-h">Change password</h2>
   {% if password_saved %}<p class="flash flash-success" role="status">Password changed.</p>{% endif %}
+  {% if env_admin %}
+  <p class="muted">This password is set by the server (ADMIN_PASSWORD). Change it there and restart.</p>
+  {% if password_error %}{{ error_p('password-error', password_error) }}{% endif %}
+  {% else %}
   <form method="post" action="{{ url_for('password_change') }}">
     <div class="field">
       <label for="current">Current password</label>
@@ -63,6 +67,7 @@
     {% if password_error and password_error_field not in ('current', 'password', 'password2') %}{{ error_p('password-error', password_error) }}{% endif %}
     <button class="btn btn-primary" type="submit">Change password</button>
   </form>
+  {% endif %}
 </section>
 
 <section class="auth auth-wide card" aria-labelledby="invite-h">
@@ -83,6 +88,10 @@
 
 <section class="auth auth-wide card" aria-labelledby="delete-h">
   <h2 class="section-h" id="delete-h">Delete account</h2>
+  {% if env_admin %}
+  <p class="muted">This account is set by the server (ADMIN_NAME) and can't be deleted.</p>
+  {% if delete_error %}{{ error_p('delete-error', delete_error) }}{% endif %}
+  {% else %}
   <p>This removes your name and your password. Your matches stay, so nobody else's rating changes; they show
     you as "Former player". You can't undo this.</p>
   <button type="button" class="btn" data-confirm="delete-dialog" hidden>Delete my account</button>
@@ -99,5 +108,6 @@
   <noscript>
     <form method="post" action="{{ url_for('account_delete') }}"><button class="btn" type="submit">Delete my account</button></form>
   </noscript>
+  {% endif %}
 </section>
 {% endblock %}

@@ -16,7 +16,7 @@
       <label for="merge-remove">Merge into the first and remove</label>
       <select id="merge-remove" name="remove" required>
         <option value="">Choose a player</option>
-        {% for p in players %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
+        {% for p in players if p.id != env_admin_id %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
       </select>
     </div>
     <button type="button" class="btn btn-primary" data-confirm="merge-dialog" data-validate hidden>Merge…</button>

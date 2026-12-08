@@ -33,6 +33,8 @@ def _picker_context(color: str, face: str) -> dict:
 
 def _settings_page(request: Request, user: Player, status_code: int = 200, **overrides) -> HTMLResponse:
     context = {
+        "env_admin": auth.is_env_admin(request.app.state.settings, user),
+        "delete_error": None,
         "name": user.display_name,
         "error": None,
         "error_field": None,
@@ -76,7 +78,7 @@ def settings_save(
 ):
     """Save name, colour and face; a refusal shows the form again with the reason on the field it concerns."""
     try:
-        players.update_profile(db, user, name, color, face)
+        players.update_profile(db, request.app.state.settings, user, name, color, face)
     except auth.AuthError as err:
         return _settings_page(
             request,
@@ -92,8 +94,11 @@ def settings_save(
 
 @router.post("/me/delete", name="account_delete")
 def account_delete(request: Request, db: Db, user: User) -> Response:
-    """Anonymise the account and sign out."""
-    players.delete_account(db, request.app.state.settings, user)
+    """Anonymise the account and sign out; the admin from the environment can't be deleted (422)."""
+    try:
+        players.delete_account(db, request.app.state.settings, user)
+    except auth.AuthError as err:
+        return _settings_page(request, user, 422, delete_error=str(err))
     request.session.clear()
     return RedirectResponse(request.scope.get("root_path", "") + "/", status_code=303)
 
@@ -109,6 +114,15 @@ def password_change(
 ):
     """Change the password; it needs the current one. A refusal answers 422 and changes nothing; after
     `FAILS_PER_NAME` wrong current passwords in 15 minutes it answers 429, like sign-in."""
+    if auth.is_env_admin(request.app.state.settings, user):
+        return _settings_page(
+            request,
+            user,
+            422,
+            password_error=(
+                "This password is set by the server (ADMIN_PASSWORD). Change it there and restart."
+            ),
+        )
     limiter, key = request.app.state.password_limiter, str(user.id)
     if limiter.blocked(key):
         return _settings_page(

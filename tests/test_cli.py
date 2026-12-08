@@ -212,3 +212,27 @@ def test_cli_unknown_name(run, tables, db, capsys, command):
     db.expire_all()
     assert not any(p.is_admin for p in db.scalars(select(Player)))
     assert db.scalar(select(Token.id)) is None
+
+
+def test_cli_reset_link_refuses_env_admin(run, settings, db, capsys):
+    from app.services import admin as service
+
+    env = settings.model_copy(update={"admin_name": "Root", "admin_password": "long enough"})
+    service.ensure_env_admin(db, env)
+    assert run("reset-link", "root", settings=env) == 1
+    assert "set by ADMIN_PASSWORD" in capsys.readouterr().err
+    assert db.scalar(select(func.count()).select_from(Token)) == 0
+
+
+def test_cli_stops_on_half_an_env_admin(monkeypatch, capsys):
+    from app.config import get_settings
+
+    monkeypatch.setenv("DEBUG", "1")
+    monkeypatch.setenv("ADMIN_NAME", "Root")
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["rebuild"]) == 2
+    finally:
+        get_settings.cache_clear()
+    assert "ADMIN_NAME and ADMIN_PASSWORD must be set together" in capsys.readouterr().err
