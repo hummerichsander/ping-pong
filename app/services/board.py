@@ -17,8 +17,18 @@ from app.domain.board import BoardError
 from app.models import GamePost, GameResponse, Player
 from app.timeutil import from_local, to_local, utcnow
 
-__all__ = ["BoardError", "PostView", "delete_post", "join", "leave", "mark_seen", "open_posts", "own_post",
-           "purge_expired", "save_post"]  # fmt: skip
+__all__ = [
+    "BoardError",
+    "PostView",
+    "delete_post",
+    "join",
+    "leave",
+    "mark_seen",
+    "open_posts",
+    "own_post",
+    "purge_expired",
+    "save_post",
+]
 
 
 @dataclass(frozen=True)
