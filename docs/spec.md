@@ -320,3 +320,6 @@ user's proxy; backups run with `docker compose exec spin python -m app.cli backu
 `.github/workflows/ci.yml` runs ruff and pytest on every push and pull request. `release.yml` runs them again on tags
 `v*.*.*`, then builds `linux/amd64` and `linux/arm64` and pushes to `ghcr.io/<owner>/<repo>` tagged `X.Y.Z`, `X.Y` and
 `latest` (the last two only for a release, not a pre-release). A tag that isn't `vX.Y.Z` fails before building.
+
+`README.md` is the operator's guide: local development, configuration, deployment behind a proxy, forgotten passwords,
+the nightly backup, releasing, and the known gaps (what has never run on a phone or on GitHub).

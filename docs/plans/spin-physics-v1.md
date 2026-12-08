@@ -1181,7 +1181,7 @@ emails go (A5's badges replace them), the tests stop naming emails, and the help
 
 ## Z. Close
 
-### Z1. README, CLAUDE.md, final walkthrough (sonnet)
+### Z1. README, CLAUDE.md, final walkthrough (sonnet) — **done**
 
 - **Touches:** new `README.md`, new `CLAUDE.md`, `docs/spec.md`, `docs/design/README.md`.
 - **Read:** this plan's Goal and "Not verified".
