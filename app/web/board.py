@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
+from app.config import Settings
 from app.db import get_db
 from app.models import GamePost, Player
 from app.services import board, queries
@@ -20,7 +21,7 @@ User = Annotated[Player, Depends(require_user)]
 HOME = "home"  # the one `back` value besides the default; never a URL
 
 
-def _form_values(own: board.PostView | None, settings) -> dict[str, str]:
+def _form_values(own: board.PostView | None, settings: Settings) -> dict[str, str]:
     """The form's starting values: the player's own post in local `HH:MM`, or "Now" with nothing else."""
     if own is None:
         return {"when": "now", "start": "", "until": "", "note": ""}

@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -259,3 +260,10 @@ def test_board_links_use_root_path(tmp_path):
                 assert attr.startswith("/pingpong/"), attr
         gone = c.post("/pingpong/play/9999/in", follow_redirects=False)
         assert gone.headers["location"] == "/pingpong/play?gone=1"
+
+
+def test_post_card_shadow_is_rounded(client, ada):
+    """The halftone shadow behind a post card follows the card's rounded corners, like `.rank-ds`."""
+    assert 'class="ds post-ds"' in client.get("/play").text
+    css = (Path(__file__).parents[2] / "app" / "static" / "css" / "app.css").read_text()
+    assert re.search(r"\.post-ds \{[^}]*border-radius: 12px", css)

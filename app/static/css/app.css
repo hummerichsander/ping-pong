@@ -952,6 +952,7 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
 .post-hint { margin: 0 0 16px; }
 .post-down { margin-top: 12px; }
 .post-list { display: grid; gap: 14px; }
+.post-ds { border-radius: 12px; }
 .post { display: grid; gap: 10px; }
 .post.is-mine { border-left-width: 8px; border-left-color: var(--table); }
 .post-head { display: flex; align-items: center; gap: 12px; }

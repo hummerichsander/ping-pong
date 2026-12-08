@@ -76,7 +76,6 @@ def _seed_board(db: Session, settings: Settings, people: list[Player], now: date
             player_id=people[1].id, ends_at=ends, note="Warm-up rally first.", created_at=now, updated_at=now
         ),
     ]
-    people[0].contact = "Office 2.14"
     db.add_all(posts)
     db.flush()
     db.add(GameResponse(post_id=posts[0].id, player_id=people[2].id, created_at=now))
