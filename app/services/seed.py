@@ -64,9 +64,14 @@ def reset_tables(engine: Engine) -> None:
     Base.metadata.create_all(engine)
 
 
+CONTACTS = ("Room 4.12", "@ada on Mattermost", "Office 2.07, mornings")
+
+
 def _seed_board(db: Session, settings: Settings, people: list[Player], now: datetime) -> None:
-    """Two "Now" posts from the first two players, the third player in on the first. No `rng`, so the matches
-    stay as they were."""
+    """Two "Now" posts from the first two players, the third player in on the first, and a "how to reach me"
+    line for the first three. No `rng`, so the matches stay as they were."""
+    for person, line in zip(people[:3], CONTACTS, strict=False):
+        person.contact = line
     ends = from_local(day_end(to_local(now, settings)), settings)
     posts = [
         GamePost(

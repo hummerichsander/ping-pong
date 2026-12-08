@@ -33,6 +33,7 @@
         {% if profile.rank %}<span class="tag mono">#{{ profile.rank }}</span>
         {% elif not player.is_deleted %}<span class="tag">Visiting researcher</span>{% endif %}
       </div>
+      {% if show_contact %}<p class="pf-contact">How to reach me: {{ player.contact }}</p>{% endif %}
       {% if own %}<a class="btn pf-edit" href="{{ url_for('settings') }}">Edit profile</a>{% endif %}
     </div>
     <div class="pf-rating">

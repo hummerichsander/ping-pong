@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{#- Settings: name, ball colour and face (the same picker as onboarding, served by /auth/faces), change password,
+{#- Settings: name, ball colour and face (the same picker as onboarding, served by /auth/faces), how to reach me, change password,
     invite a colleague, sign out and deleting the account. -#}
 {% from "macros/avatar.html" import avatar %}
 {% set active = 'profile' %}
@@ -33,6 +33,21 @@
     </fieldset>
     {% include "auth/_picker.html" %}
     {% if error and error_field != 'name' %}{{ error_p('name-error', error) }}{% endif %}
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+</section>
+
+<section class="auth auth-wide card" aria-labelledby="contact-h">
+  <h2 class="section-h" id="contact-h">How to reach me</h2>
+  {% if contact_saved %}<p class="flash flash-success" role="status">Saved.</p>{% endif %}
+  <form method="post" action="{{ url_for('contact_save') }}">
+    <div class="field">
+      <label for="contact">Contact line</label>
+      <input id="contact" name="contact" type="text" maxlength="100" autocomplete="off" value="{{ contact }}"
+        {%- if contact_error %} aria-invalid="true" aria-describedby="contact-hint contact-error"{% else %} aria-describedby="contact-hint"{% endif %}>
+      <p class="hint" id="contact-hint">Optional: an office number, a chat handle. Only signed-in players see it, on your profile and your posts. Nothing is sent to it.</p>
+      {% if contact_error %}{{ error_p('contact-error', contact_error) }}{% endif %}
+    </div>
     <button class="btn btn-primary" type="submit">Save</button>
   </form>
 </section>

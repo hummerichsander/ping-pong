@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import write
+from app.domain import board
 from app.models import GamePost, GameResponse, Player, Token
 from app.services.auth import (
     AVATAR_COLORS,
@@ -48,6 +49,23 @@ def update_profile(
             row.avatar_face = face
     except IntegrityError as err:
         raise taken from err
+    return row
+
+
+def update_contact(db: Session, player: Player, text: str | None) -> Player:
+    """Set or clear `player`'s "how to reach me" line (see docs/spec.md, How to reach me).
+
+    The text is trimmed and runs of whitespace become one space; empty clears it (None). At most
+    `board.CONTACT_MAX` characters are left. Plain text: it is never turned into a link. The admin from the
+    environment may set it too. Raises `AuthError` with field `contact` when refused; nothing changes then.
+    """
+    try:
+        line = board.clean_line(text, board.CONTACT_MAX, "contact")
+    except board.BoardError as err:
+        raise AuthError(str(err), "contact") from err
+    with write(db):
+        row = db.get(Player, player.id)
+        row.contact = line
     return row
 
 

@@ -1691,7 +1691,7 @@ provides or answers for the app or its data. "The institute's new table tennis t
    with short notes, the third player in on the first; `test_seed_creates_players_and_matches` counts 2 and 1.
 8. Design README § Up for a game?: a few lines on the card, strip, form and badge as built.
 
-### U3. How to reach me, on /me and profiles, and the privacy page (sonnet + review)
+### U3. How to reach me, on /me and profiles, and the privacy page (sonnet + review) — **done**
 
 - **Touches:**
   - `app/services/players.py` (new `update_contact` after `update_profile` 22–51), `app/web/players.py`

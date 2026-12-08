@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.models import Match, Player, Token
-from app.services import auth
+from app.services import auth, players
 from app.services.ledger import rebuild
 from app.timeutil import utcnow
 from tests.conftest import login
@@ -370,3 +370,68 @@ def test_settings_error_on_its_field(client, ada, data, field):
 
 def test_change_password_needs_sign_in(client):
     assert client.post("/me/password", data={}, follow_redirects=False).status_code == 303
+
+
+def test_contact_saved_changed_and_cleared(client, db, ada):
+    saved = client.post("/me/contact", data={"contact": " Room 4.12 "}, follow_redirects=False)
+    assert saved.status_code == 303 and saved.headers["location"] == "/me?saved=contact#contact-h"
+    page = client.get("/me?saved=contact")
+    assert 'value="Room 4.12"' in page.text and "Saved." in page.text
+    client.post("/me/contact", data={"contact": "Office 2.07"})
+    db.expire_all()
+    assert db.get(Player, ada.id).contact == "Office 2.07"
+    client.post("/me/contact", data={"contact": ""})
+    db.expire_all()
+    assert db.get(Player, ada.id).contact is None
+
+
+def test_contact_hidden_when_signed_out(client, db, settings, ada):
+    client.post("/me/contact", data={"contact": "Room 4.12"})
+    assert "How to reach me: Room 4.12" in client.get(f"/players/{ada.id}").text
+    anon = TestClient(client.app, headers={"Origin": "http://testserver"})
+    page = anon.get(f"/players/{ada.id}")
+    assert page.status_code == 200
+    assert "Room 4.12" not in page.text and "How to reach me" not in page.text
+    # A deleted player's profile shows no line, even if a value were left behind.
+    db.expire_all()
+    row = db.get(Player, ada.id)
+    players.delete_account(db, settings, row)
+    row.contact = "Room 4.12"
+    db.commit()
+    assert "Room 4.12" not in client.get(f"/players/{ada.id}").text
+
+
+def test_contact_is_escaped_and_not_linked(client, ada):
+    client.post("/me/contact", data={"contact": "<b>x</b> https://evil.example"})
+    html = client.get(f"/players/{ada.id}").text
+    assert "&lt;b&gt;x&lt;/b&gt; https://evil.example" in html
+    assert "<b>x</b>" not in html
+    assert not re.search(r'href="[^"]*evil\.example', html)
+    assert not re.search(r'href="[^"]*evil\.example', client.get("/me").text)
+
+
+def test_contact_form_error_on_its_field(client, db, ada):
+    page = client.post("/me/contact", data={"contact": "x" * 101})
+    assert page.status_code == 422
+    html = page.text
+    assert "At most 100 characters." in html
+    assert 'id="contact-error"' in html
+    assert re.search(r'id="contact"[^>]*aria-invalid="true"', html)
+    assert 'id="name"' in html and not re.search(r'id="name"[^>]*aria-invalid', html)
+    assert html.count('aria-invalid="true"') == 1
+    db.expire_all()
+    assert db.get(Player, ada.id).contact is None
+
+
+def test_contact_needs_origin(client, db, ada):
+    client.post("/me/contact", data={"contact": "Room 4.12"})
+    bad = client.post("/me/contact", data={"contact": "Evil"}, headers={"Origin": "http://evil.example"})
+    assert bad.status_code == 403
+    db.expire_all()
+    assert db.get(Player, ada.id).contact == "Room 4.12"
+    assert client.get("/me/contact").status_code == 405
+
+
+def test_contact_needs_sign_in(client):
+    anon = TestClient(client.app, headers={"Origin": "http://testserver"})
+    assert anon.post("/me/contact", data={"contact": "x"}, follow_redirects=False).status_code in (303, 307)

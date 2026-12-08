@@ -919,6 +919,7 @@ dialog.confirm .row-wrap { gap: 12px; padding: 0; }
 .pf-who { flex: 1; min-width: 0; }
 .pf-name { margin: 0 0 6px; font-size: 26px; overflow-wrap: anywhere; }
 .pf-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-contact { margin: 8px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .pf-edit { margin-top: 10px; }
 .pf-rating { flex: none; text-align: right; }
 .pf-rating .rc-num { font-size: 34px; }

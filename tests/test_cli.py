@@ -50,6 +50,7 @@ def test_seed_creates_players_and_matches(run, settings, capsys):
     assert all(now - timedelta(days=121) < m.played_at < now for m in matches)
     assert max(m.played_at for m in matches) - min(m.played_at for m in matches) > timedelta(days=100)
     assert all(p.matches_played >= 5 for p in players)
+    assert sum(1 for p in players if p.contact) == 3
     assert sum(p.matches_played for p in players) == 2 * 297
     assert len({round(p.rating) for p in players}) > 8
     assert len(_query(settings, select(GamePost))) == 2 and len(_query(settings, select(GameResponse))) == 1

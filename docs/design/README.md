@@ -153,7 +153,7 @@ tier badge, rank, big rating), the rating chart in a `.panel` (`macros/charts.ht
 names, dashed floors, a halftone area, a self-drawing line, an orange end dot), `.stat` cards, `.award-card`s for
 nemesis and favourite, the `.lb` table for head to head, a `.shelf` of award coins (locked ones dashed and
 greyed) and the Home match rows. `players/settings.html` reuses the onboarding picker and the `<dialog class="confirm">`
-pattern (with a `<noscript>` form) for deleting the account. Below the look form come "Change password" (current,
+pattern (with a `<noscript>` form) for deleting the account. Below the look form come "How to reach me" (`#contact-h`: one text field with a hint and its own Save; the line shows on the profile head card as a muted `.pf-contact`, to signed-in viewers only), "Change password" (current,
 new, repeat; `?saved=password` shows a `.flash-success`) and "Invite a colleague", whose button posts to
 `players/invite.html`: a `.qr-invite` QR code 280 px wide, "Works once, until HH:MM", the link in a `.copy-row`,
 "New code". `auth/reset.html` is the new-password card (twice) or a "This link doesn't work" card.

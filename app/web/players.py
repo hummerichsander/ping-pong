@@ -42,6 +42,9 @@ def _settings_page(request: Request, user: Player, status_code: int = 200, **ove
         "password_saved": False,
         "password_error": None,
         "password_error_field": None,
+        "contact": user.contact or "",
+        "contact_error": None,
+        "contact_saved": False,
         **_picker_context(user.avatar_color, user.avatar_face),
         **overrides,
     }
@@ -56,15 +59,25 @@ def profile(request: Request, db: Db, user: CurrentUser, player_id: int) -> HTML
         raise HTTPException(status_code=404)
     data = queries.profile(db, request.app.state.settings, player)
     return _render(
-        request, "players/profile.html", profile=data, own=user is not None and user.id == player.id
+        request,
+        "players/profile.html",
+        profile=data,
+        own=user is not None and user.id == player.id,
+        show_contact=user is not None and not player.is_deleted and bool(player.contact),
     )
 
 
 @router.get("/me", response_class=HTMLResponse, name="settings")
 def settings_form(request: Request, user: User, saved: str = "") -> HTMLResponse:
-    """Name, colour and face, change password, invite a colleague and deleting the account of the signed-in
-    player. `?saved=1` or `?saved=password` shows the matching confirmation."""
-    return _settings_page(request, user, saved=saved == "1", password_saved=saved == "password")
+    """Name, colour and face, how to reach me, change password, invite a colleague and deleting the account of
+    the signed-in player. `?saved=1`, `password` or `contact` shows the matching confirmation."""
+    return _settings_page(
+        request,
+        user,
+        saved=saved == "1",
+        password_saved=saved == "password",
+        contact_saved=saved == "contact",
+    )
 
 
 @router.post("/me", response_class=HTMLResponse, name="settings_save")
@@ -90,6 +103,18 @@ def settings_save(
             **_picker_context(color, face),
         )
     return RedirectResponse(request.scope.get("root_path", "") + "/me?saved=1", status_code=303)
+
+
+@router.post("/me/contact", response_class=HTMLResponse, name="contact_save")
+def contact_save(request: Request, db: Db, user: User, contact: Annotated[str, Form()] = ""):
+    """Save, change or clear the "how to reach me" line; a refusal answers 422 with the error on its field."""
+    try:
+        players.update_contact(db, user, contact)
+    except auth.AuthError as err:
+        return _settings_page(request, user, 422, contact=contact, contact_error=str(err))
+    return RedirectResponse(
+        request.scope.get("root_path", "") + "/me?saved=contact#contact-h", status_code=303
+    )
 
 
 @router.post("/me/delete", name="account_delete")

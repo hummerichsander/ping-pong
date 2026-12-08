@@ -15,19 +15,21 @@
     <li><b>Matches.</b> Who played whom, when, the games and points, and a reason if a match was disputed. Ratings, tiers and awards are calculated from these and nothing else.</li>
     <li><b>Who invited whom, and admins.</b> If a colleague invited you, their name is kept as your inviter. Admins have an admin flag.</li>
     <li><b>Sign-in times.</b> When you last signed in, and when invite and reset links were created and used. Only a hash of these links is kept (the table poster's link is kept readably, since the poster hangs on a wall anyway), so that links expire and can only be used once.</li>
-    <li><b>Nothing else.</b> ITP Open has no way to contact you and sends no messages.</li>
+    <li><b>How to reach me.</b> An optional line you write yourself, such as an office number or a chat handle. Only signed-in players see it, on your profile and your posts. Nothing is sent to it.</li>
+    <li><b>Up for a game?</b> Your post on the board (its time and note) and who said they are in. Only signed-in players see them. A post is deleted when it ends, at the latest at the end of the day.</li>
+    <li><b>Nothing else.</b> ITP Open sends no messages, no email and no notifications.</li>
   </ul>
   <p>Signing in sets one cookie, which holds your player number and nothing else. It is needed to keep you signed in and lasts {{ settings.session_days }} days. There are no other cookies.</p>
 </section>
 
 <section class="prose" aria-labelledby="public-h">
   <h2 class="section-h" id="public-h">Who can see it</h2>
-  <p>The leaderboard, profiles, matches, statistics and awards are public: anyone who can reach this site can read them, including your display name and your match history. Your password is visible to nobody.</p>
+  <p>The leaderboard, profiles, matches, statistics and awards are public: anyone who can reach this site can read them, including your display name and your match history. Your password is visible to nobody. Posts on the "Up for a game?" board, the responses to them and the "how to reach me" lines are different: only signed-in players see them, and no signed-out page shows them.</p>
 </section>
 
 <section class="prose" aria-labelledby="delete-h">
   <h2 class="section-h" id="delete-h">Deleting your data</h2>
-  <p>You can delete your account in your <a href="{{ url_for('settings') }}">settings</a>. This removes your name, your password and your admin rights; your profile then shows "Former player". Your matches stay, so nobody else's rating changes.</p>
+  <p>You can delete your account in your <a href="{{ url_for('settings') }}">settings</a>. This removes your name, your password, your admin rights, your "how to reach me" line, your post on the board and your responses to other posts; your profile then shows "Former player". Your matches stay, so nobody else's rating changes.</p>
 </section>
 
 <section class="prose" aria-labelledby="contact-h">
