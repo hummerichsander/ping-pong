@@ -267,3 +267,14 @@ def test_post_card_shadow_is_rounded(client, ada):
     assert 'class="ds post-ds"' in client.get("/play").text
     css = (Path(__file__).parents[2] / "app" / "static" / "css" / "app.css").read_text()
     assert re.search(r"\.post-ds \{[^}]*border-radius: 12px", css)
+
+
+def test_times_hidden_only_under_now(client):
+    """CSS hides the times while "Now" is checked; a refused "Later today" form comes back with "Later"
+    checked, so its times and the error stay visible."""
+    css = (Path(__file__).parents[2] / "app" / "static" / "css" / "app.css").read_text()
+    assert ".post-form:has(#when-now:checked) :is(.post-times, .post-hint) { display: none; }" in css
+    login(client, "Ada")
+    html = client.post("/play", data={"when": "later", "start": "", "until": ""}).text
+    assert 'id="when-later" value="later" checked' in html and 'id="when-now" value="now" checked' not in html
+    assert re.search(r'<input id="start"[^>]*aria-invalid="true"', html)

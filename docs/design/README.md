@@ -265,7 +265,8 @@ match". Your own post has a table-blue left edge and a "Your post" tag, and "Rec
 is in. The posts form a grid (`.post-list`): one column on phones, cards of at least 340 px from 900 px; Home's
 strip (`.post-strip`) is three columns from 900 px and shows the first 3 posts under the rank card with an "Open the
 board" link. The form on `/play` (`.post-form`, 640 px wide, left-aligned like the page) has "Now" and "Later today" as
-a two-part `.seg-radio`, two `input[type=time]` fields, a note, "Post" or "Update" and, with a post, a separate "Take it
-down" button. Errors sit on their field like the settings forms. The header badge `.badge-board` is the round badge
-with a table-blue fill and paper numerals, at every width, before the admin square. At 900 px the nav gap narrows
-to 14 px (up to 1099 px) so "Play" and an admin's count still fit beside three badges.
+a two-part `.seg-radio`, two `input[type=time]` fields with their hint (hidden by `:has()` while "Now" is checked, no
+JS), a note, "Post" or "Update" and, with a post, a separate "Take it down" button. Errors sit on their field like the
+settings forms. The header badge `.badge-board` is the round badge with a table-blue fill and paper numerals, at every
+width, before the admin square. At 900 px the nav gap narrows to 14 px (up to 1099 px) so "Play" and an admin's count
+still fit beside three badges.
