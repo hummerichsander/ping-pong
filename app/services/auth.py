@@ -29,7 +29,14 @@ JOIN_PENDING_S = 3600
 
 
 class AuthError(ValueError):
-    """A refused sign-in step; the message is meant for the person who asked."""
+    """A refused sign-in step; the message is meant for the person who asked.
+
+    `field` names the form field the message concerns (`"name"`, `"password"`, `"password2"`), or None.
+    """
+
+    def __init__(self, message: str, field: str | None = None) -> None:
+        super().__init__(message)
+        self.field = field
 
 
 class WrongPasswordError(AuthError):
@@ -264,7 +271,7 @@ def clean_name(name: str) -> str:
     """Trim and collapse spaces; raises `AuthError` unless the result has 2–24 characters."""
     cleaned = " ".join(name.split())
     if not NAME_MIN <= len(cleaned) <= NAME_MAX:
-        raise AuthError(f"Pick a name with {NAME_MIN} to {NAME_MAX} characters.")
+        raise AuthError(f"Pick a name with {NAME_MIN} to {NAME_MAX} characters.", "name")
     return cleaned
 
 
@@ -282,8 +289,8 @@ def register(db: Session, token_id: int, name: str, password: str, color: str, f
     try:
         passwords.check_new(password)
     except passwords.PasswordError as err:
-        raise AuthError(str(err)) from err
-    taken = AuthError("That name is taken. Pick another one.")
+        raise AuthError(str(err), "password") from err
+    taken = AuthError("That name is taken. Pick another one.", "name")
     try:
         with appdb.write(db):
             token = join_token_by_id(db, token_id)

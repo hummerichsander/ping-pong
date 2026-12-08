@@ -93,6 +93,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Exception, _server_error)
 
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+    # The last middleware added is the outermost: the Origin check runs inside the session, so its 403 page
+    # can show the signed-in header (Decision 40).
+    app.add_middleware(OriginCheckMiddleware, settings=settings, page=_error_page)
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,
@@ -101,8 +104,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=settings.secure_cookies,
     )
-
-    app.add_middleware(OriginCheckMiddleware, settings=settings)
 
     app.include_router(pages.router)
     app.include_router(auth.router)

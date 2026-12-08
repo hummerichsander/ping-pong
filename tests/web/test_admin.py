@@ -237,8 +237,10 @@ def test_merge_moves_matches_and_rebuilds(admin, db, settings):
     make_match(db, dup, carl, games=[(11, 5), (11, 7)], played_at=utcnow() - timedelta(hours=3))
     make_match(db, carl, keep, games=[(11, 5), (11, 7)], played_at=utcnow() - timedelta(hours=2))
     db.commit()
-    page = admin.post("/admin/merge", data={"keep": keep.id, "remove": dup.id})
-    assert page.status_code == 200 and "Merged Dup into Keep" in page.text
+    response = admin.post("/admin/merge", data={"keep": keep.id, "remove": dup.id}, follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == f"/admin?merged={keep.id}#merge-h"
+    page = admin.get(f"/admin?merged={keep.id}")
+    assert page.status_code == 200 and "Merged into Keep." in page.text
     db.expire_all()
     removed = db.get(Player, dup.id)
     assert removed.is_deleted and removed.display_name == "Former player"
@@ -460,12 +462,33 @@ def test_admins_section_lists_admins_and_hides_own_revoke(admin, db):
 def test_grant_and_revoke_admin(admin, db):
     plain = make_player(db, "Plain")
     db.commit()
-    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "1"})
-    assert response.status_code == 200 and "Plain is now an admin" in response.text
+    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "1"}, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/admin?granted={plain.id}#admins-h"
+    assert "Plain is now an admin." in admin.get(f"/admin?granted={plain.id}").text
     assert admin_flags(db)["Plain"]
-    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "0"})
-    assert response.status_code == 200 and "Plain is no longer an admin" in response.text
+    response = admin.post("/admin/admins", data={"player_id": plain.id, "grant": "0"}, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/admin?revoked={plain.id}#admins-h"
+    assert "Plain is no longer an admin." in admin.get(f"/admin?revoked={plain.id}").text
     assert not admin_flags(db)["Plain"]
+
+
+def test_admin_flash_ignores_bad_ids(admin, db):
+    gone = make_player(db, "Gone")
+    gone.deleted_at = utcnow()
+    db.commit()
+    for query in (
+        "granted=x",
+        "revoked=999",
+        "merged=",
+        f"merged={gone.id}",
+        f"granted={gone.id}",
+        "merged=" + "9" * 30,
+    ):
+        response = admin.get(f"/admin?{query}")
+        assert response.status_code == 200, query
+        assert 'role="status"' not in response.text, query
 
 
 def test_cannot_revoke_self(admin, db):

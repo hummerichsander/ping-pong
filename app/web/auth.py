@@ -105,13 +105,23 @@ def _picker_context(color: str, face: str) -> dict:
     }
 
 
-def _welcome_page(request: Request, status_code: int = 200, *, name: str = "", error=None, color="", face=""):
+def _welcome_page(
+    request: Request,
+    status_code: int = 200,
+    *,
+    name: str = "",
+    error=None,
+    error_field=None,
+    color="",
+    face="",
+):
     return _render(
         request,
         "auth/welcome.html",
         status_code,
         name=name,
         error=error,
+        error_field=error_field,
         **_picker_context(color, face),
     )
 
@@ -141,12 +151,14 @@ def welcome_submit(
         return _render(request, "auth/join_invalid.html", 400)
     try:
         if password != password2:
-            raise auth.AuthError("The two passwords don't match.")
+            raise auth.AuthError("The two passwords don't match.", "password2")
         player = auth.register(db, tid, name, password, color, face)
     except auth.JoinLinkError:
         return _render(request, "auth/join_invalid.html", 400)
     except auth.AuthError as err:
-        return _welcome_page(request, 422, name=name, error=str(err), color=color, face=face)
+        return _welcome_page(
+            request, 422, name=name, error=str(err), error_field=err.field, color=color, face=face
+        )
     _sign_in(request, player)
     return _redirect(request, "/")
 
@@ -176,7 +188,7 @@ def reset_submit(
         return _render(request, "auth/reset.html", 400, token="", error=None, invalid=True)
     try:
         if password != password2:
-            raise auth.AuthError("The two passwords don't match.")
+            raise auth.AuthError("The two passwords don't match.", "password2")
         player = auth.reset_password(db, t, password)
     except auth.AuthError as err:
         return _reset_page(request, t, 422, str(err))

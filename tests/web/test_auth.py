@@ -278,6 +278,37 @@ def test_welcome_errors_keep_input(client, db):
     assert client.post("/auth/welcome", data=welcome_data("Fine"), follow_redirects=False).status_code == 303
 
 
+def test_welcome_error_on_its_field(client):
+    client.get(poster(client))
+
+    def flagged(html: str) -> dict[str, str]:
+        """For each input with aria-invalid, its aria-describedby."""
+        inputs = re.findall(r"<input [^>]*>", html)
+        return {
+            re.search(r'name="(\w+)"', tag).group(1): re.search(r'aria-describedby="([^"]*)"', tag).group(1)
+            for tag in inputs
+            if 'aria-invalid="true"' in tag
+        }
+
+    cases = (
+        (welcome_data("A"), "name", "name-hint welcome-error"),
+        (welcome_data(password="short", password2="short"), "password", "password-hint welcome-error"),
+        (welcome_data(password2="correct horsf"), "password2", "welcome-error"),
+    )
+    for data, field, described in cases:
+        response = client.post("/auth/welcome", data=data)
+        assert response.status_code == 422, field
+        assert flagged(response.text) == {field: described}, field
+        assert response.text.count('id="welcome-error"') == 1
+        # The error sits in that field's own block.
+        block = re.search(rf'<div class="field">(?:(?!</div>).)*name="{field}".*?</div>', response.text, re.S)
+        assert block and 'id="welcome-error"' in block.group(), field
+    other = client.post("/auth/welcome", data=welcome_data(color="nope"))  # the avatar error names no field
+    assert other.status_code == 422 and 'id="welcome-error"' in other.text
+    assert flagged(other.text) == {} and "name-hint" in other.text
+    assert "aria-invalid" not in client.get("/auth/welcome").text
+
+
 def test_welcome_page_wires_htmx_with_url_for(client):
     client.get(poster(client))
     html = client.get("/auth/welcome").text

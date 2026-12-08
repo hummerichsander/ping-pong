@@ -65,6 +65,12 @@ def _player(db: Session, value: object) -> Player | None:
     return None if player_id is None else db.get(Player, player_id)
 
 
+def _live_player(db: Session, value: object) -> Player | None:
+    """Like `_player`, but None for a deleted player too."""
+    player = _player(db, value)
+    return None if player is None or player.is_deleted else player
+
+
 def _load(db: Session, match_id: int) -> Match:
     match = db.get(Match, match_id)
     if match is None:
@@ -79,14 +85,33 @@ def _local_minute(request: Request, dt) -> str:
 
 
 @router.get("", response_class=HTMLResponse, name="admin")
-def index(request: Request, db: Db, admin: Admin, page: int = 1, renewed: int = 0) -> HTMLResponse:
-    """Disputed matches, poster, reset links, admins, all matches with void and edit, the merge form."""
+def index(
+    request: Request,
+    db: Db,
+    admin: Admin,
+    page: int = 1,
+    renewed: int = 0,
+    granted: str = "",
+    revoked: str = "",
+    merged: str = "",
+) -> HTMLResponse:
+    """Disputed matches, poster, reset links, admins, all matches with void and edit, the merge form.
+
+    `renewed`, `granted`, `revoked` and `merged` come from the redirects of the admin forms and show their
+    confirmation; an id that is unknown or belongs to a deleted player shows nothing.
+    """
     flashes = (
         [{"kind": "success", "text": "New poster link made. The old poster has stopped working."}]
         if renewed
         else []
     )
-    return _index(request, db, page, flashes=flashes)
+    extra: dict[str, str] = {}
+    for value, verb in ((granted, "is now an admin"), (revoked, "is no longer an admin")):
+        player = _live_player(db, value)
+        if player is not None:
+            extra["admins_done"] = f"{player.display_name} {verb}."
+    kept = _live_player(db, merged)
+    return _index(request, db, page, flashes=flashes, merged=kept.display_name if kept else None, **extra)
 
 
 @router.get("/poster", response_class=HTMLResponse, name="admin_poster")
@@ -127,8 +152,8 @@ def admins(request: Request, db: Db, admin: Admin, form: Form) -> Response:
         service.set_admin(db, admin, player, grant == "1")
     except service.AdminError as err:
         return _index(request, db, status_code=422, admins_error=str(err))
-    verb = "is now an admin" if grant == "1" else "is no longer an admin"
-    return _index(request, db, admins_done=f"{player.display_name} {verb}.")
+    flag = "granted" if grant == "1" else "revoked"
+    return _redirect(request, f"/admin?{flag}={player.id}#admins-h")
 
 
 @router.post("/matches/{match_id}/status", response_class=HTMLResponse, name="admin_match_status")
@@ -208,8 +233,7 @@ def merge(request: Request, db: Db, admin: Admin, form: Form) -> Response:
     try:
         if keep is None or remove is None:
             raise service.AdminError("Pick both players")
-        names = (keep.display_name, remove.display_name)
         service.merge_players(db, request.app.state.settings, keep, remove)
     except service.AdminError as err:
         return _index(request, db, status_code=422, merge_error=str(err))
-    return _index(request, db, merged=names)
+    return _redirect(request, f"/admin?merged={keep.id}#merge-h")

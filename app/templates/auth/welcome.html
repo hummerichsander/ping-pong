@@ -5,12 +5,15 @@
 <section class="auth auth-wide card">
   <h1>Welcome to ITP Open</h1>
   <p class="muted">Pick a name, a ball colour and a face. Others see them on the leaderboard. You sign in with your name and password.</p>
+  {#- The error sits in the .field it concerns and is linked to that input (aria-invalid, aria-describedby). -#}
+  {% macro error_p() %}<p class="error" id="welcome-error" role="alert">{{ error }}</p>{% endmacro %}
   <form method="post" action="{{ url_for('welcome_submit') }}">
     <div class="field">
       <label for="name">Display name</label>
       <input id="name" name="name" type="text" minlength="2" maxlength="24" autocomplete="nickname" required autofocus
-        value="{{ name }}"{% if error %} aria-describedby="welcome-error"{% endif %}>
-      <p class="hint">2 to 24 characters, unique.</p>
+        value="{{ name }}"{% if error_field == 'name' %} aria-invalid="true" aria-describedby="name-hint welcome-error"{% else %} aria-describedby="name-hint"{% endif %}>
+      <p class="hint" id="name-hint">2 to 24 characters, unique.</p>
+      {% if error and error_field == 'name' %}{{ error_p() }}{% endif %}
     </div>
     <fieldset class="choice-row" aria-label="Ball colour">
       <legend>Ball colour</legend>
@@ -26,14 +29,18 @@
     {% include "auth/_picker.html" %}
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" minlength="8" maxlength="256" autocomplete="new-password" required>
-      <p class="hint">8 to 256 characters.</p>
+      <input id="password" name="password" type="password" minlength="8" maxlength="256" autocomplete="new-password" required
+        {%- if error_field == 'password' %} aria-invalid="true" aria-describedby="password-hint welcome-error"{% else %} aria-describedby="password-hint"{% endif %}>
+      <p class="hint" id="password-hint">8 to 256 characters.</p>
+      {% if error and error_field == 'password' %}{{ error_p() }}{% endif %}
     </div>
     <div class="field">
       <label for="password2">Password again</label>
-      <input id="password2" name="password2" type="password" minlength="8" maxlength="256" autocomplete="new-password" required>
+      <input id="password2" name="password2" type="password" minlength="8" maxlength="256" autocomplete="new-password" required
+        {%- if error_field == 'password2' %} aria-invalid="true" aria-describedby="welcome-error"{% endif %}>
+      {% if error and error_field == 'password2' %}{{ error_p() }}{% endif %}
     </div>
-    {% if error %}<p class="error" id="welcome-error" role="alert">{{ error }}</p>{% endif %}
+    {% if error and error_field not in ('name', 'password', 'password2') %}{{ error_p() }}{% endif %}
     <button class="btn btn-primary" type="submit">Join the ladder</button>
   </form>
   <p class="hint">An app added to the iPhone home screen keeps its own cookies, so you sign in there once more with your name and password.</p>

@@ -1,11 +1,12 @@
 """Request dependencies and middleware: current user, access checks and the Origin check."""
 
+from collections.abc import Callable
 from typing import Annotated
 from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from starlette.responses import PlainTextResponse
+from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import Settings
@@ -92,8 +93,15 @@ def _origin(url: str) -> str | None:
 class OriginCheckMiddleware:
     """CSRF protection (Decision 10): unsafe methods need an Origin, or else Referer, from this site."""
 
-    def __init__(self, app: ASGIApp, settings: Settings) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        settings: Settings,
+        page: Callable[[Request, int], Response | None] | None = None,
+    ) -> None:
+        """`page(request, status)` renders the styled refusal; None, or a None answer, means plain text."""
         self.app = app
+        self.page = page
         self.allowed = {settings.base_origin}
         if settings.debug:
             self.allowed.add("http://testserver")
@@ -104,7 +112,20 @@ class OriginCheckMiddleware:
             source = headers.get("origin")
             origin = _origin(source) if source else _origin(headers.get("referer", ""))
             if origin not in self.allowed:
-                response = PlainTextResponse("Forbidden: cross-site request", status_code=403)
+                response = self._refusal(scope, receive, headers.get("hx-request") == "true")
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
+
+    def _refusal(self, scope: Scope, receive: Receive, htmx: bool) -> Response:
+        """The styled 403 page for a browser, today's plain text for htmx or when the page can't render.
+
+        The request body is never read: the page is built from the headers and the session alone.
+        """
+        response = None
+        if self.page is not None and not htmx:
+            try:
+                response = self.page(Request(scope, receive), 403)
+            except Exception:
+                response = None
+        return response or PlainTextResponse("Forbidden: cross-site request", status_code=403)

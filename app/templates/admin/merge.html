@@ -2,7 +2,7 @@
 <section aria-labelledby="merge-h">
   <h2 class="section-h" id="merge-h">Merge players</h2>
   <p class="muted">Moves all matches of the second player to the first and turns the second into "Former player". Not possible when the two have played each other.</p>
-  {% if merged %}<p class="flash flash-success" role="status">Merged {{ merged[1] }} into {{ merged[0] }}.</p>{% endif %}
+  {% if merged %}<p class="flash flash-success" role="status">Merged into {{ merged }}.</p>{% endif %}
   {% if merge_error %}<p class="flash flash-error" role="alert">{{ merge_error }}</p>{% endif %}
   <form class="rec" method="post" action="{{ url_for('admin_merge') }}">
     <div class="field">

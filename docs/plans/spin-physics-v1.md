@@ -1311,7 +1311,7 @@ provides or answers for the app or its data. "The institute's new table tennis t
    responsible", "not by the institute" on `/privacy` and in the footer, `/about`'s lede, the manifest's
    description); `test_privacy_page` drops the "table-tennis organisers" needle.
 
-### P2. Polish: styled cross-site 403, admin forms redirect, onboarding errors on their field (sonnet + review)
+### P2. Polish: styled cross-site 403, admin forms redirect, onboarding errors on their field (sonnet + review) — **done**
 
 - **Touches:**
   - 403: `app/web/deps.py` (`OriginCheckMiddleware` 92–110), `app/main.py` (`_error_page` 28–42, middleware

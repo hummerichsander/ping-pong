@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.domain import tiers
-from app.models import Player
+from app.models import Match, Player
 from app.services import matches as service
 from app.services import queries
 from app.timeutil import to_local, utcnow
@@ -299,8 +299,9 @@ def dispute(request: Request, db: Db, user: User, form: Form, match_id: int) -> 
     return _redirect(request, f"/matches/{match_id}")
 
 
-def _load(db: Session, match_id: int):
-    match = queries.match_detail(db, match_id)
+def _load(db: Session, match_id: int) -> Match:
+    """The match row, or 404; `_detail_context` builds the detail (games, rating changes) once."""
+    match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404)
-    return match.match
+    return match

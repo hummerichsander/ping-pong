@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.models import Match
 from app.timeutil import utcnow
+from app.web import matches as matches_web
 from tests.conftest import login
 from tests.factories import make_match, make_player
 
@@ -74,6 +75,21 @@ def test_badge_cleared_on_open(client, db, pair):
     assert new_matches_label(client.get("/").text) is None
     db.expire_all()
     assert db.get(Match, match.id).opponent_seen_at is not None
+
+
+def test_detail_builds_match_detail_once(client, db, pair, monkeypatch):
+    ada, bob = pair
+    match = record(db, ada, bob)
+    calls = []
+    real = matches_web.queries.match_detail
+    monkeypatch.setattr(
+        matches_web.queries, "match_detail", lambda *args, **kw: calls.append(args) or real(*args, **kw)
+    )
+    assert client.get(f"/matches/{match.id}").status_code == 200  # the opponent's visit marks it seen
+    assert len(calls) == 1
+    db.expire_all()
+    assert db.get(Match, match.id).opponent_seen_at is not None
+    assert client.get("/matches/999999").status_code == 404
 
 
 def test_only_opponent_marks_seen(client, db, pair):

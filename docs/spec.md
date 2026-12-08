@@ -28,7 +28,9 @@ file in the same commit.
   a face and a password (typed twice). Only then is the player created, and an invite is used up in the same
   transaction, so a second registration with it fails. The 15 minutes are checked when the code is scanned, not
   again when the form is sent. Onboarding says once that an app added to the iPhone home screen keeps its own
-  cookies, so you sign in there once more with your name and password.
+  cookies, so you sign in there once more with your name and password. A refused form answers 422 with the
+  error in the field it concerns (name, password or the repeat; `aria-invalid` and `aria-describedby`), or above
+  the button when it concerns none (the avatar).
 - **Sign-in** (`/auth/login`) is by player name and password. The name is compared like `name_key`: spaces trimmed
   and collapsed, case ignored. Renaming yourself changes the name you sign in with. An unknown name and a wrong
   password get the same answer (422). Failed attempts are limited in memory: 5 per name and 20 per client IP per

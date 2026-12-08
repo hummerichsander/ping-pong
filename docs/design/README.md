@@ -234,7 +234,8 @@ px inside the maskable safe zone; `icon.svg` is the same drawing by hand; `manif
 
 Focus: every `:focus-visible` ring is a 3 px ink outline on a 7 px ball-orange halo. `main` has `tabindex="-1"` as
 the skip link's target, the three navs have distinct `aria-label`s (Main, Main mobile, Footer), `aria-current`
-marks the active item, and form errors are linked with `aria-describedby`. `button[data-validate]` (with
+marks the active item, and a form error sits in the field it concerns and is linked with `aria-describedby` from that
+field's input, which also gets `aria-invalid="true"` (an error about no field sits above the button). `button[data-validate]` (with
 `data-confirm`) runs `reportValidity()` on the form's own fields before it opens a dialog.
 
 ## Home and leaderboard

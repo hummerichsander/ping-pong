@@ -6,7 +6,11 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
 
+from app.web.deps import OriginCheckMiddleware
 from tests.conftest import login
 from tests.web.test_base import make_client
 
@@ -78,6 +82,57 @@ def test_403_renders(client):
     response = client.get("/_forbidden")
     assert response.status_code == 403
     assert "Foul serve" in response.text and 'class="topnav"' in response.text
+
+
+def cross_site(client):
+    """A browser on another site: no cookies, an Origin that isn't this site's."""
+    return TestClient(client.app, headers={"Origin": "http://evil.com"})
+
+
+def test_origin_403_page(client):
+    calls = []
+
+    @client.app.post("/_probe/post")
+    def probe():
+        calls.append(1)
+        return {"ok": True}
+
+    login(client, "Ada")
+    other = TestClient(client.app)
+    other.cookies.update(client.cookies)  # a signed-in browser whose request comes from another site
+    for headers in ({"Origin": "http://evil.com"}, {"Referer": "http://evil.com/x"}, {}):
+        response = other.post("/_probe/post", headers=headers)
+        assert response.status_code == 403, headers
+        assert response.headers["content-type"].startswith("text/html")
+        assert "Foul serve" in response.text and 'class="topnav"' in response.text
+        assert 'class="profile-link"' in response.text  # it runs inside the session: the signed-in header
+    assert cross_site(client).post("/auth/login", data={}).status_code == 403
+    assert calls == []  # the refused request never reached the route
+
+
+def test_origin_403_plain_for_htmx(client):
+    response = cross_site(client).post("/auth/login", data={}, headers={"HX-Request": "true"})
+    assert response.status_code == 403
+    assert response.text == "Forbidden: cross-site request"
+    assert response.headers["content-type"].startswith("text/plain")
+
+
+def test_origin_403_falls_back(client):
+    client.app.state.templates = None  # rendering the page now fails
+    response = cross_site(client).post("/auth/login", data={})
+    assert response.status_code == 403 and response.text == "Forbidden: cross-site request"
+    # A bare app with the middleware and no `page`.
+    bare = Starlette(routes=[Route("/p", lambda request: PlainTextResponse("ok"), methods=["POST"])])
+    bare.add_middleware(OriginCheckMiddleware, settings=client.app.state.settings)
+    response = TestClient(bare).post("/p", headers={"Origin": "http://evil.com"})
+    assert response.status_code == 403 and response.text == "Forbidden: cross-site request"
+    assert TestClient(bare).post("/p", headers={"Origin": "http://testserver"}).status_code == 200
+    # A page that returns None or raises also falls back.
+    for page in (lambda request, status: None, lambda request, status: 1 / 0):
+        wrapped = Starlette(routes=bare.routes)
+        wrapped.add_middleware(OriginCheckMiddleware, settings=client.app.state.settings, page=page)
+        response = TestClient(wrapped).post("/p", headers={"Origin": "http://evil.com"})
+        assert response.status_code == 403 and response.text == "Forbidden: cross-site request"
 
 
 def test_500_page(app, settings):
