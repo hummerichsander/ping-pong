@@ -578,7 +578,7 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 7. `conftest.py` adds the `mailer` fixture (a `FakeMailer` on `app.state`) and `login(client, email, name=...)`,
    which runs the real flow and returns the `Player`.
 
-### A2. Groundwork: no notice emails, tests sign in by name, password and QR helpers (sonnet + review)
+### A2. Groundwork: no notice emails, tests sign in by name, password and QR helpers (sonnet + review) — **done**
 
 - **Touches:**
   - Notices out: `app/web/matches.py` (`create` 202–225, `dispute` 331–353; `_email_opponent` 228–252,

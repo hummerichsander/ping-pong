@@ -16,13 +16,10 @@ from app.timeutil import utcnow
 from tests.conftest import login
 from tests.factories import make_match, make_player
 
-ADMIN = "root@uni-heidelberg.de"
-
 
 @pytest.fixture
-def admin(client, settings):
-    settings.admin_emails_raw = ADMIN
-    login(client, ADMIN, "Root")
+def admin(client):
+    login(client, "Root", admin=True)
     return client
 
 
@@ -54,12 +51,11 @@ def test_admin_routes_exist(app):
     assert len(admin_routes(app)) == 6
 
 
-def test_admin_routes_hidden(app, client, settings):
-    settings.admin_emails_raw = ADMIN
+def test_admin_routes_hidden(app, client):
     routes = admin_routes(app)
     for method, path in routes:  # signed out
         assert client.request(method, path, data={}).status_code == 404, (method, path)
-    login(client, "ada@uni-heidelberg.de", "Ada")  # signed in, not an admin
+    login(client, "Ada")  # signed in, not an admin
     for method, path in routes:
         assert client.request(method, path, data={}).status_code == 404, (method, path)
 
@@ -236,7 +232,7 @@ def test_admin_link_in_nav(admin, client):
     assert 'href="/admin"' in admin.get("/me").text  # the settings page, for the phone layout
     visitor = anonymous_client(admin)
     assert 'href="/admin"' not in visitor.get("/").text
-    login(visitor, "bob@uni-heidelberg.de", "Bob")
+    login(visitor, "Bob")
     assert 'href="/admin"' not in visitor.get("/").text
     assert 'href="/admin"' not in visitor.get("/me").text
 

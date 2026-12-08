@@ -70,6 +70,20 @@ def test_rate_limiter_window():
     assert limiter.hit("a")
 
 
+def test_rate_limiter_blocked_does_not_count():
+    now = [0.0]
+    limiter = RateLimiter(2, 900, clock=lambda: now[0])
+    assert not limiter.blocked("a")
+    assert not limiter.blocked("a")  # asking adds no hit
+    assert limiter.hit("a") and limiter.hit("a")
+    assert limiter.blocked("a")
+    assert limiter.blocked("a")  # still two hits, not more
+    assert not limiter.blocked("b")
+    now[0] = 901  # old hits drop out of the window
+    assert not limiter.blocked("a")
+    assert limiter.hit("a")
+
+
 def test_token_roundtrip_stores_only_the_hash(db):
     raw = auth.create_token(db, " Ann@Uni-Heidelberg.de ", timedelta(minutes=30))
     row = db.scalar(select(LoginToken))

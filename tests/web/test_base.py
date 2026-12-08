@@ -53,7 +53,7 @@ def test_styleguide_renders_every_link_signed_out_and_in(client):
     for path in ("/", "/leaderboard", "/stats", "/awards", "/auth/login", "/about", "/privacy", "/semesters"):
         assert path in out, path
     assert "/admin" not in out
-    player = login(client, "ada@uni-heidelberg.de", "Ada")
+    player = login(client, "Ada")
     signed_in = chrome_links(client.get("/_styleguide").text)
     assert f"/players/{player.id}" in signed_in
     assert "/auth/login" not in signed_in

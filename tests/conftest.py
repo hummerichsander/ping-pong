@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -12,6 +13,7 @@ from app.config import Settings
 from app.db import Base
 from app.main import create_app
 from app.models import Player
+from app.services import passwords
 
 
 @pytest.fixture
@@ -70,6 +72,12 @@ def mailer(app) -> FakeMailer:
     return fake
 
 
+@pytest.fixture(autouse=True)
+def cheap_hasher(monkeypatch):
+    """Argon2 with minimal cost, so tests that hash passwords stay fast."""
+    monkeypatch.setattr(passwords, "HASHER", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))
+
+
 @pytest.fixture
 def client(app, mailer):
     """A test client that sends the Origin header the CSRF check expects; mail goes to `mailer`."""
@@ -84,15 +92,31 @@ def db(app):
         yield session
 
 
-def login(
-    client: TestClient, email: str, name: str | None = None, color: str = "orange", face: str = "happy"
-) -> Player:
-    """Sign `client` in through the real flow (link, confirm, onboarding) and return the `Player`.
+def email_for(name: str) -> str:
+    """The address `login` gives a player called `name`: lower case, spaces as dots, at the university."""
+    return f"{name.strip().lower().replace(' ', '.')}@uni-heidelberg.de"
 
-    `name` defaults to the part of the email before the `@`. Rate limits are reset first, so tests can sign in
-    many players.
+
+def login(
+    client: TestClient,
+    name: str,
+    *,
+    admin: bool = False,
+    email: str | None = None,
+    color: str = "orange",
+    face: str = "happy",
+) -> Player:
+    """Sign `client` in as the player `name` through the real flow and return the `Player`.
+
+    `email` defaults to `email_for(name)`. `admin=True` makes that address an admin before signing in. Rate
+    limits are reset first, so tests can sign in many players.
     """
     app = client.app
+    email = email or email_for(name)
+    if admin:
+        settings = app.state.settings
+        known = [*settings.admin_emails, email.strip().lower()]
+        settings.admin_emails_raw = ",".join(dict.fromkeys(known))
     app.state.email_limiter.clear()
     app.state.ip_limiter.clear()
     mailer = app.state.mailer
@@ -105,8 +129,8 @@ def login(
     response = client.post("/auth/confirm", data={"token": token}, follow_redirects=False)
     assert response.status_code == 303, response.text
     if response.headers["location"].startswith("/auth/welcome"):
-        data = {"name": name or email.split("@")[0], "color": color, "face": face}
+        data = {"name": name, "color": color, "face": face}
         response = client.post("/auth/welcome", data=data, follow_redirects=False)
         assert response.status_code == 303, response.text
     with app.state.sessionmaker() as db:
-        return db.scalar(select(Player).where(Player.email == email.strip().lower()))
+        return db.scalar(select(Player).where(Player.name_key == name.strip().lower()))

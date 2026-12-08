@@ -171,7 +171,7 @@ def test_header_shows_wordmark_and_user_avatar(client, db):
     signed_out = client.get("/_styleguide").text
     header = header_of(signed_out)
     assert 'class="wm"' in header and 'class="avatar"' not in header and "avatar-dot" not in signed_out
-    login(client, "ada@uni-heidelberg.de", "Ada")
+    login(client, "Ada")
     signed_in = client.get("/_styleguide").text
     assert 'class="avatar"' in header_of(signed_in) and "avatar-dot" not in signed_in
 

@@ -37,7 +37,7 @@ def test_home_with_data(client, db, settings):
 def test_rank_card_only_when_signed_in(client, db, settings):
     seed_matches(db, settings)
     assert "Your rank" not in client.get("/").text
-    login(client, "carol@uni-heidelberg.de", name="Carol")
+    login(client, "Carol")
     html = client.get("/").text
     assert "Your rank" in html and "Visiting researcher" in html
     assert "5 more matches and you get a rank" in html
@@ -45,7 +45,7 @@ def test_rank_card_only_when_signed_in(client, db, settings):
 
 def test_rank_card_for_ranked_player(client, db, settings):
     ada, _ = seed_matches(db, settings, n=6)
-    player = login(client, "dora@uni-heidelberg.de", name="Dora")
+    player = login(client, "Dora")
     for i in range(5):
         make_match(db, player, ada, played_at=utcnow() - timedelta(minutes=30 - i))
     rebuild(db, settings)

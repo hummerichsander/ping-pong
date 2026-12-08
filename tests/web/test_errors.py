@@ -40,7 +40,7 @@ def test_404_is_a_styled_page(client):
 
 
 def test_404_signed_in_keeps_the_nav_state(client):
-    login(client, "ada@uni-heidelberg.de", "Ada")
+    login(client, "Ada")
     html = client.get("/no/such/page").text
     assert 'class="profile-link"' in html
     assert "Sign in" not in html
@@ -133,7 +133,7 @@ def test_privacy_contact_from_settings(tmp_path):
 
 
 def test_privacy_shows_signed_in_user(client):
-    login(client, "ada@uni-heidelberg.de", "Ada")
+    login(client, "Ada")
     assert 'class="profile-link"' in client.get("/privacy").text
 
 

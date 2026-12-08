@@ -21,7 +21,7 @@ def rating_of(db, player_id):
 
 @pytest.fixture
 def ada(client):
-    return login(client, ADA, "Ada")
+    return login(client, "Ada")
 
 
 def test_profile_shows_everything(client, db, settings, ada):
@@ -158,7 +158,7 @@ def test_delete_account_anonymises_and_signs_out(client, db, settings, ada):
 
 
 def test_deleted_profile_shows_former_player(client, db, settings):
-    ada = login(client, ADA, "Ada")
+    ada = login(client, "Ada")
     bob = make_player(db, "Bob", email="bob.private@uni-heidelberg.de")
     make_match(db, ada, bob, games=[(11, 3), (11, 4)], played_at=utcnow() - timedelta(days=1))
     rebuild(db, settings)
@@ -176,15 +176,15 @@ def test_deleted_profile_shows_former_player(client, db, settings):
 
 
 def test_delete_two_accounts(client, db):
-    first = login(client, ADA, "Ada")
+    first = login(client, "Ada")
     assert client.post("/me/delete", follow_redirects=False).status_code == 303
-    second = login(client, "cy@uni-heidelberg.de", "Cy")
+    second = login(client, "Cy")
     assert client.post("/me/delete", follow_redirects=False).status_code == 303
     db.expire_all()
     keys = {db.get(Player, first.id).name_key, db.get(Player, second.id).name_key}
     assert keys == {f"former-{first.id}", f"former-{second.id}"}
     # The freed name can be taken again.
-    assert login(client, "ada2@uni-heidelberg.de", "Ada").display_name == "Ada"
+    assert login(client, "Ada").display_name == "Ada"
 
 
 def test_delete_needs_post_from_this_site(client, ada):

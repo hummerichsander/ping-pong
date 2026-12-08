@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.datastructures import FormData
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.domain import tiers
 from app.models import Player
-from app.services import mail, queries
 from app.services import matches as service
+from app.services import queries
 from app.timeutil import to_local, utcnow
 from app.web.deps import CurrentUser, is_admin, require_user
 
@@ -200,8 +200,8 @@ def preview(request: Request, db: Db, user: User, form: Form) -> HTMLResponse:
 
 
 @router.post("", response_class=HTMLResponse, name="match_create")
-def create(request: Request, db: Db, user: User, form: Form, background: BackgroundTasks) -> Response:
-    """Save the match, email the opponent and show the match; on an error show the form again (422)."""
+def create(request: Request, db: Db, user: User, form: Form) -> Response:
+    """Save the match and show it; on an error show the form again (422)."""
     settings = request.app.state.settings
     entry = Entry.from_form(form)
     try:
@@ -221,54 +221,7 @@ def create(request: Request, db: Db, user: User, form: Form, background: Backgro
     except service.MatchError as err:
         context = _form_context(db, settings, user, entry, str(err))
         return _render(request, "matches/new.html", 422, **context)
-    _email_opponent(request, db, match.id, background)
     return _redirect(request, f"/matches/{match.id}?new=1")
-
-
-def _email_opponent(request: Request, db: Session, match_id: int, background: BackgroundTasks) -> None:
-    """Queue the "match recorded" email to the opponent (sent after the response)."""
-    state = request.app.state
-    detail = queries.match_detail(db, match_id)
-    if detail is None or not detail.match.opponent.email or detail.match.opponent.is_deleted:
-        return
-    match = detail.match
-    reporter, opponent = match.reporter, match.opponent
-    opp_games, own_games = match.games_for(opponent.id)
-    change = detail.changes.get(opponent.id)
-    body = state.templates.get_template("emails/match_recorded.txt").render(
-        reporter=reporter,
-        opponent=opponent,
-        won=opp_games > own_games,
-        games_won=opp_games,
-        games_lost=own_games,
-        games_text=_games_text(detail, opponent.id),
-        rating=opponent.rating,
-        change=(change.rating_after - change.rating_before) if change else None,
-        url=_match_url(state.settings, match.id),
-        hours=int(service.DISPUTE_WINDOW.total_seconds() // 3600),
-        until=to_local(match.created_at + service.DISPUTE_WINDOW, state.settings),
-    )
-    subject = f"{reporter.display_name} recorded a match against you"
-    background.add_task(mail.send_safely, state.mailer, opponent.email, subject, body)
-
-
-def _match_url(settings, match_id: int) -> str:
-    """The emailed link to a match: `BASE_URL` (with any sub-path) plus the match page."""
-    return f"{settings.base_url.rstrip('/')}/matches/{match_id}"
-
-
-def _games_text(detail: queries.MatchDetail, player_id: int) -> str:
-    """The game scores from `player_id`'s side, e.g. `11–9, 8–11`; empty for a quick entry."""
-    match = detail.match
-    if not match.detailed:
-        return ""
-    mine_first = player_id == match.reporter_id
-    return ", ".join(
-        f"{g.reporter_points}–{g.opponent_points}"
-        if mine_first
-        else f"{g.opponent_points}–{g.reporter_points}"
-        for g in match.games
-    )
 
 
 @router.get("", response_class=HTMLResponse, name="matches")
@@ -329,27 +282,16 @@ def withdraw(request: Request, db: Db, user: User, match_id: int) -> Response:
 
 
 @router.post("/{match_id}/dispute", response_class=HTMLResponse, name="match_dispute")
-def dispute(
-    request: Request, db: Db, user: User, form: Form, match_id: int, background: BackgroundTasks
-) -> Response:
-    """Dispute a match (the opponent, within 48 hours) and email every admin."""
-    state = request.app.state
+def dispute(request: Request, db: Db, user: User, form: Form, match_id: int) -> Response:
+    """Dispute a match (the opponent, within 48 hours); admins see it as a badge."""
+    settings = request.app.state.settings
     match = _load(db, match_id)
     reason = str(form.get("reason", ""))
     try:
-        service.dispute(db, state.settings, match, user, reason)
+        service.dispute(db, settings, match, user, reason)
     except service.MatchError as err:
-        context = _detail_context(db, user, match_id, state.settings, error=str(err), reason=reason)
+        context = _detail_context(db, user, match_id, settings, error=str(err), reason=reason)
         return _render(request, "matches/detail.html", 422, **context)
-    body = state.templates.get_template("emails/dispute.txt").render(
-        opponent=user,
-        reporter=match.reporter,
-        reason=match.dispute_reason,
-        url=_match_url(state.settings, match.id),
-    )
-    subject = f"Disputed match: {match.reporter.display_name} vs {user.display_name}"
-    for admin_email in state.settings.admin_emails:
-        background.add_task(mail.send_safely, state.mailer, admin_email, subject, body)
     return _redirect(request, f"/matches/{match_id}")
 
 

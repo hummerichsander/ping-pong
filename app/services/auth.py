@@ -82,6 +82,15 @@ class RateLimiter:
             hits.append(now)
             return True
 
+    def blocked(self, key: str) -> bool:
+        """Whether `key` is over its limit right now; adds no hit."""
+        now = self._clock()
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] >= self.window_s:
+                hits.popleft()
+            return len(hits) >= self.limit
+
     def clear(self) -> None:
         """Forget all hits."""
         with self._lock:

@@ -92,7 +92,7 @@ def test_avatars_have_view_transition_names(client, db, settings):
 def test_you_marker(client, db, settings):
     ada, bob, _ = populate(db, settings)
     assert "you-tag" not in client.get("/leaderboard").text
-    me = login(client, "eve@uni-heidelberg.de", name="Eve")
+    me = login(client, "Eve")
     for i in range(5):
         make_match(db, me, bob, played_at=utcnow() - timedelta(minutes=30 - i))
     rebuild(db, settings)

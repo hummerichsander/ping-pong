@@ -11,10 +11,6 @@ from app.timeutil import utcnow
 from tests.conftest import login
 from tests.factories import make_match, make_player
 
-ADA = "ada@uni-heidelberg.de"
-BOB = "bob@uni-heidelberg.de"
-ADMIN = "root@uni-heidelberg.de"
-
 THREE_ONE = {
     "g1_me": "11", "g1_opp": "9",
     "g2_me": "8", "g2_opp": "11",
@@ -31,16 +27,16 @@ def entry(opponent, best_of=5, **fields):
 @pytest.fixture
 def players(client, db):
     """Ada (signed in on `client`) and Bob, who exists in the database."""
-    ada = login(client, ADA, "Ada")
+    ada = login(client, "Ada")
     bob = make_player(db, "Bob")
     db.commit()
     return ada, bob
 
 
-def second_client(client, email, name):
-    """Another browser, signed in as `email`."""
+def second_client(client, name, **options):
+    """Another browser, signed in as `name` (`admin=True` for an admin)."""
     other = TestClient(client.app, headers={"Origin": "http://testserver"})
-    login(other, email, name)
+    login(other, name, **options)
     return other
 
 
@@ -255,27 +251,6 @@ def test_deleted_opponent_hidden(client, db, players):
     assert db.scalars(select(Match)).first() is None
 
 
-def test_opponent_email_with_link(client, db, players, mailer):
-    _, bob = players
-    record(client, bob)
-    match = only_match(db)
-    assert len(mailer.sent) == 2  # Ada's sign-in link, then Bob's notice
-    notice = mailer.sent[-1]
-    assert notice.to == BOB and "Ada" in notice.subject
-    assert "you lost 1–3" in notice.body and "11–9" not in notice.body.split("(")[0]
-    assert f"http://testserver/matches/{match.id}" in notice.body
-    assert "dispute" in notice.body and "48 hours" in notice.body
-
-
-def test_no_email_for_account_without_address(client, db, players, mailer):
-    _, bob = players
-    row = db.get(Player, bob.id)
-    row.email = None
-    db.commit()
-    record(client, bob)
-    assert len(mailer.sent) == 1  # only the sign-in link
-
-
 def test_detail_shows_rating_changes_and_burst_once(client, db, players):
     _, bob = players
     record(client, bob)
@@ -305,7 +280,7 @@ def test_withdraw_and_dispute_buttons(client, db, players):
     page = client.get(f"/matches/{match.id}").text
     assert "withdraw-dialog" in page and "dispute-dialog" not in page  # Ada is the reporter
     assert 'data-confirm="withdraw-dialog" hidden>' in page  # shown by app.js; <noscript> form otherwise
-    bob_client = second_client(client, BOB, "Bobby")
+    bob_client = second_client(client, "Bob")
     page = bob_client.get(f"/matches/{match.id}").text
     assert "dispute-dialog" in page and "withdraw-dialog" not in page
     assert 'data-confirm="dispute-dialog" hidden>' in page
@@ -328,7 +303,7 @@ def test_withdraw_wrong_person_or_signed_out(client, db, players):
     _, bob = players
     record(client, bob)
     match = only_match(db)
-    bob_client = second_client(client, BOB, "Bobby")
+    bob_client = second_client(client, "Bob")
     response = bob_client.post(f"/matches/{match.id}/withdraw")
     assert response.status_code == 422 and "Only the player who entered" in response.text
     anonymous = TestClient(client.app, headers={"Origin": "http://testserver"})
@@ -336,13 +311,11 @@ def test_withdraw_wrong_person_or_signed_out(client, db, players):
     assert only_match(db).status == "active"
 
 
-def test_dispute_emails_admins(client, db, players, mailer, settings):
+def test_dispute_sets_status_and_shows_reason(client, db, players):
     ada, bob = players
-    settings.admin_emails_raw = f"{ADMIN}, other@uni-heidelberg.de"
     record(client, bob)
     match = only_match(db)
-    bob_client = second_client(client, BOB, "Bobby")
-    mailer.sent.clear()
+    bob_client = second_client(client, "Bob")
     response = bob_client.post(
         f"/matches/{match.id}/dispute", data={"reason": "  Wrong score  "}, follow_redirects=False
     )
@@ -350,27 +323,22 @@ def test_dispute_emails_admins(client, db, players, mailer, settings):
     db.expire_all()
     match = db.scalars(select(Match)).one()
     assert match.status == "disputed" and match.dispute_reason == "Wrong score"
-    assert sorted(m.to for m in mailer.sent) == ["other@uni-heidelberg.de", ADMIN]
-    message = mailer.sent[0]
-    assert "Wrong score" in message.body and f"/matches/{match.id}" in message.body
-    assert "Disputed" in message.subject
     assert db.get(Player, ada.id).matches_played == 0
     page = bob_client.get(f"/matches/{match.id}").text
     assert "Disputed" in page and "Wrong score" in page and "dispute-dialog" not in page
     assert "Wrong score" not in TestClient(client.app).get(f"/matches/{match.id}").text  # not for visitors
-    admin_client = second_client(client, ADMIN, "Root")
+    admin_client = second_client(client, "Root", admin=True)
     assert "Wrong score" in admin_client.get(f"/matches/{match.id}").text
 
 
-def test_dispute_needs_a_reason(client, db, players, mailer):
+def test_dispute_needs_a_reason(client, db, players):
     _, bob = players
     record(client, bob)
     match = only_match(db)
-    bob_client = second_client(client, BOB, "Bobby")
-    mailer.sent.clear()
+    bob_client = second_client(client, "Bob")
     response = bob_client.post(f"/matches/{match.id}/dispute", data={"reason": "  "})
     assert response.status_code == 422 and "Say why you dispute" in response.text
-    assert only_match(db).status == "active" and not mailer.sent
+    assert only_match(db).status == "active"
 
 
 def test_actions_hidden_after_the_window(client, db, players):
@@ -379,7 +347,7 @@ def test_actions_hidden_after_the_window(client, db, players):
     match = only_match(db)
     match.created_at = utcnow() - timedelta(hours=49)
     db.commit()
-    bob_client = second_client(client, BOB, "Bobby")
+    bob_client = second_client(client, "Bob")
     for who in (client, bob_client):
         page = who.get(f"/matches/{match.id}").text
         assert "dialog" not in page and "Something wrong" not in page

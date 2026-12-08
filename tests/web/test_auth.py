@@ -88,7 +88,7 @@ def test_full_flow(client, mailer, db):
 
 
 def test_second_sign_in_goes_straight_home(client, mailer, db):
-    login(client, EMAIL, "Ann")
+    login(client, "Ann", email=EMAIL)
     client.post("/auth/logout")
     request_link(client)
     link = mailer.sent[-1].link
@@ -99,7 +99,7 @@ def test_second_sign_in_goes_straight_home(client, mailer, db):
 
 
 def test_log_in_helper_returns_player(client, probe):
-    player = login(client, "bob@uni-heidelberg.de")
+    player = login(client, "bob")
     assert player.display_name == "bob"
     assert client.get("/_probe/user").json() == {"name": "bob"}
 
@@ -198,7 +198,7 @@ def test_next_param_safe(client, mailer):
         assert response.headers["location"].startswith("/auth/welcome")
         assert "evil" not in response.headers["location"]
     # A signed-in player given a hostile next lands on `/`.
-    login(client, "cy@uni-heidelberg.de")
+    login(client, "cy")
     for evil in ("//evil.com", "https://evil.com"):
         response = client.get("/auth/login", params={"next": evil}, follow_redirects=False)
         assert response.status_code == 303 and response.headers["location"] == "/"
@@ -404,14 +404,14 @@ def test_require_user_htmx_redirect_uses_root_path(tmp_path):
 
 def test_require_admin_is_404(client, probe, settings):
     assert client.get("/_probe/admin").status_code == 404  # anonymous
-    login(client, "ann@uni-heidelberg.de")
+    login(client, "ann")
     assert client.get("/_probe/admin").status_code == 404  # not an admin
     settings.admin_emails_raw = "Ann@uni-heidelberg.de"
     assert client.get("/_probe/admin").json() == {"admin": "ann@uni-heidelberg.de"}
 
 
 def test_deleted_player_cookie_is_ignored(client, probe, db):
-    player = login(client, EMAIL, "Ann")
+    player = login(client, "Ann", email=EMAIL)
     assert client.get("/_probe/maybe").json() == {"name": "Ann"}
     row = db.get(Player, player.id)
     row.deleted_at = utcnow()
@@ -421,7 +421,7 @@ def test_deleted_player_cookie_is_ignored(client, probe, db):
 
 
 def test_logout_ends_session(client, probe):
-    login(client, EMAIL, "Ann")
+    login(client, "Ann", email=EMAIL)
     assert client.get("/_probe/maybe").json() == {"name": "Ann"}
     response = client.post("/auth/logout", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/"
@@ -429,7 +429,7 @@ def test_logout_ends_session(client, probe):
 
 
 def test_signed_in_user_shows_in_header(client, probe):
-    login(client, EMAIL, "Ann")
+    login(client, "Ann", email=EMAIL)
 
     @client.app.get("/_probe/page")
     def page(request: Request, user: Annotated[Player | None, Depends(get_current_user)]):

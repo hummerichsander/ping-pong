@@ -4,13 +4,10 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
-from app.models import Match
 from tests.conftest import login
 from tests.factories import make_match, make_player
 from tests.web.test_base import make_client
-from tests.web.test_matches import ADA, ADMIN, BOB, THREE_ONE, entry
 
 OLD_NAME = "Spin " + "Physics"
 ASSETS = ("itp-logo.svg", "wordmark-streak.svg", "wordmark-ball.svg")
@@ -19,7 +16,7 @@ ASSETS = ("itp-logo.svg", "wordmark-streak.svg", "wordmark-ball.svg")
 @pytest.fixture
 def seeded(client, db):
     """Ada (signed in on `client`), Bob, and one match between them."""
-    ada = login(client, ADA, "Ada")
+    ada = login(client, "Ada")
     bob = make_player(db, "Bob")
     match = make_match(db, ada, bob)
     db.commit()
@@ -46,22 +43,9 @@ def test_no_old_name_in_pages(client, seeded):
             assert title == "ITP Open" or title.endswith("· ITP Open"), (url, title)
 
 
-def test_no_old_name_in_emails(client, db, mailer, settings):
-    settings.admin_emails_raw = ADMIN
-    login(client, ADA, "Ada")
-    bob = make_player(db, "Bob")
-    db.commit()
+def test_no_old_name_in_emails(client, mailer):
+    login(client, "Ada")
     assert "ITP Open" in mailer.sent[0].subject
-    response = client.post("/matches", data=entry(bob, **THREE_ONE), follow_redirects=False)
-    assert response.status_code == 303
-    match = db.scalars(select(Match)).one()
-    bob_client = TestClient(client.app, headers={"Origin": "http://testserver"})
-    login(bob_client, BOB, "Bobby")
-    response = bob_client.post(
-        f"/matches/{match.id}/dispute", data={"reason": "Wrong score"}, follow_redirects=False
-    )
-    assert response.status_code == 303
-    assert ADMIN in {message.to for message in mailer.sent}
     for message in mailer.sent:
         assert OLD_NAME not in message.subject + message.body
 
