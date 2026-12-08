@@ -34,6 +34,13 @@ def app(settings):
 
 
 @pytest.fixture(autouse=True)
+def no_env_admin(monkeypatch):
+    """Drop `ADMIN_NAME` and `ADMIN_PASSWORD` exported in the shell, so no test sees them."""
+    monkeypatch.delenv("ADMIN_NAME", raising=False)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def cheap_hasher(monkeypatch):
     """Argon2 with minimal cost, so tests that hash passwords stay fast."""
     monkeypatch.setattr(passwords, "HASHER", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))

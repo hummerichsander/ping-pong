@@ -149,3 +149,9 @@ def test_admin_settings_come_from_the_environment(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "long enough")
     settings = make(debug=True)
     assert (settings.admin_name, settings.admin_password) == ("Root", "long enough")
+
+
+def test_suite_ignores_a_shell_exported_env_admin():
+    """`conftest.no_env_admin` drops the pair: an exported `ADMIN_NAME` can't leak into the tests."""
+    assert "ADMIN_NAME" not in os.environ and "ADMIN_PASSWORD" not in os.environ
+    assert make(debug=True).admin_name == ""

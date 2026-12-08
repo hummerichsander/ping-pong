@@ -24,8 +24,7 @@ uv run python -m app.cli seed --reset           # 14 demo players, 300 matches
 uv run uvicorn app.main:create_app --factory --reload
 ```
 
-Open <http://localhost:8000>. Seeded players have no password. (With `ADMIN_NAME` and `ADMIN_PASSWORD` set, restart
-the app after `seed --reset`, which removes that account until the next start.) To sign in as one, print a reset link, open it and
+Open <http://localhost:8000>. Seeded players have no password. To sign in as one, print a reset link, open it and
 choose a password:
 
 ```sh
@@ -33,7 +32,8 @@ uv run python -m app.cli reset-link "<player name>"
 ```
 
 To register as a new player, open the link from `uv run python -m app.cli poster-link`. `make-admin <name>` makes a
-player an admin. Checks:
+player an admin. With `ADMIN_NAME` and `ADMIN_PASSWORD` set, restart the app after `seed --reset`, which removes
+that account until the next start. Checks:
 
 ```sh
 uv run ruff check . && uv run ruff format --check . && uv run pytest -q
@@ -51,10 +51,10 @@ a global admin that the app creates and keeps in step with them on every start; 
 
 1. Copy `docker-compose.example.yml` to `docker-compose.yml` and `.env.example` to `.env`. Set `BASE_URL` and a
    `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(48))"`). Also set `ADMIN_NAME` and
-   `ADMIN_PASSWORD` (a strong password, generated the same way), which make the first admin. Then `docker compose up -d`. The
-   image is `ghcr.io/hummerichsander/itp-open` (tags `X.Y.Z`, `X.Y`, `latest`; linux/amd64 and linux/arm64). The
-   container serves plain HTTP on port 8000, migrates the database at start, and keeps it in the `/data` volume
-   (the container user is uid 10001; a bind mount must be writable by it).
+   `ADMIN_PASSWORD` (a strong password, generated the same way), which make the first admin. Then
+   `docker compose up -d`. The image is `ghcr.io/hummerichsander/itp-open` (tags `X.Y.Z`, `X.Y`, `latest`;
+   linux/amd64 and linux/arm64). The container serves plain HTTP on port 8000, migrates the database at start, and
+   keeps it in the `/data` volume (the container user is uid 10001; a bind mount must be writable by it).
 2. Put a reverse proxy in front that terminates TLS and sends `X-Forwarded-For` and `X-Forwarded-Proto`. The app
    builds QR codes and reset links from `BASE_URL`, and checks the `Origin` of every form post against it. If the
    app lives under a sub-path, set `BASE_URL=https://example.de/pingpong` and `ROOT_PATH=/pingpong`, and let the
