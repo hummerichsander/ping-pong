@@ -283,7 +283,7 @@ def withdraw(request: Request, db: Db, user: User, match_id: int) -> Response:
 
 @router.post("/{match_id}/dispute", response_class=HTMLResponse, name="match_dispute")
 def dispute(request: Request, db: Db, user: User, form: Form, match_id: int) -> Response:
-    """Dispute a match (the opponent, within 48 hours); admins see it as a badge."""
+    """Dispute a match (the opponent, within 48 hours); nobody is emailed."""
     settings = request.app.state.settings
     match = _load(db, match_id)
     reason = str(form.get("reason", ""))

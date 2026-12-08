@@ -58,6 +58,7 @@ def test_record_form_renders(client, players):
     assert 'name="g5_me"' in html and 'type="datetime-local"' in html
     assert 'hx-post="/matches/preview"' in html and 'hx-get="/matches/opponents"' in html
     assert "delay:250ms" in html
+    assert "can dispute the result within 48 hours" in html and "email" not in html  # nothing is emailed
 
 
 def test_record_form_needs_login(client):
