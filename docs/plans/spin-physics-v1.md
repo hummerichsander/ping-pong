@@ -7,6 +7,8 @@ A2–A5 were added at `0c5cb3f`, after the user dropped email for QR-code regist
 (Decisions 25–34); `docs/spec.md` already describes the state after A5.
 P1 and P2 were added at `480b7fa`, after the user's answers to the open questions (Decisions 35–42);
 `docs/spec.md` already describes the state after P2.
+G1 was added at `9b46bf9`, after the user's decision on the first admin (Decision 43); `docs/spec.md` already
+describes the state after G1.
 
 Run a ticket with `/run-ticket docs/plans/spin-physics-v1.md <ID>` in a fresh session; review tickets marked
 `+ review` with `/review-ticket docs/plans/spin-physics-v1.md <ID>` on a stronger model.
@@ -131,7 +133,7 @@ the code does; its heading is marked done in the ticket's own commit.
 
 ```
 F1 ─ D2 ─ D3 ─ D1 ─ D4 ─ D5 ─ F2 ─ F3 ─ A1 ─ W1 ─ W2 ─ W3 ─ W4 ─ W5 ─ W6 ─ X1 ─ R1 ─ A2 ─ A3 ─ A4 ─ A5 ─ Z1
-─ P1 ─ P2
+─ P1 ─ P2 ─ G1
 ```
 
 D2 and D3 are pure and could run in parallel with each other. Everything from D1 on shares `app/main.py`,
@@ -142,7 +144,9 @@ in the one migration forces A3 to switch all of sign-in at once: A2 moves the te
 first, A4 and A5 add the screens.
 P1 (rename and the independent-app wording, both text and config sweeps) runs before P2 (polish), since both
 touch `app/main.py`, `tests/web/test_errors.py` and `tests/web/test_auth.py`.
-The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1 P1 P2
+G1 (the admin from the environment) comes last; it touches `app/main.py`, the auth, admin and players services
+and their templates, after everything else is done.
+The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 X1 R1 A2 A3 A4 A5 Z1 P1 P2 G1
 
 ## Decisions taken; say if you want otherwise
 
@@ -256,6 +260,22 @@ The whole plan runs in this order: F1 D2 D3 D1 D4 D5 F2 F3 A1 W1 W2 W3 W4 W5 W6 
 42. **Onboarding errors sit on their field** (your decision): `aria-invalid` and `aria-describedby` on the name,
     password or repeat field the error concerns. Proposed: `AuthError` carries a `field`. The match page loads
     its detail once (`_load` uses `db.get`; your decision).
+43. **A global admin from the environment** (your decision; answers Question 1): `ADMIN_NAME` and
+    `ADMIN_PASSWORD`, optional and set together; one without the other, a name outside the name rules or a
+    password under 8 characters is a configuration error at startup, like a missing `SECRET_KEY`. On every start
+    the app ensures the account: created if no live player has that `name_key` (admin, orange and happy), else
+    that player is made an admin; its password becomes `ADMIN_PASSWORD`, rehashed only when the stored hash doesn't
+    verify (or is outdated), so restarts don't churn, and the env password wins every time: editing `.env` and
+    restarting changes or recovers it. The server owns the account: no "Change password" on `/me`
+    (`POST /me/password` refuses), no reset link (web or CLI), no revoking on `/admin` (shown as fixed), no
+    deleting, no merging it away. Proposed: renaming it to another `name_key` is refused with a message to change
+    `ADMIN_NAME` (case and spacing may change); merging another account *into* it (`keep`) is allowed; the
+    ensuring runs in the app's lifespan in `create_app`, not in `docker/entrypoint.sh`, so it covers
+    `uvicorn --factory` in development and the container (where the entrypoint migrates first) and tests that
+    enter `TestClient`; a missing `players` table logs a warning and skips it. Rejected: an entrypoint CLI step,
+    which dev runs would miss; an account that may drift from `.env`, which would make the env password a
+    one-time seed; renaming the env admin freely, which would create a second admin on the next start.
+    `make-admin` and the poster link stay as the alternative for the first admin.
 
 ## F. Foundation
 
@@ -1376,6 +1396,88 @@ provides or answers for the app or its data. "The institute's new table tennis t
    `Location`, then the followed page's text; `test_detail_builds_match_detail_once` (counting wrapper on
    `app.web.matches.queries.match_detail`).
 
+## G. Global admin from the environment
+
+### G1. Global admin from the environment (sonnet + review)
+
+- **Touches:**
+  - `app/config.py` (`Settings` 19–41), `app/main.py` (`create_app` 77–122; `FastAPI(...)` 80 gets a `lifespan`).
+  - `app/services/auth.py` (new `env_admin_key`, `is_env_admin` after `is_admin` 99–101), `app/services/admin.py`
+    (new `ensure_env_admin`; `create_reset_link` 31–40, `set_admin` 48–62, `merge_players` 65–112),
+    `app/services/players.py` (`update_profile` 14–38, `delete_account` 41–54).
+  - `app/web/players.py` (`_settings_page` 34–46, `settings_save` 68–90, `account_delete` 93–98, `password_change`
+    101–125), `app/web/admin.py` (`_index` 47–59, `admins` 144–156), `app/cli.py` (`_reset_link` 167–182).
+  - `app/templates/players/settings.html` (name 16–22, password 40–66, delete 84–102),
+    `app/templates/admin/index.html` (reset select 122–125, admins 146–157), `app/templates/admin/merge.html` (17–20).
+  - `.env.example` (after 31–33), `README.md` (34–35, 41–69); `docs/spec.md` already says it. Tests:
+    `tests/conftest.py` (`settings` 14–22), `tests/test_config.py`, `tests/test_cli.py`, `tests/web/test_admin.py`
+    (`set_admin` 529), new `tests/services/test_env_admin.py`, new `tests/web/test_env_admin.py`.
+  - Not touched: `docker/entrypoint.sh` (migrates before uvicorn already), `docker-compose.example.yml` (reads
+    `.env` via `env_file`, lists no variables), models and migrations.
+- **Read:** `docs/spec.md` § Players and sign-in (l. 54–62, 75–96), § Pages rows Settings and Admin (l. 247, 254),
+  § Configuration (l. 300–320), § Command line (l. 334–337), § Container image (l. 345–354); Decisions 28, 30, 43.
+- **Check:** `uv run pytest -q tests/test_config.py tests/services/test_env_admin.py tests/web/test_env_admin.py
+  tests/web/test_admin.py tests/web/test_players.py tests/test_cli.py`, then the full check. Once by hand, on a
+  scratch database and port 8141 (never 8137 or `data/itp-open.db`): `seed --reset` with
+  `DEBUG=1` and `DATABASE_URL` on a scratch file, then uvicorn `--factory` with `ADMIN_NAME`/`ADMIN_PASSWORD` too;
+  sign in, look at `/me` and `/admin` at 390 px, stop it.
+- **Done:**
+  - With both set, a start leaves one live admin with that `name_key` and `ADMIN_PASSWORD`. Half the pair, a name
+    of 1 or 25 characters or "former player", or a 7-character password: `Settings` raises `ValidationError`
+    naming the variable, so `create_app()` and the CLI stop (`test_admin_name_rules` too).
+  - For the env admin every refusal of step 4 answers 422 (CLI: exit 1) and changes nothing; merging another
+    player into it as `keep` works. With neither set, the existing suite passes unchanged.
+  - `.env.example` and README make the env admin the recommended first admin (poster link plus `make-admin` the
+    alternative); `test_env_example_parses_but_needs_a_secret_key` still passes.
+- **Risks:**
+  - Half pair or short password accepted (`test_admin_pair_required`, `test_admin_password_rules`); new password
+    doesn't win, or the same one rehashes (`test_restart_with_a_new_password`, `…_same_password_keeps_hash`).
+  - A namesake differing in case and spacing isn't matched or gets a twin (`test_existing_player_becomes_env_admin`:
+    "ada  LOVELACE" vs `ADMIN_NAME="Ada Lovelace"`, same id, now admin, password replaced).
+  - The account can still be revoked, renamed, deleted, merged away or reset (`tests/web/test_env_admin.py`,
+    `test_cli_reset_link_refuses_env_admin`); a shell-exported variable leaks into the suite.
+- **Stop if:** it needs a model change or migration; the lifespan doesn't run under the `client` fixture's
+  `TestClient`; any existing test changes its result with neither variable set.
+
+1. `Settings`: `admin_name: str = ""`, `admin_password: str = Field("", repr=False)`. Validator `_check_env_admin`:
+   empty is unset; one without the other → `ValueError("ADMIN_NAME and ADMIN_PASSWORD must be set together")`;
+   `admin_name` stored cleaned (`" ".join(split())`), 2–24 characters, not "former player" in any case (the rule
+   of `auth.clean_name`; `auth` imports `config`, so no import back); `passwords.check_new`, re-raised as
+   `ValueError("ADMIN_PASSWORD: …")`. Never trim the password.
+2. Nothing marks the account; `auth.env_admin_key(settings) -> str | None` and `auth.is_env_admin(settings,
+   player) -> bool` (live, same key) find it.
+   `admin.ensure_env_admin(db, settings) -> Player | None` in one `write(db)`: `find_by_name`; none → new
+   `Player(display_name=settings.admin_name, name_key=…, avatar_color="orange", avatar_face="happy",
+   is_admin=True, password_hash=…)`; else set `is_admin` if unset, and the hash only when `not verify(...) or
+   needs_rehash(...)`; delete its unused `reset` tokens. Deleted namesakes have key `former-{id}`, never matched.
+3. `main._lifespan(app)` (`asynccontextmanager`, `FastAPI(..., lifespan=_lifespan)`): when `admin_name` is set and
+   `sqlalchemy.inspect(engine).has_table("players")`, `ensure_env_admin` on a session from
+   `app.state.sessionmaker`; without the table, `logging.getLogger(__name__).warning(...)` saying to migrate or
+   seed and restart. Import the service as `admin_service` (`admin` is the router).
+4. Refusals (422 with the message; `settings` becomes the second parameter of `update_profile` and `set_admin`):
+   - rename to another `name_key`: `AuthError("This name is set by the server (ADMIN_NAME). Change it there.",
+     "name")`; `delete_account`: `AuthError("This account is set by the server (ADMIN_NAME) and can't be
+     deleted.")`, rendered as `delete_error`, session kept.
+   - `password_change`, before the limiter: `password_error="This password is set by the server (ADMIN_PASSWORD).
+     Change it there and restart."`.
+   - `AdminError`s: revoking it ("<name>'s admin rights are set by the server (ADMIN_NAME)"), a reset link
+     ("<name>'s password is set by the server (ADMIN_PASSWORD)"), merging it as `remove` ("<name> is set by the
+     server (ADMIN_NAME) and can't be merged away"). `cli._reset_link`: stderr "error: <name>'s password is set
+     by ADMIN_PASSWORD; change it and restart the app", exit 1.
+5. Templates: `_settings_page` passes `env_admin` and `delete_error`; for it the name input is `readonly` (hint
+   "Set by the server (ADMIN_NAME)."), and the password and delete sections keep their headings and show a muted
+   note (plus any error) instead of form, button and dialog. `_index` passes `env_admin_id`: `set by the server`
+   (`muted-2`) instead of Revoke; left out of the reset and merge-`remove` selects.
+6. `.env.example`: commented `# ADMIN_NAME=` and `# ADMIN_PASSWORD=` after `PRIVACY_CONTACT`: ensured on every
+   start, both or neither, a namesake becomes the admin and loses its password, use a strong password (generate
+   it like `SECRET_KEY`), edit and restart to change or recover it. README: Configuration names the pair;
+   Deployment step 1 sets them, step 3 signs in with them (poster link plus `make-admin` the alternative);
+   Forgotten passwords: the env admin edits `.env` and restarts; Local development: restart after `seed --reset`.
+7. Tests: `conftest.settings` passes both as `""`. `tests/services/test_env_admin.py`: creation, namesake, deleted
+   namesake, both restarts, reset links dropped, unset → None and no rows. `tests/web/test_env_admin.py`
+   (`Settings` with `ADMIN_NAME="Root"`, `create_app`, `create_all`, `with TestClient`): sign-in after start; no
+   tables → starts, warning in `caplog`; every refusal and the `/me` and `/admin` markup; merge into it as `keep`.
+
 ## Breaking changes
 
 None; the repository has no released version. For development databases: `0002` (A3) drops every email and old
@@ -1399,11 +1501,15 @@ there is no migration note for deployments.
   get a plain navigation and must still look right.
 - The image has never been pushed as `ghcr.io/<owner>/itp-open` (P1); the first tag push creates that package.
   `docker compose config` on the example needs an `.env`, so P1 can't validate the compose file that way.
+- G1's lifespan hasn't run under uvicorn or in the container; its Check starts uvicorn once on a scratch database
+  and port 8141. Whether FastAPI 0.165 still runs a `lifespan` under `TestClient` used as a context manager is
+  assumed from the `client` fixture, not tried; G1 stops if it doesn't.
 
 ## Questions for you
 
-1. Who should be the first admin at launch (`make-admin <name>`, Decision 30)? It only matters for deployment,
-   not for the tickets. Still open.
+1. ~~Who should be the first admin at launch?~~ Answered by 43: the admin from `ADMIN_NAME` and
+   `ADMIN_PASSWORD`, which G1 adds; `make-admin <name>` stays as the alternative. Which name and password you set
+   on your instance is yours to choose (below).
 2. ~~The GitHub repository name and owner~~: answered by 35. The image is `ghcr.io/<owner>/itp-open`, named in
    `release.yml`; the repository keeps its name until you rename it (below).
 3. ~~Rename beyond the user-facing name?~~ Answered by 35: everything becomes `itp-open` in P1; no migration note,
@@ -1419,5 +1525,6 @@ Reserved for you, outside the tickets:
 - After the first release, make the new `itp-open` package on GHCR public (Decision 23) and delete any old
   `table-tennis` package if one was pushed.
 - Set `PRIVACY_CONTACT` on your instance to your name and how to reach you (Decision 36).
+- After G1, set `ADMIN_NAME` and a strong `ADMIN_PASSWORD` in your instance's `.env` (Decision 43).
 - After P1, stop the preview on port 8137 and `mv data/spin.db data/itp-open.db` (with `-wal` and `-shm`), or
   reseed; the renamed cookie signs you out once.

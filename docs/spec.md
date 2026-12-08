@@ -57,7 +57,9 @@ file in the same commit.
   after 5 of them per player in 15 minutes the form answers 429 without checking it, like sign-in); "Invite a
   colleague"; sign-out; account deletion. As on onboarding and the reset form, a refusal shows its error in the
   field it concerns (the name; the current password, the new one or the repeat), or above the form's button when
-  it concerns none (the avatar, the 429).
+  it concerns none (the avatar, the 429). For the admin from the environment (below), `/me` shows the name
+  read-only with the note that the server sets it, and notes instead of "Change password" and "Delete account";
+  colour and face stay editable, and so does the name's case and spacing (the same `name_key`).
 - Deleting anonymises the account: `deleted_at` is set, the name becomes "Former player" and `name_key` the
   placeholder `former-{id}` (so any number of accounts can be deleted), and the password hash, the admin flag, the
   player's reset links and the unused invites they made are removed. The browser is signed out. The matches stay,
@@ -70,11 +72,28 @@ file in the same commit.
   the 8 latest matches of any status. Nemesis is the opponent with the lowest win rate among those played at
   least 3 times and lost to more often than beaten; favourite is the highest win rate among those played at
   least 3 times and beaten more often than lost to; either is absent if nobody qualifies.
-- **Admins** are the players whose stored `is_admin` flag is set. The first admin is made with
-  `python -m app.cli make-admin <name>`. On `/admin`, admins make other players admins and revoke admin rights
-  (`POST /admin/admins`), but nobody can revoke their own, so there is always at least one admin. A grant or
-  revoke redirects (303) to `/admin?granted=<id>` or `?revoked=<id>`, which shows the confirmation, so reloading
-  doesn't send the form again; a refusal answers 422 with the form.
+- **Admins** are the players whose stored `is_admin` flag is set. The first admin is the admin from the
+  environment (below); without one, `python -m app.cli make-admin <name>` makes a registered player an admin. On
+  `/admin`, admins make other players admins and revoke admin rights (`POST /admin/admins`), but nobody can revoke
+  their own, so there is always at least one admin. A grant or revoke redirects (303) to `/admin?granted=<id>` or
+  `?revoked=<id>`, which shows the confirmation, so reloading doesn't send the form again; a refusal answers 422
+  with the form.
+- **Admin from the environment:** `ADMIN_NAME` and `ADMIN_PASSWORD` (optional, set together) name one global
+  admin. One without the other, a name that breaks the name rules (2–24 characters, not "Former player") or a
+  password that breaks the password rules is a configuration error, and the app doesn't start, like a missing
+  `SECRET_KEY`. Every time the app starts, after the migrations, it makes sure this account exists: if no live
+  player has that `name_key`, it creates one (admin, the cleaned `ADMIN_NAME` as its name, an orange ball with the
+  happy face, no inviter); if one does, that player becomes an admin, whoever they were. Either way the account's
+  password becomes `ADMIN_PASSWORD`: it is hashed again only when the stored hash doesn't match it (or is
+  outdated), so a restart with the same password writes nothing; its unused reset links are deleted. Editing
+  `.env` and restarting is how the password is changed or recovered. Since the server owns this account: its
+  "Change password" is hidden on `/me` and `POST /me/password` answers 422; renaming it to another `name_key` is
+  refused (422, on the name field: change `ADMIN_NAME` instead); deleting it (`POST /me/delete`) answers 422 and
+  changes nothing; admins can't make a reset link for it (`POST /admin/resets`, nor `reset-link` on the command
+  line), revoke its rights (`/admin` shows it as "set by the server" instead of a Revoke button) or merge it away
+  as `remove` (merging another account into it as `keep` is allowed). Each refusal answers 422 with its reason.
+  If `ADMIN_NAME` changes, the account of the old name stays an ordinary admin (revoke it on `/admin` if wanted)
+  and the new name gets the account above. Without both variables nothing of this happens.
 - Admin page (`/admin`; 404 for everyone else, on every route including POSTs): the disputed matches with their
   reasons (reinstate, void, edit), all matches (30 per page, `?page=`) with void and edit, the table poster (print,
   renew), the reset link form, the admins, and the merge form. Void, reinstate, renew and merge sit behind confirm
@@ -225,14 +244,14 @@ app is run by players and not by the institute.
 | Match | `/matches/{id}` | result, games, rating changes (with a ball burst right after saving), withdraw or dispute while allowed |
 | Matches | `/matches` | all matches, newest first, paginated by 30 |
 | Profile | `/players/{id}` | avatar, tier, rating chart, W–L, streaks, nemesis and favourite opponent, head-to-head table, award shelf, recent matches |
-| Settings | `/me` | name, colour, face, change password, invite a colleague (QR code), sign out, delete account |
+| Settings | `/me` | name, colour, face, change password, invite a colleague (QR code), sign out, delete account; for the admin from the environment the name is read-only and change password and delete account are notes |
 | Stats | `/stats` | matches per week (16 weeks), activity heatmap by weekday and hour, biggest upsets, longest games, top rivalries |
 | Awards | `/awards` | every award with its holders, rarest first; locked ones greyed |
 | Archive | `/semesters`, `/semesters/{key}` | past semesters and their final tables |
 | About | `/about` | how the Elo maths works, tiers, awards |
 | Privacy | `/privacy` | what is stored (name, avatar, password hash, who invited whom, admin flag, matches, sign-in times, hashed invite and reset links) and why; no email; the cookie; that the app is run independently by players, not by the institute, which processes none of the data; the operator, responsible for the data, from `PRIVACY_CONTACT` |
 | Sign in | `/auth/login`, `/join`, `/auth/welcome`, `/auth/reset` | name and password form; join link from a QR code; onboarding; new password from a reset link |
-| Admin | `/admin`, `/admin/poster` | disputed matches, all matches with void/correct, table poster (print, renew), reset links, admins, merge two players; the printable poster |
+| Admin | `/admin`, `/admin/poster` | disputed matches, all matches with void/correct, table poster (print, renew), reset links, admins, merge two players; the printable poster. The admin from the environment is missing from the reset select and the merge's `remove` select, and is listed as "set by the server" among the admins |
 
 Errors: 403 ("Foul serve") and 404 ("Ball out of bounds", a ball rolling off the table edge) are styled pages for
 browsers; so is 500 ("Net cord"), which never shows a traceback unless `DEBUG` is on. htmx requests, `/static`
@@ -293,6 +312,8 @@ Environment variables, read by `app/config.py`:
 | `SEMESTER_SUMMER_START`, `SEMESTER_WINTER_START` | `04-01`, `10-01` | `MM-DD` |
 | `SESSION_DAYS` | `365` | how long a sign-in lasts; every visit renews it |
 | `PRIVACY_CONTACT` | `the players who run this site` | the operator of this instance (a name and how to reach them), shown on the privacy page as responsible for the data |
+| `ADMIN_NAME` | none | the global admin's player name (2–24 characters, not "Former player"), compared like `name_key`; set together with `ADMIN_PASSWORD` or not at all. See Players and sign-in, Admin from the environment |
+| `ADMIN_PASSWORD` | none | that admin's password (8–256 characters), set again on every start; use a strong one |
 
 The container also reads `FORWARDED_ALLOW_IPS` (default `*`; the proxies uvicorn trusts for `X-Forwarded-*`) in its
 entrypoint, not in `app/config.py`. `.env.example` lists every setting with comments. Settings that no longer
@@ -310,8 +331,10 @@ exist (`ADMIN_EMAILS`, `ALLOWED_EMAIL_DOMAINS`, `SMTP_*`, `MAIL_FROM`) are ignor
 - `rebuild`: replays all matches, rewrites ratings and awards, and prints how many matches it replayed.
 - `poster-link [--renew]`: prints the table poster's join link, creating the poster if there is none; `--renew`
   replaces it, so the old poster stops working. This is how the first player registers.
-- `make-admin <name>`: makes the player with that name (compared like at sign-in) an admin.
-- `reset-link <name> [--days 7]`: prints a password reset link for the player.
+- `make-admin <name>`: makes the player with that name (compared like at sign-in) an admin. The alternative to
+  `ADMIN_NAME` and `ADMIN_PASSWORD` for the first admin.
+- `reset-link <name> [--days 7]`: prints a password reset link for the player. For the admin from the
+  environment it exits with 1 and says to change `ADMIN_PASSWORD` and restart.
 - All three need the tables to exist; `make-admin` and `reset-link` exit with 1 for an unknown or deleted name.
 - `backup DEST`: copies the SQLite database to `DEST` with SQLite's online backup API, so it is a valid database
   even while the app is writing, and prints the size. It refuses an existing `DEST` and non-SQLite URLs, and creates
@@ -326,7 +349,9 @@ path). It runs as uid 10001 with `DATABASE_URL=sqlite:////data/itp-open.db`, a `
 `/healthz` health check. `docker/entrypoint.sh` stops with a message if `/data` isn't
 writable, runs `alembic upgrade head`, and starts uvicorn with `--proxy-headers`, `--forwarded-allow-ips` and
 `--root-path`; given a command instead (`docker compose run --rm itp-open python -m app.cli make-admin …`), it runs
-that after migrating. `docker-compose.example.yml` shows one service, `itp-open`, with the image
+that after migrating. The admin from the environment is ensured by the app's own startup, so it happens after
+`alembic upgrade head` in the container and with `uvicorn … --factory` in development alike; when the `players`
+table doesn't exist yet (an unmigrated, unseeded database) the app logs a warning and starts without it. `docker-compose.example.yml` shows one service, `itp-open`, with the image
 `ghcr.io/<owner>/itp-open:latest`, a named volume `itp-open-data` and `127.0.0.1:8000:8000` for the user's proxy;
 backups run with `docker compose exec itp-open python -m app.cli backup /data/backups/x.db`.
 
